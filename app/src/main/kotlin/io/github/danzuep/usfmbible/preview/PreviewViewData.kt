@@ -67,55 +67,6 @@ fun toVersePreviewItems(verses: List<Verse>): List<VersePreviewItem> {
     return items
 }
 
-data class Preview(val title: String, val items: List<PreviewItem>, val currentPosition: Int)
-
-fun buildPreviewVerseItems(settings: Settings, verses: List<Verse>): List<PreviewItem> {
-    val items = ArrayList<PreviewItem>(verses.size)
-
-    val verseIterator = verses.iterator()
-    var verse: Verse? = null
-    while (verse != null || verseIterator.hasNext()) {
-        verse = verse ?: verseIterator.next()
-
-        val (nextVerse, followingEmptyVerseCount) = verseIterator.nextNonEmpty(verse)
-
-        items.add(PreviewItem.Verse(
-            settings = settings,
-            verseIndex = verse.verseIndex,
-            verseText = verse.text.text,
-            followingEmptyVerseCount = followingEmptyVerseCount,
-        ))
-
-        verse = nextVerse
-    }
-
-    return items
-}
-
-fun buildPreviewVerseWithQueryItems(settings: Settings, query: String, verses: List<Verse>): List<PreviewItem> {
-    val items = ArrayList<PreviewItem>(verses.size)
-
-    val verseIterator = verses.iterator()
-    var verse: Verse? = null
-    while (verse != null || verseIterator.hasNext()) {
-        verse = verse ?: verseIterator.next()
-
-        val (nextVerse, followingEmptyVerseCount) = verseIterator.nextNonEmpty(verse)
-
-        items.add(PreviewItem.VerseWithQuery(
-            settings = settings,
-            verseIndex = verse.verseIndex,
-            verseText = verse.text.text,
-            query = query,
-            followingEmptyVerseCount = followingEmptyVerseCount,
-        ))
-
-        verse = nextVerse
-    }
-
-    return items
-}
-
 // skips the empty verses
 private fun Iterator<Verse>.nextNonEmpty(current: Verse): Pair<Verse?, Int> {
     var nextVerse: Verse? = null

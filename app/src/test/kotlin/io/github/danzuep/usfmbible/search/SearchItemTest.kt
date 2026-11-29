@@ -17,7 +17,6 @@
 
 package io.github.danzuep.usfmbible.search
 
-import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.Highlight
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.VerseIndex
@@ -34,7 +33,7 @@ import kotlin.test.assertTrue
 class SearchItemTest : BaseUnitTest() {
     @Test
     fun `test DiffCallback`() {
-        val diffCallback = SearchItem.DiffCallback()
+        val diffCallback = SearchAdapter.DiffCallback()
 
         assertTrue(diffCallback.areItemsTheSame(
             SearchItem.Header(Settings.DEFAULT, ""),
@@ -119,13 +118,6 @@ class SearchItemTest : BaseUnitTest() {
             SearchItem.Verse(Settings.DEFAULT, VerseIndex(0, 0, 0), "", "", "", Highlight.COLOR_NONE),
             SearchItem.Header(Settings.DEFAULT, "")
         ))
-    }
-
-    @Test
-    fun `test viewType`() {
-        assertEquals(R.layout.item_title, SearchItem.Header(Settings.DEFAULT, "").viewType)
-        assertEquals(R.layout.item_search_note, SearchItem.Note(Settings.DEFAULT, VerseIndex.INVALID, "", "", "", "").viewType)
-        assertEquals(R.layout.item_search_verse, SearchItem.Verse(Settings.DEFAULT, VerseIndex.INVALID, "", "", "", Highlight.COLOR_NONE).viewType)
     }
 
     @Test
@@ -138,8 +130,8 @@ class SearchItemTest : BaseUnitTest() {
             query = "note",
             note = "just a note"
         )
-        assertEquals("Gen. 1:1 In the beginning God created the heaven and the earth.", actual.verseForDisplay.toString())
-        assertEquals("just a note", actual.noteForDisplay.toString())
+        assertEquals("Gen. 1:1 In the beginning God created the heaven and the earth.", actual.verseForDisplay().toString())
+        assertEquals("just a note", actual.noteForDisplay().toString())
     }
 
     @Test
@@ -152,6 +144,6 @@ class SearchItemTest : BaseUnitTest() {
             query = "query",
             highlightColor = Highlight.COLOR_NONE
         )
-        assertEquals("Gen. 1:1\nIn the beginning God created the heaven and the earth.", actual.textForDisplay.toString())
+        assertEquals("Gen. 1:1\nIn the beginning God created the heaven and the earth.", actual.textForDisplay().toString())
     }
 }

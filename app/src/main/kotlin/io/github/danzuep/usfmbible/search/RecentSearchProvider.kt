@@ -26,16 +26,16 @@ import io.github.danzuep.usfmbible.BuildConfig
 import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 
 class RecentSearchProvider : SearchRecentSuggestionsProvider() {
-    class SearchSuggestions(context: Context, private val scope: CoroutineScope, private val coroutineDispatcherProvider: CoroutineDispatcherProvider) {
+    class SearchSuggestions(context: Context, private val scope: CoroutineScope, private val coroutineDispatcherProvider: CoroutineDispatcherProvider) : SearchHistory {
         private val searchRecentSuggestions: SearchRecentSuggestions = SearchRecentSuggestions(context, AUTHORITY, MODE)
 
-        fun saveRecentQuery(query: String) {
+        override fun saveRecentQuery(query: String) {
             if (query.isNotBlank()) {
                 searchRecentSuggestions.saveRecentQuery(query, null)
             }
         }
 
-        fun clearHistory() {
+        override fun clearHistory() {
             scope.launch(coroutineDispatcherProvider.io) { searchRecentSuggestions.clearHistory() }
         }
     }

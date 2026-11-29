@@ -38,7 +38,7 @@ import io.github.danzuep.usfmbible.core.VerseIndex
 class PreviewItemTest : BaseUnitTest() {
     @Test
     fun `test DiffCallback`() {
-        val diffCallback = PreviewItem.DiffCallback()
+        val diffCallback = PreviewAdapter.DiffCallback()
 
         assertTrue(diffCallback.areItemsTheSame(
             PreviewItem.Verse(Settings.DEFAULT, VerseIndex(0, 0, 0), MockContents.kjvVerses[0].text.text, 0),

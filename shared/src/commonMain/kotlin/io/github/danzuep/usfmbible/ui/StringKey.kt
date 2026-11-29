@@ -9,6 +9,9 @@ enum class StringKey {
     TranslationDetailLanguageEnglish,
     TranslationDetailVernacularTitle,
     TranslationDetailEnglishTitle,
+    SearchBookmarks,
+    SearchHighlights,
+    SearchNotes,
 }
 
 fun interface StringResolver {

@@ -17,7 +17,6 @@
 
 package io.github.danzuep.usfmbible.search
 
-import android.app.Application
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -28,14 +27,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.test.runTest
-import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.*
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
+import io.github.danzuep.usfmbible.ui.StringKey
+import io.github.danzuep.usfmbible.ui.StringResolver
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.*
 import io.github.danzuep.usfmbible.preview.PreviewItem
+import io.github.danzuep.usfmbible.preview.textForDisplay
 
 @RunWith(RobolectricTestRunner::class)
 @Suppress("UNCHECKED_CAST")
@@ -43,7 +44,8 @@ class SearchViewModelTest : BaseUnitTest() {
     private lateinit var bibleReadingManager: BibleReadingManager
     private lateinit var searchManager: SearchManager
     private lateinit var settingsManager: SettingsManager
-    private lateinit var application: Application
+    private lateinit var strings: StringResolver
+    private lateinit var searchHistory: SearchHistory
 
     private lateinit var searchViewModel: SearchViewModel
 
@@ -66,15 +68,17 @@ class SearchViewModelTest : BaseUnitTest() {
         settingsManager = mockk<SettingsManager>().apply {
             every { settings() } returns flowOf(Settings.DEFAULT)
         }
-        application = mockk<Application>().apply {
-            every { getString(R.string.title_bookmarks) } returns "Bookmarks"
-            every { getString(R.string.title_highlights) } returns "Highlights"
-            every { getString(R.string.title_notes) } returns "Notes"
-            every { getString(R.string.toast_search_result, any()) } answers { "${(it.invocation.args[1] as Array<Any?>)[0]} result(s) found." }
-            every { contentResolver } returns mockk(relaxed = true)
-        }
+        strings = StringResolver { key -> when (key) {
+            StringKey.SearchBookmarks -> "Bookmarks"
+            StringKey.SearchHighlights -> "Highlights"
+            StringKey.SearchNotes -> "Notes"
+            else -> error("Unexpected string key: $key")
+        } }
+        searchHistory = mockk(relaxed = true)
 
-        searchViewModel = SearchViewModel(bibleReadingManager, searchManager, settingsManager, testCoroutineDispatcherProvider, application)
+        searchViewModel = SearchViewModel(
+            bibleReadingManager, searchManager, settingsManager, testCoroutineDispatcherProvider, strings, searchHistory
+        )
     }
 
     @Test
@@ -339,7 +343,9 @@ class SearchViewModelTest : BaseUnitTest() {
     fun `test search(), with empty result`() = runTest {
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
 
-        searchViewModel = SearchViewModel(bibleReadingManager, searchManager, settingsManager, testCoroutineDispatcherProvider, application)
+        searchViewModel = SearchViewModel(
+            bibleReadingManager, searchManager, settingsManager, testCoroutineDispatcherProvider, strings, searchHistory
+        )
 
         searchViewModel.search("query", instanceSearch = false)
         delay(1000L)
@@ -354,7 +360,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 items = emptyList(),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "0 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(0, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -423,7 +429,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "1 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(1, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -450,7 +456,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "1 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(1, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -475,7 +481,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = -1,
                 preview = null,
-                searchResultSummary = "1 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(1, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -591,7 +597,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "3 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(3, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -645,7 +651,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "3 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(3, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -699,7 +705,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "3 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(3, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -771,7 +777,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "5 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(5, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -867,18 +873,19 @@ class SearchViewModelTest : BaseUnitTest() {
         )
         assertFalse(actual.instantSearch)
         assertTrue(actual.items.isEmpty())
-        assertEquals("Gen. 1", actual.preview?.title)
-        assertEquals(3, actual.preview?.items?.size)
+        val preview = assertNotNull(actual.preview)
+        assertEquals("Gen. 1", preview.title)
+        assertEquals(3, preview.items.size)
         assertEquals(
             "1:1 In the beginning God created the heaven and the earth.",
-            (actual.preview?.items?.get(0) as PreviewItem.VerseWithQuery).textForDisplay.toString()
+            (preview.items[0] as PreviewItem.VerseWithQuery).textForDisplay.toString()
         )
         assertEquals(
             "1:2 And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters.",
-            (actual.preview.items.get(1) as PreviewItem.VerseWithQuery).textForDisplay.toString()
+            (preview.items[1] as PreviewItem.VerseWithQuery).textForDisplay.toString()
         )
-        assertEquals("1:3 And God said, Let there be light: and there was light.", (actual.preview.items.get(2) as PreviewItem.VerseWithQuery).textForDisplay.toString())
-        assertEquals(1, actual.preview.currentPosition)
+        assertEquals("1:3 And God said, Let there be light: and there was light.", (preview.items[2] as PreviewItem.VerseWithQuery).textForDisplay.toString())
+        assertEquals(1, preview.currentPosition)
         assertNull(actual.searchResultSummary)
         assertNull(actual.error)
 

@@ -78,7 +78,7 @@ class PreviewAdapterTest : BaseUnitTest() {
 
     @Test
     fun `test onCreateViewHolder()`() {
-        adapter.onCreateViewHolder(FrameLayout(context), PreviewItem.Verse.VIEW_TYPE) as PreviewViewHolder.Verse
-        adapter.onCreateViewHolder(FrameLayout(context), PreviewItem.VerseWithQuery.VIEW_TYPE) as PreviewViewHolder.VerseWithQuery
+        adapter.onCreateViewHolder(FrameLayout(context), R.layout.item_preview_verse) as PreviewViewHolder.Verse
+        adapter.onCreateViewHolder(FrameLayout(context), R.layout.item_preview_verse_with_query) as PreviewViewHolder.VerseWithQuery
     }
 }

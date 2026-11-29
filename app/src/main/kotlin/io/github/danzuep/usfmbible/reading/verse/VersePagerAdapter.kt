@@ -31,6 +31,7 @@ import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.databinding.PageVerseBinding
 import io.github.danzuep.usfmbible.reading.VerseUpdate
+import io.github.danzuep.usfmbible.reading.verse.Paragraph
 import io.github.danzuep.usfmbible.ui.fadeIn
 import io.github.danzuep.usfmbible.ui.fadeOut
 import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
@@ -104,21 +105,22 @@ class VersePagerAdapter(
         if (shouldNotifyDataSetChanged) notifyDataSetChangedSafely()
     }
 
-    fun setVerses(translation: String, bookIndex: Int, chapterIndex: Int, verses: List<BaseItem>) {
+    fun setVerses(translation: String, bookIndex: Int, chapterIndex: Int, paragraphs: List<Paragraph>) {
         // A load started before a translation change must not be cached as the new translation's chapter.
         if (translation != currentTranslation) return
         val position = indexToPagePosition(bookIndex, chapterIndex)
         loadingPositions.remove(position)
-        chapterItems[position] = verses
+        val items = paragraphs.map { ParagraphItem(inflater.context, it) }
+        chapterItems[position] = items
         selectedVerses.filter { it.toPagePosition() == position }.forEach { selected ->
-            verses.forEach { item ->
+            items.forEach { item ->
                 if (item is ParagraphItem && item.containsVerse(selected.verseIndex)) {
                     item.update(VerseUpdate(selected, VerseUpdate.VERSE_SELECTED))
                 }
             }
         }
         // Pages in RecyclerView's cache are detached but are reused without rebinding, so they must receive the chapter too.
-        livePages.forEach { it.setChapter(position, verses) }
+        livePages.forEach { it.setChapter(position, items) }
     }
 
     fun onVersesLoadFailed(bookIndex: Int, chapterIndex: Int) {

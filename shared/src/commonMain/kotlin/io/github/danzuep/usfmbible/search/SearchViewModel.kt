@@ -17,7 +17,6 @@
 
 package io.github.danzuep.usfmbible.search
 
-import android.app.Application
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -32,7 +31,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.Bible
 import io.github.danzuep.usfmbible.core.BibleReadingManager
 import io.github.danzuep.usfmbible.core.Bookmark
@@ -50,6 +48,8 @@ import io.github.danzuep.usfmbible.utils.firstNotEmpty
 import co.touchlab.kermit.Logger
 import io.github.danzuep.usfmbible.preview.Preview
 import io.github.danzuep.usfmbible.preview.buildPreviewVerseWithQueryItems
+import io.github.danzuep.usfmbible.ui.StringKey
+import io.github.danzuep.usfmbible.ui.StringResolver
 import io.github.danzuep.usfmbible.utils.localized
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,7 +58,8 @@ class SearchViewModel(
     private val searchManager: SearchManager,
     private val settingsManager: SettingsManager,
     private val coroutineDispatcherProvider: CoroutineDispatcherProvider,
-    private val application: Application
+    private val strings: StringResolver,
+    private val searchHistory: SearchHistory,
 ) : BaseViewModel<SearchViewModel.ViewAction, SearchViewModel.ViewState>(
     initialViewState = ViewState(
         loading = false,
@@ -76,13 +77,15 @@ class SearchViewModel(
         data class OpenBook(val bookIndex: Int) : ViewAction()
     }
 
+    data class SearchResultSummary(val count: Int, val truncated: Boolean)
+
     data class ViewState(
         val loading: Boolean,
         val searchConfig: SearchConfiguration?,
         val instantSearch: Boolean,
         val items: List<SearchItem>,
         val scrollItemsToPosition: Int,
-        val searchResultSummary: String?,
+        val searchResultSummary: SearchResultSummary?,
         val preview: Preview?,
         val error: Error?,
     ) {
@@ -97,11 +100,9 @@ class SearchViewModel(
     private data class SearchRequest(val query: String, val instantSearch: Boolean)
 
     private val searchRequest: MutableStateFlow<SearchRequest?> = MutableStateFlow(null)
+
     private companion object {
         const val SEARCH_TYPING_TIMEOUT_MS = 500L
-    }
-    private val searchSuggestions: RecentSearchProvider.SearchSuggestions by lazy(LazyThreadSafetyMode.NONE) {
-        RecentSearchProvider.SearchSuggestions(application, viewModelScope, coroutineDispatcherProvider)
     }
 
     init {
@@ -112,7 +113,6 @@ class SearchViewModel(
             }
             .launchIn(viewModelScope)
 
-        // collectLatest cancels a search that is still running when a newer request arrives, so stale results never overwrite newer ones.
         viewModelScope.launch {
             combine(
                 settingsManager.settings(),
@@ -126,10 +126,7 @@ class SearchViewModel(
                 .flowOn(coroutineDispatcherProvider.default)
                 .collectLatest { (settings, searchRequest) ->
                     doSearch(settings, searchRequest.query, searchRequest.instantSearch)
-
-                    if (!searchRequest.instantSearch) {
-                        searchSuggestions.saveRecentQuery(searchRequest.query)
-                    }
+                    if (!searchRequest.instantSearch) searchHistory.saveRecentQuery(searchRequest.query)
                 }
         }
     }
@@ -197,15 +194,12 @@ class SearchViewModel(
         }
 
         runCatching {
-            if (!instantSearch) {
-                updateViewState { it.copy(loading = true, items = emptyList()) }
-            }
+            if (!instantSearch) updateViewState { it.copy(loading = true, items = emptyList()) }
 
             val currentTranslation = bibleReadingManager.currentTranslation().firstNotEmpty()
             val searchResult = searchManager.search(query)
             val items = buildSearchResultItems(
                 settings = settings,
-                // Verses listed by reference are not keyword matches, so there is nothing to highlight.
                 query = if (searchResult.byReference) "" else query,
                 verses = searchResult.verses,
                 bookmarks = searchResult.bookmarks,
@@ -215,23 +209,20 @@ class SearchViewModel(
                 bookShortNames = bibleReadingManager.readBookShortNames(currentTranslation),
                 bookIndex = searchResult.bookIndex
             )
-            val toast = if (instantSearch) {
-                null
-            } else {
-                val count = searchResult.verses.size + searchResult.bookmarks.size + searchResult.highlights.size + searchResult.notes.size
-                application.getString(if (searchResult.truncated) R.string.toast_search_result_truncated else R.string.toast_search_result, count)
-            }
+            val summary = if (instantSearch) null else SearchResultSummary(
+                count = searchResult.verses.size + searchResult.bookmarks.size + searchResult.highlights.size + searchResult.notes.size,
+                truncated = searchResult.truncated,
+            )
             updateViewState { current ->
                 current.copy(
                     loading = false,
                     instantSearch = instantSearch,
                     items = items,
                     scrollItemsToPosition = 0,
-                    searchResultSummary = toast,
+                    searchResultSummary = summary,
                 )
             }
         }.onFailure { e ->
-            // A superseded search is cancelled on purpose, so it must not surface as an error.
             if (e is CancellationException) throw e
             Logger.withTag(tag).e(e) { "Error occurred which searching, query=$query instantSearch=$instantSearch" }
             updateViewState { it.copy(loading = false, error = ViewState.Error.VerseSearchingError) }
@@ -257,12 +248,10 @@ class SearchViewModel(
                 + Bible.BOOK_COUNT
         )
 
-        if (bookIndex != null) {
-            items.add(SearchItem.BookLink(settings, bookIndex, bookNames[bookIndex]))
-        }
+        if (bookIndex != null) items.add(SearchItem.BookLink(settings, bookIndex, bookNames[bookIndex]))
 
         if (notes.isNotEmpty()) {
-            items.add(SearchItem.Header(settings, application.getString(R.string.title_notes)))
+            items.add(SearchItem.Header(settings, strings.get(StringKey.SearchNotes)))
             notes.forEach { note ->
                 items.add(SearchItem.Note(
                     settings = settings,
@@ -276,7 +265,7 @@ class SearchViewModel(
         }
 
         if (bookmarks.isNotEmpty()) {
-            items.add(SearchItem.Header(settings, application.getString(R.string.title_bookmarks)))
+            items.add(SearchItem.Header(settings, strings.get(StringKey.SearchBookmarks)))
             bookmarks.forEach { bookmark ->
                 items.add(SearchItem.Verse(
                     settings = settings,
@@ -290,7 +279,7 @@ class SearchViewModel(
         }
 
         if (highlights.isNotEmpty()) {
-            items.add(SearchItem.Header(settings, application.getString(R.string.title_highlights)))
+            items.add(SearchItem.Header(settings, strings.get(StringKey.SearchHighlights)))
             highlights.forEach { highlight ->
                 items.add(SearchItem.Verse(
                     settings = settings,
@@ -377,6 +366,6 @@ class SearchViewModel(
     }
 
     fun clearSearchHistory() {
-        searchSuggestions.clearHistory()
+        searchHistory.clearHistory()
     }
 }

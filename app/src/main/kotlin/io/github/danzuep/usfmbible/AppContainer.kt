@@ -75,6 +75,7 @@ import io.github.danzuep.usfmbible.reading.toolbar.ReadingToolbarViewModel
 import io.github.danzuep.usfmbible.reading.speech.AndroidChapterSpeaker
 import io.github.danzuep.usfmbible.reading.speech.ChapterSpeaker
 import io.github.danzuep.usfmbible.search.SearchViewModel
+import io.github.danzuep.usfmbible.search.RecentSearchProvider
 import io.github.danzuep.usfmbible.settings.SettingsViewModel
 import io.github.danzuep.usfmbible.timeline.TimelineViewModel
 import io.github.danzuep.usfmbible.translations.TranslationUpdatesViewModel
@@ -101,6 +102,7 @@ open class AppContainer(protected val application: Application) {
     private val networkPolicy: NetworkPolicy by lazy { AndroidNetworkPolicy(application) { settingsRepository.settings.first() } }
     private val translationCatalog: TranslationCatalog by lazy { AssetTranslationCatalog(application) }
     private val stringResolver: StringResolver by lazy { AndroidStringResolver(application) }
+    private val searchHistory by lazy { RecentSearchProvider.SearchSuggestions(application, appScope, coroutineDispatcherProvider) }
     private val documentReader by lazy { AndroidDocumentReader(application) }
     private val platformUi: PlatformUi by lazy { AndroidPlatformUi(application) }
     private val translationVersions: TranslationVersions by lazy { AndroidTranslationVersions(application) }
@@ -140,9 +142,9 @@ open class AppContainer(protected val application: Application) {
         ReadingProgressViewModel::class -> ReadingProgressViewModel(bibleReadingManager, readingProgressManager, settingsManager, coroutineDispatcherProvider)
         ReadingViewModel::class -> ReadingViewModel(
             bibleReadingManager, readingProgressManager, translationManager, bookmarkManager, highlightManager, noteManager,
-            settingsManager, timeProvider, application,
+            settingsManager, timeProvider,
         )
-        SearchViewModel::class -> SearchViewModel(bibleReadingManager, searchManager, settingsManager, coroutineDispatcherProvider, application)
+        SearchViewModel::class -> SearchViewModel(bibleReadingManager, searchManager, settingsManager, coroutineDispatcherProvider, stringResolver, searchHistory)
         SettingsViewModel::class -> SettingsViewModel(backupManager, settingsManager, platformUi, documentReader, documentReader, coroutineDispatcherProvider)
         TimelineViewModel::class -> TimelineViewModel(bibleReadingManager, settingsManager, coroutineDispatcherProvider, application)
         TranslationUpdatesViewModel::class -> TranslationUpdatesViewModel(translationManager, translationUpdateChecker, translationUpdateScheduler, networkPolicy, settingsManager, coroutineDispatcherProvider)

@@ -26,6 +26,9 @@ class AndroidStringResolver(private val application: Application) : StringResolv
             StringKey.TranslationDetailLanguageEnglish -> R.string.translation_detail_language_english
             StringKey.TranslationDetailVernacularTitle -> R.string.translation_detail_vernacular_title
             StringKey.TranslationDetailEnglishTitle -> R.string.translation_detail_english_title
+            StringKey.SearchBookmarks -> R.string.title_bookmarks
+            StringKey.SearchHighlights -> R.string.title_highlights
+            StringKey.SearchNotes -> R.string.title_notes
         }
     )
 }

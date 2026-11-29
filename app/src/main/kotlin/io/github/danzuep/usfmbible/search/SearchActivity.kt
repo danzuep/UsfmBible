@@ -154,8 +154,11 @@ class SearchActivity : BaseActivity<ActivitySearchBinding, SearchViewModel.ViewA
             viewModel.markItemsAsScrolled()
         }
 
-        viewState.searchResultSummary?.let {
-            toast(it)
+        viewState.searchResultSummary?.let { summary ->
+            toast(getString(
+                if (summary.truncated) R.string.toast_search_result_truncated else R.string.toast_search_result,
+                summary.count,
+            ))
             viewModel.markSearchResultSummaryAsShown()
         }
 
