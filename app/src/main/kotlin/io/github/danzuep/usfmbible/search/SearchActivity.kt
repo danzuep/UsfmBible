@@ -116,8 +116,17 @@ class SearchActivity : BaseActivity<ActivitySearchBinding, SearchViewModel.ViewA
     }
 
     override fun onViewActionEmitted(viewAction: SearchViewModel.ViewAction) = when (viewAction) {
-        SearchViewModel.ViewAction.OpenReadingScreen -> navigator.navigate(
-            Screen.READING, mapOf(ReadingActivity.KEY_SELECT_VERSE to true))
+        is SearchViewModel.ViewAction.OpenReadingScreen -> navigator.navigate(
+            Screen.READING,
+            mapOf(
+                ReadingActivity.KEY_OPEN_VERSE to intArrayOf(
+                    viewAction.verseToOpen.bookIndex,
+                    viewAction.verseToOpen.chapterIndex,
+                    viewAction.verseToOpen.verseIndex,
+                ),
+                ReadingActivity.KEY_SELECT_VERSE to true,
+            ),
+        )
         is SearchViewModel.ViewAction.OpenBook -> navigator.navigate(
             Screen.READING, mapOf(ReadingActivity.KEY_OPEN_BOOK to viewAction.bookIndex))
     }

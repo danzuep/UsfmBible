@@ -30,6 +30,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.flowOf
 import io.github.danzuep.usfmbible.R
@@ -80,6 +81,22 @@ class SettingsActivityTest : BaseActivityTest() {
                 viewModel.openRateMe()
                 viewModel.openWebsite()
             }
+        }
+    }
+
+    @Test
+    fun `test navigation back finishes this activity`() {
+        withActivity<SettingsActivity> { activity ->
+            val viewBinding: ActivitySettingsBinding = activity.getProperty("viewBinding")
+            val toolbar = viewBinding.toolbar
+            val backButton = (0 until toolbar.childCount)
+                .map(toolbar::getChildAt)
+                .firstOrNull { it.contentDescription == activity.getString(R.string.content_description_back) }
+            assertNotNull(backButton)
+
+            backButton.performClick()
+
+            assertTrue(activity.isFinishing)
         }
     }
 

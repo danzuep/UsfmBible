@@ -95,9 +95,12 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     companion object {
         private const val KEY_OPEN_NOTE = "io.github.danzuep.usfmbible.KEY_OPEN_NOTE"
 
-        /** Optional launch extra: the 0-based index of the book to open (e.g. 42 for John) instead of the last reading position. */
+        /** Optional launch extra to select the reader's current verse. */
         const val KEY_SELECT_VERSE = "io.github.danzuep.usfmbible.KEY_SELECT_VERSE"
+        /** Optional launch extra: the 0-based book, chapter, and verse indexes to open directly. */
+        const val KEY_OPEN_VERSE = "io.github.danzuep.usfmbible.KEY_OPEN_VERSE"
         private const val KEY_SPEECH_VERSE = "io.github.danzuep.usfmbible.KEY_SPEECH_VERSE"
+        /** Optional launch extra: the 0-based index of the book to open (e.g. 42 for John) instead of the last reading position. */
         const val KEY_OPEN_BOOK = "io.github.danzuep.usfmbible.KEY_OPEN_BOOK"
 
         fun extrasForOpenNote(): Map<String, Any?> = mapOf(KEY_OPEN_NOTE to true)
@@ -273,6 +276,18 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
 
     /** Selects the current verse, as when following a cross reference, if the caller asked for it. */
     private fun selectOpenedVerse(intent: Intent) {
+        val requestedVerse = intent.getIntArrayExtra(KEY_OPEN_VERSE)
+            ?.takeIf { it.size == 3 }
+            ?.let { VerseIndex(it[0], it[1], it[2]) }
+            ?.takeIf { it.isValid() }
+        if (requestedVerse != null) {
+            intent.removeExtra(KEY_OPEN_VERSE)
+            intent.removeExtra(KEY_SELECT_VERSE)
+            pendingVerseJump = requestedVerse
+            pendingReferenceSelection = requestedVerse to requestedVerse.verseIndex
+            viewModel.selectVerse(requestedVerse)
+            return
+        }
         if (!intent.getBooleanExtra(KEY_SELECT_VERSE, false)) return
         intent.removeExtra(KEY_SELECT_VERSE)
         lifecycleScope.launch {

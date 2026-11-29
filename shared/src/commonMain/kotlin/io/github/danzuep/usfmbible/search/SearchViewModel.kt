@@ -73,7 +73,7 @@ class SearchViewModel(
     )
 ) {
     sealed class ViewAction {
-        object OpenReadingScreen : ViewAction()
+        data class OpenReadingScreen(val verseToOpen: VerseIndex) : ViewAction()
         data class OpenBook(val bookIndex: Int) : ViewAction()
     }
 
@@ -313,10 +313,11 @@ class SearchViewModel(
     }
 
     fun openVerse(verseToOpen: VerseIndex) {
+        saveSearchHistoryForSelection()
         viewModelScope.launch(coroutineDispatcherProvider.default) {
             runCatching {
                 bibleReadingManager.saveCurrentVerseIndex(verseToOpen)
-                emitViewAction(ViewAction.OpenReadingScreen)
+                emitViewAction(ViewAction.OpenReadingScreen(verseToOpen))
             }.onFailure { e ->
                 Logger.withTag(tag).e(e) { "Failed to save current verse" }
                 updateViewState { it.copy(error = ViewState.Error.VerseOpeningError(verseToOpen)) }
@@ -325,7 +326,13 @@ class SearchViewModel(
     }
 
     fun openBook(bookIndex: Int) {
+        saveSearchHistoryForSelection()
         viewModelScope.launch { emitViewAction(ViewAction.OpenBook(bookIndex)) }
+    }
+
+    private fun saveSearchHistoryForSelection() {
+        runCatching { searchHistory.saveRecentQuery(searchRequest.value?.query.orEmpty()) }
+            .onFailure { e -> Logger.withTag(tag).e(e) { "Failed to save selected search query" } }
     }
 
     fun loadPreview(verseToPreview: VerseIndex) {

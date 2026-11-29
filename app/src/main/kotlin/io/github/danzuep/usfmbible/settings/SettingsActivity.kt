@@ -57,7 +57,7 @@ class SettingsActivity : BaseActivity<ActivitySettingsBinding, SettingsViewModel
     override val viewBinding: ActivitySettingsBinding by lazy(LazyThreadSafetyMode.NONE) { ActivitySettingsBinding.inflate(layoutInflater) }
 
     override fun initializeView() = with(viewBinding) {
-        toolbar.setNavigationOnClickListener { navigator.goBack() }
+        toolbar.setNavigationOnClickListener { finish() }
         keepScreenOn.setOnCheckedChangeByUserListener(viewModel::saveKeepScreenOn)
         showSearchButton.setOnCheckedChangeByUserListener(viewModel::saveShowSearchButton)
         ruby.setOnCheckedChangeByUserListener(viewModel::saveRubyOn)
