@@ -24,7 +24,6 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.viewbinding.ViewBinding
 import java.util.concurrent.Executor
 import io.github.danzuep.usfmbible.R
-import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.databinding.ItemPreviewVerseBinding
 import io.github.danzuep.usfmbible.databinding.ItemPreviewVerseWithQueryBinding
@@ -44,7 +43,7 @@ class PreviewAdapter(
     private val inflater: LayoutInflater,
     executor: Executor,
     private val onViewEvent: (ViewEvent) -> Unit,
-) : VerticalRecyclerViewAdapter<PreviewItem, PreviewViewHolder<PreviewItem, *>>(PreviewItem.DiffCallback(), executor) {
+) : VerticalRecyclerViewAdapter<PreviewItem, PreviewViewHolder<PreviewItem, *>>(DiffCallback(), executor) {
     override fun viewTypeOf(item: PreviewItem): Int = item.viewType
 
     sealed class ViewEvent {
@@ -53,87 +52,45 @@ class PreviewAdapter(
 
     @Suppress("UNCHECKED_CAST")
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PreviewViewHolder<PreviewItem, *> = when (viewType) {
-        PreviewItem.Verse.VIEW_TYPE -> PreviewViewHolder.Verse(inflater, parent, onViewEvent)
-        PreviewItem.VerseWithQuery.VIEW_TYPE -> PreviewViewHolder.VerseWithQuery(inflater, parent, onViewEvent)
+        R.layout.item_preview_verse -> PreviewViewHolder.Verse(inflater, parent, onViewEvent)
+        R.layout.item_preview_verse_with_query -> PreviewViewHolder.VerseWithQuery(inflater, parent, onViewEvent)
         else -> throw IllegalStateException("Unknown view type - $viewType")
     } as PreviewViewHolder<PreviewItem, *>
-}
-
-sealed class PreviewItem(viewType: Int) : VerticalRecyclerViewItem(viewType) {
-    companion object {
-        private val VERSE_INDEX_SPANS = createTitleSpans()
-        private val SPANNABLE_STRING_BUILDER = SpannableStringBuilder()
-    }
-
     class DiffCallback : DiffUtil.ItemCallback<PreviewItem>() {
         override fun areItemsTheSame(oldItem: PreviewItem, newItem: PreviewItem): Boolean = when {
-            oldItem is Verse && newItem is Verse -> oldItem.verseIndex == newItem.verseIndex
-            oldItem is VerseWithQuery && newItem is VerseWithQuery -> oldItem.verseIndex == newItem.verseIndex
+            oldItem is PreviewItem.Verse && newItem is PreviewItem.Verse -> oldItem.verseIndex == newItem.verseIndex
+            oldItem is PreviewItem.VerseWithQuery && newItem is PreviewItem.VerseWithQuery -> oldItem.verseIndex == newItem.verseIndex
             else -> false
         }
 
         override fun areContentsTheSame(oldItem: PreviewItem, newItem: PreviewItem): Boolean = oldItem == newItem
     }
+}
 
-    data class Verse(
-        val settings: Settings,
-        val verseIndex: VerseIndex,
-        val verseText: String,
-        private val followingEmptyVerseCount: Int
-    ) : PreviewItem(VIEW_TYPE) {
-        companion object {
-            @JvmField val VIEW_TYPE = R.layout.item_preview_verse
-        }
+private val VERSE_INDEX_SPANS = createTitleSpans()
+private val SPANNABLE_STRING_BUILDER = SpannableStringBuilder()
 
-        val textForDisplay: CharSequence by lazy(LazyThreadSafetyMode.NONE) {
-            // format:
-            // <chapter verseIndex>:<verse verseIndex> <verse text>
-            SPANNABLE_STRING_BUILDER.clearAll()
-
-            SPANNABLE_STRING_BUILDER.append((verseIndex.chapterIndex + 1).localized()).append(':').append((verseIndex.verseIndex + 1).localized())
-            if (followingEmptyVerseCount > 0) {
-                SPANNABLE_STRING_BUILDER.append('-').append((verseIndex.verseIndex + followingEmptyVerseCount + 1).localized())
-            }
-
-            SPANNABLE_STRING_BUILDER.setSpans(VERSE_INDEX_SPANS)
-                .append(' ')
-                .append(verseText)
-
-            return@lazy SPANNABLE_STRING_BUILDER.toCharSequence()
-        }
+internal val PreviewItem.viewType: Int
+    get() = when (this) {
+        is PreviewItem.Verse -> R.layout.item_preview_verse
+        is PreviewItem.VerseWithQuery -> R.layout.item_preview_verse_with_query
     }
 
-    data class VerseWithQuery(
-        val settings: Settings,
-        val verseIndex: VerseIndex,
-        val verseText: String,
-        val query: String,
-        private val followingEmptyVerseCount: Int
-    ) : PreviewItem(VIEW_TYPE) {
-        companion object {
-            @JvmField val VIEW_TYPE = R.layout.item_preview_verse_with_query
-        }
+internal val PreviewItem.Verse.textForDisplay: CharSequence
+    get() = formatPreviewVerse(verseIndex, verseText, followingEmptyVerseCount)
 
-        val textForDisplay: CharSequence by lazy(LazyThreadSafetyMode.NONE) {
-            // format:
-            // <chapter verseIndex>:<verse verseIndex> <verse text>
-            SPANNABLE_STRING_BUILDER.clearAll()
+internal val PreviewItem.VerseWithQuery.textForDisplay: CharSequence
+    get() = formatPreviewVerse(verseIndex, verseText, followingEmptyVerseCount, query)
 
-            SPANNABLE_STRING_BUILDER.append((verseIndex.chapterIndex + 1).localized()).append(':').append((verseIndex.verseIndex + 1).localized())
-            if (followingEmptyVerseCount > 0) {
-                SPANNABLE_STRING_BUILDER.append('-').append((verseIndex.verseIndex + followingEmptyVerseCount + 1).localized())
-            }
-
-            SPANNABLE_STRING_BUILDER.setSpans(VERSE_INDEX_SPANS)
-                .append(' ')
-                .append(verseText)
-
-            // highlights the keywords
-            SPANNABLE_STRING_BUILDER.highlightKeyword(query, SPANNABLE_STRING_BUILDER.length - verseText.length)
-
-            return@lazy SPANNABLE_STRING_BUILDER.toCharSequence()
-        }
+private fun formatPreviewVerse(verseIndex: VerseIndex, verseText: String, followingEmptyVerseCount: Int, query: String? = null): CharSequence {
+    SPANNABLE_STRING_BUILDER.clearAll()
+    SPANNABLE_STRING_BUILDER.append((verseIndex.chapterIndex + 1).localized()).append(':').append((verseIndex.verseIndex + 1).localized())
+    if (followingEmptyVerseCount > 0) {
+        SPANNABLE_STRING_BUILDER.append('-').append((verseIndex.verseIndex + followingEmptyVerseCount + 1).localized())
     }
+    SPANNABLE_STRING_BUILDER.setSpans(VERSE_INDEX_SPANS).append(' ').append(verseText)
+    query?.let { SPANNABLE_STRING_BUILDER.highlightKeyword(it, SPANNABLE_STRING_BUILDER.length - verseText.length) }
+    return SPANNABLE_STRING_BUILDER.toCharSequence()
 }
 
 sealed class PreviewViewHolder<Item : PreviewItem, VB : ViewBinding>(viewBinding: VB) : VerticalRecyclerViewHolder<Item, VB>(viewBinding) {

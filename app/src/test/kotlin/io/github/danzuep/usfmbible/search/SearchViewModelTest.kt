@@ -36,6 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.*
 import io.github.danzuep.usfmbible.preview.PreviewItem
+import io.github.danzuep.usfmbible.preview.textForDisplay
 
 @RunWith(RobolectricTestRunner::class)
 @Suppress("UNCHECKED_CAST")
