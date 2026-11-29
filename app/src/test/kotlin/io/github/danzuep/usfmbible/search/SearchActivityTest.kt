@@ -25,7 +25,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.mockk.clearMocks
-import io.mockk.capture
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -46,6 +45,7 @@ import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.databinding.ActivitySearchBinding
 import io.github.danzuep.usfmbible.preview.Preview
 import io.github.danzuep.usfmbible.preview.PreviewItem
+import io.github.danzuep.usfmbible.reading.ReadingActivity
 import io.github.danzuep.usfmbible.tests.BaseActivityTest
 import io.github.danzuep.usfmbible.tests.MockContents
 import io.github.danzuep.usfmbible.tests.getProperty
