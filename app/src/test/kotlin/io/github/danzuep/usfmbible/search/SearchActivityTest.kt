@@ -25,12 +25,15 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.mockk.clearMocks
+import io.mockk.capture
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertContentEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.flowOf
@@ -101,11 +104,18 @@ class SearchActivityTest : BaseActivityTest() {
 
     @Test
     fun `test onViewActionEmitted(), OpenReadingScreen`() {
-        every { viewModel.viewAction() } returns flowOf(SearchViewModel.ViewAction.OpenReadingScreen)
-        every { mockNavigator.navigate(Screen.READING, any()) } returns Unit
+        val verseIndex = VerseIndex(18, 97, 8)
+        val extras = slot<Map<String, Any?>>()
+        every { viewModel.viewAction() } returns flowOf(SearchViewModel.ViewAction.OpenReadingScreen(verseIndex))
+        every { mockNavigator.navigate(Screen.READING, capture(extras)) } returns Unit
 
         withActivity<SearchActivity> { activity ->
             verify(exactly = 1) { mockNavigator.navigate(Screen.READING, any()) }
+            assertContentEquals(
+                intArrayOf(verseIndex.bookIndex, verseIndex.chapterIndex, verseIndex.verseIndex),
+                extras.captured[ReadingActivity.KEY_OPEN_VERSE] as IntArray,
+            )
+            assertEquals(true, extras.captured[ReadingActivity.KEY_SELECT_VERSE])
         }
     }
 

@@ -315,6 +315,18 @@ class SearchManagerTest : BaseUnitTest() {
     }
 
     @Test
+    fun `searching for Psalms 98 9 preserves the selected verse index`() = runTest {
+        val verseIndex = VerseIndex(18, 97, 8)
+        val verse = Verse(verseIndex, Verse.Text(MockContents.kjvShortName, "Let the rivers clap their hands"), emptyList())
+        coEvery { bibleReadingRepository.readVerses(MockContents.kjvShortName, 18, 97) } returns listOf(verse)
+
+        val result = searchManager.search("Psalms 98:9")
+
+        assertTrue(result.byReference)
+        assertEquals(listOf(verseIndex), result.verses.map { it.verseIndex })
+    }
+
+    @Test
     fun `test normalizeQuery()`() {
         assertEquals("Genesis 23:17-18", "  Genesis\u00A023:17-18\u200B ".normalizeQuery())
         assertEquals("caf\u00E9 bar", "cafe\u0301\u3000bar\n".normalizeQuery())

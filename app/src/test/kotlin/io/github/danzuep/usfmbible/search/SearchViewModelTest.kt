@@ -830,7 +830,18 @@ class SearchViewModelTest : BaseUnitTest() {
             ),
             searchViewModel.viewState().first()
         )
-        assertEquals(SearchViewModel.ViewAction.OpenReadingScreen, viewAction.await())
+        assertEquals(SearchViewModel.ViewAction.OpenReadingScreen(VerseIndex(0, 0, 0)), viewAction.await())
+    }
+
+    @Test
+    fun `test selecting a verse saves the active query to history`() = runTest {
+        val verseIndex = VerseIndex(18, 97, 8)
+        coEvery { bibleReadingManager.saveCurrentVerseIndex(verseIndex) } returns Unit
+        searchViewModel.search("Psalms 98:9", instanceSearch = true)
+
+        searchViewModel.openVerse(verseIndex)
+
+        verify { searchHistory.saveRecentQuery("Psalms 98:9") }
     }
 
     @Test
