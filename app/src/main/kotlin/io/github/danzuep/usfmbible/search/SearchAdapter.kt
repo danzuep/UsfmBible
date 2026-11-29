@@ -102,7 +102,7 @@ internal fun SearchItem.Verse.textForDisplay(): CharSequence {
 
     builder.highlightKeyword(query, builder.length - verseText.length)
     builder.setSpans(createHighlightSpans(highlightColor), builder.length - verseText.length, builder.length)
-    builder.toCharSequence()
+    return builder.toCharSequence()
 }
 
 sealed class SearchViewHolder<Item : SearchItem, VB : ViewBinding>(viewBinding: VB) : VerticalRecyclerViewHolder<Item, VB>(viewBinding) {
