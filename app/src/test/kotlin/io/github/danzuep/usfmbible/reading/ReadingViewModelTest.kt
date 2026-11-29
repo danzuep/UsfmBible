@@ -17,7 +17,6 @@
 
 package io.github.danzuep.usfmbible.reading
 
-import android.app.Application
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -62,7 +61,6 @@ class ReadingViewModelTest : BaseUnitTest() {
     private lateinit var highlightManager: VerseAnnotationManager<Highlight>
     private lateinit var noteManager: VerseAnnotationManager<Note>
     private lateinit var settingsManager: SettingsManager
-    private lateinit var application: Application
     private val timeProvider = TestTimeProvider()
 
     private lateinit var readingViewModel: ReadingViewModel
@@ -82,15 +80,13 @@ class ReadingViewModelTest : BaseUnitTest() {
         noteManager = mockk()
         settingsManager = mockk()
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
-        application = mockk()
-
         readingViewModel = createViewModel()
     }
 
     private fun createViewModel() = ReadingViewModel(
         bibleReadingManager, readingProgressManager, translationManager,
         bookmarkManager, highlightManager, noteManager,
-        settingsManager, timeProvider, application
+        settingsManager, timeProvider
     )
 
     private fun collectViewActions(): List<ReadingViewModel.ViewAction> =

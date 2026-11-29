@@ -44,9 +44,9 @@ import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.Settings
-import io.github.danzuep.usfmbible.core.toRubyParts
 import io.github.danzuep.usfmbible.core.Verse
 import io.github.danzuep.usfmbible.core.VerseIndex
+import io.github.danzuep.usfmbible.core.toRubyParts
 import io.github.danzuep.usfmbible.databinding.ItemParagraphBinding
 import io.github.danzuep.usfmbible.reading.VerseUpdate
 import io.github.danzuep.usfmbible.ui.activity
@@ -56,22 +56,14 @@ import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
 import io.github.danzuep.usfmbible.ui.recyclerview.BaseViewHolder
 import io.github.danzuep.usfmbible.ui.setPrimaryTextSize
 import io.github.danzuep.usfmbible.ui.setSpans
+import io.github.danzuep.usfmbible.reading.verse.Paragraph
 
 /** A paragraph of a chapter, with an optional section heading, that flows like the printed text. */
 class ParagraphItem(
-        private val context: Context, val heading: String?, val segments: List<Segment>,
-        private val bookmarks: MutableSet<Int>, private val highlights: MutableMap<Int, Int>, private val notes: MutableSet<Int>,
-        private val selected: MutableSet<Int> = mutableSetOf(), private val footnotes: Set<Int> = emptySet()
+        private val context: Context, val paragraph: Paragraph
 ) : BaseItem(R.layout.item_paragraph, { inflater, parent -> ParagraphViewHolder(inflater, parent) }) {
-    /**
-     * The part of [verse] that is in this paragraph; [label] (e.g. "2" or "3-4") is only set where the verse starts.
-     * [chapterNumber] is set on the start of verse 1, which shows a bold "¶<chapter>" before the verse label.
-     * It is display only, so it is not part of the verse text that is searched or copied.
-     */
-    class Segment(val verse: Verse, val text: String, val label: String?, val chapterNumber: Int? = null) {
-        /** Whether this is the last part of [verse], where its note and footnote icons go. */
-        var endsVerse = true
-    }
+    val heading: String? get() = paragraph.heading
+    val segments: List<Paragraph.Segment> get() = paragraph.segments
 
     override val scrollWeight: Int
         get() = (heading?.length ?: 0) + segments.sumOf { it.text.length }
@@ -107,10 +99,10 @@ class ParagraphItem(
 
     private var ranges = emptyList<Range>()
 
-    val firstVerseIndex: Int get() = segments.first().verse.verseIndex.verseIndex
-    val firstVerse: VerseIndex get() = segments.first().verse.verseIndex
+    val firstVerseIndex: Int get() = paragraph.firstVerseIndex
+    val firstVerse: VerseIndex get() = paragraph.firstVerse
 
-    fun containsVerse(verseIndex: Int): Boolean = segments.any { it.verse.verseIndex.verseIndex == verseIndex }
+    fun containsVerse(verseIndex: Int): Boolean = paragraph.containsVerse(verseIndex)
 
     fun verseAt(offset: Int): Verse? = ranges.lastOrNull { offset >= it.start && offset <= it.end }?.verse
 
@@ -120,18 +112,7 @@ class ParagraphItem(
     internal fun verseEnd(verseIndex: VerseIndex): Int? =
         ranges.lastOrNull { it.verse.verseIndex == verseIndex }?.end
 
-    fun update(update: VerseUpdate) {
-        val verseIndex = update.verseIndex.verseIndex
-        when (update.operation) {
-            VerseUpdate.VERSE_SELECTED -> selected.add(verseIndex)
-            VerseUpdate.VERSE_DESELECTED -> selected.remove(verseIndex)
-            VerseUpdate.NOTE_ADDED -> notes.add(verseIndex)
-            VerseUpdate.NOTE_REMOVED -> notes.remove(verseIndex)
-            VerseUpdate.BOOKMARK_ADDED -> bookmarks.add(verseIndex)
-            VerseUpdate.BOOKMARK_REMOVED -> bookmarks.remove(verseIndex)
-            VerseUpdate.HIGHLIGHT_UPDATED -> highlights[verseIndex] = update.data as Int
-        }
-    }
+    fun update(update: VerseUpdate) = paragraph.update(update)
 
     /** With [rubyOn], readings are drawn above their base text; otherwise only the base text is shown.
      * [themedContext] should be the view's, because the application context ignores the in-app night mode. */
@@ -170,7 +151,7 @@ class ParagraphItem(
             segment.label?.let { label ->
                 val labelStart = builder.length
                 builder.append(label)
-                val bookmark = if (bookmarks.contains(verseIndex)) ContextCompat.getDrawable(context, R.drawable.ic_bookmark) else null
+                val bookmark = if (paragraph.isBookmarked(verseIndex)) ContextCompat.getDrawable(context, R.drawable.ic_bookmark) else null
                 if (bookmark != null) {
                     bookmark.mutate().colorFilter = ICON_COLOR_FILTER
                     builder.setSpan(LabelWithIconSpan(label, bookmark), labelStart, builder.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -184,14 +165,14 @@ class ParagraphItem(
 
             val textStart = builder.length
             builder.appendRuby(segmentText, rubyOn)
-            highlights[verseIndex]?.let { builder.setSpans(createHighlightSpans(it), textStart, builder.length) }
+            paragraph.highlightColor(verseIndex)?.let { builder.setSpans(createHighlightSpans(it), textStart, builder.length) }
 
             if (segment.endsVerse) {
-                if (notes.contains(verseIndex)) builder.appendDrawable(R.drawable.ic_note)
-                if (footnotes.contains(verseIndex)) builder.appendDrawable(R.drawable.ic_note, FOOTNOTE_COLOR_FILTER)
+                if (paragraph.hasNote(verseIndex)) builder.appendDrawable(R.drawable.ic_note)
+                if (paragraph.hasFootnote(verseIndex)) builder.appendDrawable(R.drawable.ic_note, FOOTNOTE_COLOR_FILTER)
             }
 
-            if (selected.contains(verseIndex)) {
+            if (paragraph.isSelected(verseIndex)) {
                 builder.setSpan(BackgroundColorSpan(selectedColor), start, builder.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             newRanges.add(Range(start, builder.length, segment.verse))

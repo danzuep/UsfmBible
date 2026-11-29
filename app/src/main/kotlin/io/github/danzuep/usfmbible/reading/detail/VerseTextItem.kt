@@ -28,16 +28,26 @@ import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.Verse
 import io.github.danzuep.usfmbible.core.VerseIndex
+import io.github.danzuep.usfmbible.reading.detail.VerseTextData
 import io.github.danzuep.usfmbible.databinding.ItemVerseTextBinding
 import io.github.danzuep.usfmbible.ui.*
 import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
 import io.github.danzuep.usfmbible.ui.recyclerview.BaseViewHolder
 import io.github.danzuep.usfmbible.ui.recyclerview.CommonRecyclerView
 
-class VerseTextItem(
-        val verseIndex: VerseIndex, followingEmptyVerseCount: Int, val verseText: Verse.Text, private val bookName: String,
-        override val isReorderable: Boolean = false
-) : BaseItem(R.layout.item_verse_text, { inflater, parent -> VerseTextItemViewHolder(inflater, parent) }) {
+class VerseTextItem(val data: VerseTextData) : BaseItem(R.layout.item_verse_text, { inflater, parent -> VerseTextItemViewHolder(inflater, parent) }) {
+    constructor(
+        verseIndex: VerseIndex,
+        followingEmptyVerseCount: Int,
+        verseText: Verse.Text,
+        bookName: String,
+        isReorderable: Boolean = false,
+    ) : this(VerseTextData(verseIndex, followingEmptyVerseCount, verseText, bookName, isReorderable))
+
+    val verseIndex: VerseIndex get() = data.verseIndex
+    val verseText: Verse.Text get() = data.verseText
+    override val isReorderable: Boolean get() = data.isReorderable
+
     companion object {
         private val BOOK_NAME_SPANS = createTitleSpans()
         private val SPANNABLE_STRING_BUILDER = SpannableStringBuilder()
@@ -50,7 +60,7 @@ class VerseTextItem(
     }
 
     val textForDisplay: CharSequence by lazy {
-        if (!verseIndex.isValid() || !verseText.isValid()) {
+        if (!data.verseIndex.isValid() || !data.verseText.isValid()) {
             return@lazy ""
         }
 
@@ -58,10 +68,10 @@ class VerseTextItem(
         // <book name> <chapter verseIndex>:<verse verseIndex> <translation short name>
         // <verse text>
         SPANNABLE_STRING_BUILDER.clearAll()
-                .append(bookName).append(' ')
-                .append((verseIndex.chapterIndex + 1).localized()).append(':').append((verseIndex.verseIndex + 1).localized())
-        if (followingEmptyVerseCount > 0) {
-            SPANNABLE_STRING_BUILDER.append('-').append((verseIndex.verseIndex + followingEmptyVerseCount + 1).localized())
+                .append(data.bookName).append(' ')
+                .append((data.verseIndex.chapterIndex + 1).localized()).append(':').append((data.verseIndex.verseIndex + 1).localized())
+        if (data.followingEmptyVerseCount > 0) {
+            SPANNABLE_STRING_BUILDER.append('-').append((data.verseIndex.verseIndex + data.followingEmptyVerseCount + 1).localized())
         }
         SPANNABLE_STRING_BUILDER.append(' ').append(verseText.translationShortName.toTranslationDisplayName())
         return@lazy SPANNABLE_STRING_BUILDER.setSpans(BOOK_NAME_SPANS)

@@ -86,8 +86,8 @@ class SearchAdapterTest : BaseUnitTest() {
 
     @Test
     fun `test onCreateViewHolder()`() {
-        adapter.onCreateViewHolder(FrameLayout(context), SearchItem.Header.VIEW_TYPE) as SearchViewHolder.Header
-        adapter.onCreateViewHolder(FrameLayout(context), SearchItem.Note.VIEW_TYPE) as SearchViewHolder.Note
-        adapter.onCreateViewHolder(FrameLayout(context), SearchItem.Verse.VIEW_TYPE) as SearchViewHolder.Verse
+        adapter.onCreateViewHolder(FrameLayout(context), R.layout.item_title) as SearchViewHolder.Header
+        adapter.onCreateViewHolder(FrameLayout(context), R.layout.item_search_note) as SearchViewHolder.Note
+        adapter.onCreateViewHolder(FrameLayout(context), R.layout.item_search_verse) as SearchViewHolder.Verse
     }
 }

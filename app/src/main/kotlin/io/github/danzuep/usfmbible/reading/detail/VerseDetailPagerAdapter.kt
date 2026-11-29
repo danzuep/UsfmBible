@@ -172,7 +172,7 @@ private class VersesPage(inflater: LayoutInflater, container: ViewGroup, reorder
 
     override fun bind(verseDetail: VerseDetailViewData, settings: Settings) {
         with(viewBinding.verseTextList) {
-            setItems(verseDetail.verseTextItems)
+            setItems(verseDetail.verseTextItems.map(::VerseTextItem))
             setSettings(settings)
             scrollToPosition(0)
         }

@@ -149,7 +149,7 @@ class SearchActivityTest : BaseActivityTest() {
             instantSearch = false,
             items = listOf(SearchItem.Header(Settings.DEFAULT, "text")),
             scrollItemsToPosition = 0,
-            searchResultSummary = "toast",
+            searchResultSummary = SearchViewModel.SearchResultSummary(1, truncated = false),
             preview = null,
             error = null,
         ))

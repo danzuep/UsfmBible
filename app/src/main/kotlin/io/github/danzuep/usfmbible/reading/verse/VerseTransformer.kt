@@ -31,8 +31,7 @@ import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
 import io.github.danzuep.usfmbible.utils.toTranslationDisplayName
 import io.github.danzuep.usfmbible.utils.localized
-
-private val STRUCTURE = Regex("$HEADING([^$HEADING]*)$HEADING|$PARAGRAPH")
+import io.github.danzuep.usfmbible.reading.verse.toParagraphs
 
 /**
  * Builds the flowing paragraphs of a chapter from verses that still have their structure, see [PARAGRAPH] and [HEADING].
@@ -40,64 +39,7 @@ private val STRUCTURE = Regex("$HEADING([^$HEADING]*)$HEADING|$PARAGRAPH")
  */
 fun List<Verse>.toParagraphItems(
         context: Context, bookmarks: List<Bookmark>, highlights: List<Highlight>, notes: List<Note>
-): List<BaseItem> {
-    val bookmarkSet = bookmarks.mapTo(mutableSetOf()) { it.verseIndex.verseIndex }
-    val highlightMap = highlights.filter { it.color != Highlight.COLOR_NONE }
-            .associateTo(mutableMapOf()) { it.verseIndex.verseIndex to it.color }
-    val noteSet = notes.mapTo(mutableSetOf()) { it.verseIndex.verseIndex }
-    val footnoteSet = filter { it.text.text.hasNotes() }.mapTo(mutableSetOf()) { it.verseIndex.verseIndex }
-    val selected = mutableSetOf<Int>()
-
-    val items = ArrayList<BaseItem>()
-    var previousSegment: ParagraphItem.Segment? = null
-    var heading: String? = null
-    var segments = ArrayList<ParagraphItem.Segment>()
-    fun flush() {
-        if (segments.isNotEmpty()) {
-            items.add(ParagraphItem(context, heading, segments, bookmarkSet, highlightMap, noteSet, selected, footnoteSet))
-            heading = null
-            segments = ArrayList()
-        }
-    }
-
-    forEachIndexed { index, verse ->
-        val text = verse.text.text
-        if (text.isEmpty()) return@forEachIndexed
-
-        var followingEmptyVerseCount = 0
-        while (index + followingEmptyVerseCount + 1 < size
-                && this[index + followingEmptyVerseCount + 1].text.text.isEmpty()) {
-            followingEmptyVerseCount++
-        }
-        if (index + followingEmptyVerseCount + 1 >= size) followingEmptyVerseCount = 0
-
-        val verseNumber = verse.verseIndex.verseIndex + 1
-        var label: String? = if (followingEmptyVerseCount > 0) "${verseNumber.localized()}-${(verseNumber + followingEmptyVerseCount).localized()}" else verseNumber.localized()
-        fun addSegment(part: String) {
-            val trimmed = (if (segments.isEmpty()) part.trimStart('\n') else part).removeNotes()
-            if (trimmed.isNotBlank()) {
-                val chapterNumber = if (label != null && verseNumber == 1) verse.verseIndex.chapterIndex + 1 else null
-                val segment = ParagraphItem.Segment(verse, trimmed.trimEnd(), label, chapterNumber)
-                if (previousSegment?.verse === verse) previousSegment?.endsVerse = false
-                previousSegment = segment
-                segments.add(segment)
-                label = null
-            }
-        }
-
-        // Headings can start anywhere in a verse, and each one starts a new paragraph.
-        var cursor = 0
-        for (match in STRUCTURE.findAll(text)) {
-            addSegment(text.substring(cursor, match.range.first))
-            flush()
-            if (match.value.first() == HEADING) heading = match.groupValues[1]
-            cursor = match.range.last + 1
-        }
-        addSegment(text.substring(cursor))
-    }
-    flush()
-    return items
-}
+): List<BaseItem> = toParagraphs(bookmarks, highlights, notes).map { ParagraphItem(context, it) }
 
 /**
  * Text for sharing and the clipboard: Markdown quotes, with the translation's display name after each reference and a blank line at the end.

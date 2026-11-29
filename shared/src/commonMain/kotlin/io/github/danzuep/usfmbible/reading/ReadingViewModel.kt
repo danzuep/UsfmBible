@@ -17,8 +17,6 @@
 
 package io.github.danzuep.usfmbible.reading
 
-import android.app.Application
-import androidx.annotation.IntDef
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -44,43 +42,15 @@ import io.github.danzuep.usfmbible.core.Verse
 import io.github.danzuep.usfmbible.core.VerseAnnotationManager
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.infra.BaseViewModel
-import io.github.danzuep.usfmbible.reading.detail.VerseDetailViewLayout
-import io.github.danzuep.usfmbible.reading.detail.VerseTextItem
-import io.github.danzuep.usfmbible.reading.verse.toParagraphItems
+import io.github.danzuep.usfmbible.reading.detail.VerseTextData
+import io.github.danzuep.usfmbible.reading.verse.Paragraph
+import io.github.danzuep.usfmbible.reading.verse.toParagraphs
 import io.github.danzuep.usfmbible.ui.TranslationInfoComparator
-import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
 import io.github.danzuep.usfmbible.utils.filterIsValid
 import io.github.danzuep.usfmbible.utils.filterNotEmpty
 import io.github.danzuep.usfmbible.utils.firstNotEmpty
 
-class VerseDetailViewData(
-    val verseIndex: VerseIndex, val verseTextItems: List<VerseTextItem>,
-    var bookmarked: Boolean, @Highlight.Companion.AvailableColor var highlightColor: Int, var note: String,
-    val footnotes: List<String> = emptyList(), val crossReferences: List<String> = emptyList(),
-    val downloadedTranslationCount: Int = 1, val bookNames: List<String> = emptyList()
-) {
-    val hasParallel: Boolean get() = downloadedTranslationCount > 1
-    val hasParatext: Boolean get() = footnotes.isNotEmpty() || crossReferences.isNotEmpty()
-}
-
 private const val INSTALLING_INDICATOR_DELAY_MILLIS = 300L
-
-class VerseUpdate(val verseIndex: VerseIndex, @Operation val operation: Int, val data: Any? = null) {
-    companion object {
-        const val VERSE_SELECTED = 1
-        const val VERSE_DESELECTED = 2
-        const val NOTE_ADDED = 3
-        const val NOTE_REMOVED = 4
-        const val BOOKMARK_ADDED = 5
-        const val BOOKMARK_REMOVED = 6
-        const val HIGHLIGHT_UPDATED = 7
-
-        @IntDef(VERSE_SELECTED, VERSE_DESELECTED, NOTE_ADDED, NOTE_REMOVED,
-            BOOKMARK_ADDED, BOOKMARK_REMOVED, HIGHLIGHT_UPDATED)
-        @Retention(AnnotationRetention.SOURCE)
-        annotation class Operation
-    }
-}
 
 class ReadingViewModel(
     private val bibleReadingManager: BibleReadingManager,
@@ -91,7 +61,6 @@ class ReadingViewModel(
     private val noteManager: VerseAnnotationManager<Note>,
     private val settingsManager: SettingsManager,
     private val timeProvider: TimeProvider,
-    private val application: Application
 ) : BaseViewModel<ReadingViewModel.ViewAction, ReadingViewModel.ViewState>(
     initialViewState = ViewState(
         settings = Settings.DEFAULT,
@@ -100,8 +69,8 @@ class ReadingViewModel(
     )
 ) {
     sealed class ViewAction {
-        data class ShowVerses(val translation: String, val bookIndex: Int, val chapterIndex: Int, val items: List<BaseItem>) : ViewAction()
-        data class ShowVerseDetail(val verseDetail: VerseDetailViewData, @VerseDetailViewLayout.Companion.VerseDetail val content: Int) : ViewAction()
+        data class ShowVerses(val translation: String, val bookIndex: Int, val chapterIndex: Int, val items: List<Paragraph>) : ViewAction()
+        data class ShowVerseDetail(val verseDetail: VerseDetailViewData, val content: Int) : ViewAction()
         data class UpdateVerse(val update: VerseUpdate) : ViewAction()
         data class BookmarkSaved(val bookmarked: Boolean) : ViewAction()
         data class HighlightSaved(@Highlight.Companion.AvailableColor val color: Int) : ViewAction()
@@ -116,8 +85,10 @@ class ReadingViewModel(
         val installingTranslation: Boolean = false,
     ) {
         data class CurrentReadingStatus(
-            val currentTranslation: String, val parallelTranslations: List<String>,
-            val currentVerseIndex: VerseIndex, val bookNames: List<String>
+            val currentTranslation: String,
+            val parallelTranslations: List<String>,
+            val currentVerseIndex: VerseIndex,
+            val bookNames: List<String>,
         )
 
         sealed class Error {
@@ -126,7 +97,7 @@ class ReadingViewModel(
             data class ChapterSelectionError(val bookIndex: Int, val chapterIndex: Int) : Error()
             data class VerseSelectionError(val verseToSelect: VerseIndex) : Error()
             data class VersesLoadingError(val bookIndex: Int, val chapterIndex: Int) : Error()
-            data class VerseDetailLoadingError(val verseIndex: VerseIndex, @VerseDetailViewLayout.Companion.VerseDetail val content: Int) : Error()
+            data class VerseDetailLoadingError(val verseIndex: VerseIndex, val content: Int) : Error()
             object BookmarkSavingError : Error()
             object HighlightSavingError : Error()
             object NoteSavingError : Error()
@@ -149,7 +120,6 @@ class ReadingViewModel(
             bibleReadingManager.parallelTranslations(),
             bibleReadingManager.currentVerseIndex().filterIsValid(),
         ) { currentTranslation, parallelTranslations, currentVerseIndex ->
-            // A failure here must not end the collection, or the reader would never see another translation change.
             val bookNames = try {
                 bibleReadingManager.readBookNames(currentTranslation)
             } catch (e: CancellationException) {
@@ -179,7 +149,6 @@ class ReadingViewModel(
 
     fun checkDownloadedTranslation() {
         viewModelScope.launch {
-            // Translations are published only after the first-launch bundled install, so only show progress if that is slow
             val downloaded = withTimeoutOrNull(INSTALLING_INDICATOR_DELAY_MILLIS) { translationManager.downloadedTranslations().first() }
                 ?: run {
                     updateViewState { it.copy(installingTranslation = true) }
@@ -189,7 +158,7 @@ class ReadingViewModel(
                         updateViewState { it.copy(installingTranslation = false) }
                     }
                 }
-            if (!downloaded.isEmpty()) return@launch
+            if (downloaded.isNotEmpty()) return@launch
             updateViewState { it.copy(error = ViewState.Error.NoTranslationDownloadedError) }
         }
     }
@@ -198,7 +167,6 @@ class ReadingViewModel(
         viewModelScope.launch {
             runCatching {
                 bibleReadingManager.saveCurrentTranslation(translationToSelect)
-
                 try {
                     bibleReadingManager.removeParallelTranslation(translationToSelect)
                 } catch (e: Exception) {
@@ -214,16 +182,11 @@ class ReadingViewModel(
 
     fun openBook(bookIndex: Int) {
         viewModelScope.launch {
-            // Wait for the stored position to load first, so it can't overwrite the requested book.
             bibleReadingManager.currentVerseIndex().first()
             selectChapter(bookIndex, 0)
         }
     }
 
-    /**
-     * Opens the verse of a reference such as "Phil4.13" in the downloaded translation named [version], if any, else the
-     * current one. Returns false if [reference] is not one.
-     */
     suspend fun openReference(reference: String, version: String? = null): Boolean {
         val requested = version?.let { v ->
             translationManager.downloadedTranslations().first().firstOrNull { it.shortName.equals(v, ignoreCase = true) }?.shortName
@@ -235,7 +198,6 @@ class ReadingViewModel(
         val verseIndex = VerseIndex(parsed.bookIndex, parsed.chapterIndex, parsed.verseIndexes?.first ?: 0)
         if (!verseIndex.isValid()) return false
         bibleReadingManager.currentVerseIndex().first()
-        // Switching translation may move the reader to its first book, so it comes before selecting the verse.
         if (requested != null) bibleReadingManager.saveCurrentTranslation(requested)
         selectVerse(verseIndex)
         return true
@@ -261,7 +223,6 @@ class ReadingViewModel(
         }
     }
 
-    /** The navigation menu is open: picks made in it are only recorded in the timeline once it closes. */
     fun beginMenuBrowsing() = bibleReadingManager.beginMenuBrowsing()
 
     fun endMenuBrowsing() {
@@ -269,9 +230,7 @@ class ReadingViewModel(
     }
 
     fun recordUserSelectedVerse(verseIndex: VerseIndex) {
-        viewModelScope.launch {
-            bibleReadingManager.recordUserSelectedVerse(verseIndex)
-        }
+        viewModelScope.launch { bibleReadingManager.recordUserSelectedVerse(verseIndex) }
     }
 
     fun updateCurrentVerse(verseIndex: VerseIndex) {
@@ -281,18 +240,15 @@ class ReadingViewModel(
         }
     }
 
-    suspend fun bookName(translationShortName: String, bookIndex: Int): String {
-        return bibleReadingManager.readBookNames(translationShortName)[bookIndex]
-    }
+    suspend fun bookName(translationShortName: String, bookIndex: Int): String =
+        bibleReadingManager.readBookNames(translationShortName)[bookIndex]
 
-    /** The verses from [start] to [endVerse] of its chapter, as shown when reading. */
     suspend fun versesInRange(start: VerseIndex, endVerse: Int): List<Verse> {
         val translation = bibleReadingManager.currentTranslation().firstNotEmpty()
         return bibleReadingManager.readStructuredVerses(translation, start.bookIndex, start.chapterIndex)
             .filter { it.verseIndex.verseIndex in start.verseIndex..endVerse && it.text.text.isNotEmpty() }
     }
 
-    /** The text of a chapter to read aloud, with the language of the current translation. */
     suspend fun speechChapter(bookIndex: Int, chapterIndex: Int): SpeechChapter {
         val translation = bibleReadingManager.currentTranslation().firstNotEmpty()
         val language = translationManager.downloadedTranslations().first().firstOrNull { it.shortName == translation }?.language.orEmpty()
@@ -308,15 +264,13 @@ class ReadingViewModel(
                 var translation = ""
                 val items = coroutineScope {
                     val highlights = async { highlightManager.read(bookIndex, chapterIndex) }
-
                     val bookmarks = async { bookmarkManager.read(bookIndex, chapterIndex) }
                     val notes = async { noteManager.read(bookIndex, chapterIndex) }
 
                     val currentTranslation = bibleReadingManager.currentTranslation().firstNotEmpty()
                     translation = currentTranslation
                     val verses = bibleReadingManager.readStructuredVerses(currentTranslation, bookIndex, chapterIndex)
-
-                    verses.toParagraphItems(application, bookmarks.await(), highlights.await(), notes.await())
+                    verses.toParagraphs(bookmarks.await(), highlights.await(), notes.await())
                 }
                 emitViewAction(ViewAction.ShowVerses(translation, bookIndex, chapterIndex, items))
             }.onFailure { e ->
@@ -325,7 +279,7 @@ class ReadingViewModel(
         }
     }
 
-    fun loadVerseDetail(verseIndex: VerseIndex, @VerseDetailViewLayout.Companion.VerseDetail content: Int) {
+    fun loadVerseDetail(verseIndex: VerseIndex, content: Int) {
         viewModelScope.launch {
             runCatching {
                 val verseDetail = readVerseDetail(verseIndex)
@@ -339,9 +293,8 @@ class ReadingViewModel(
 
     fun reorderTranslations(translationShortNames: List<String>) {
         viewModelScope.launch {
-            runCatching {
-                bibleReadingManager.reorderTranslations(translationShortNames)
-            }.onFailure { e -> Logger.withTag(tag).e(e) { "Failed to reorder translations" } }
+            runCatching { bibleReadingManager.reorderTranslations(translationShortNames) }
+                .onFailure { e -> Logger.withTag(tag).e(e) { "Failed to reorder translations" } }
         }
     }
 
@@ -350,11 +303,9 @@ class ReadingViewModel(
         val highlightColor = async { highlightManager.read(verseIndex).takeIf { it.isValid() }?.color ?: Highlight.COLOR_NONE }
         val note = async { noteManager.read(verseIndex).takeIf { it.isValid() }?.note ?: "" }
 
-        // build the verse
         val currentTranslation = bibleReadingManager.currentTranslation().firstNotEmpty()
         val downloadedTranslations = translationManager.downloadedTranslations().first()
         val downloadedShortNames = downloadedTranslations.map { it.shortName }.toSet()
-        // selected parallel translations come first, in their saved order; the rest follow sorted by language
         val selectedParallelTranslations = bibleReadingManager.parallelTranslations().first()
             .filter { it != currentTranslation && it in downloadedShortNames }
             .distinct()
@@ -366,31 +317,28 @@ class ReadingViewModel(
         val verses = bibleReadingManager.readVerses(currentTranslation, parallelTranslations,
             verseIndex.bookIndex, verseIndex.chapterIndex)
 
-        // step 1: finds the verse
         var start: VerseIndex? = null
         for (verse in verses) {
-            if (verse.text.text.isNotEmpty()) start = verse.verseIndex // skip empty verses
+            if (verse.text.text.isNotEmpty()) start = verse.verseIndex
             if (verse.verseIndex.verseIndex >= verseIndex.verseIndex) break
         }
 
         val verseIterator = verses.iterator()
         var verse: Verse? = null
         while (verseIterator.hasNext()) {
-            val v = verseIterator.next()
-            if (v.verseIndex == start) {
-                verse = v
+            val current = verseIterator.next()
+            if (current.verseIndex == start) {
+                verse = current
                 break
             }
         }
         if (verse == null) throw IllegalStateException("Failed to find verse '$verseIndex' for translation '$currentTranslation'")
 
-        // step 2: reads the footnotes and cross-references of the verse, which the stripped verses don't keep
         val primaryIndex = verse.verseIndex
         val primaryText = bibleReadingManager.readStructuredVerses(currentTranslation, verseIndex.bookIndex, verseIndex.chapterIndex)
             .firstOrNull { it.verseIndex == primaryIndex }?.text?.text ?: ""
         val verseNotes = primaryText.extractNotes()
 
-        // step 3: builds the parallel
         val parallel = Array(parallelTranslations.size) { StringBuilder() }
         val parallelBuilder: (index: Int, Verse.Text) -> Unit = { index, text ->
             with(parallel[index]) {
@@ -402,28 +350,27 @@ class ReadingViewModel(
 
         var followingEmptyVerseCount = 0
         while (verseIterator.hasNext()) {
-            val v = verseIterator.next()
-            if (v.text.text.isNotEmpty()) break
-            v.parallel.forEachIndexed(parallelBuilder)
+            val current = verseIterator.next()
+            if (current.text.text.isNotEmpty()) break
+            current.parallel.forEachIndexed(parallelBuilder)
             followingEmptyVerseCount++
         }
 
-        // step 4: constructs verse text items
-        val verseTextItems = ArrayList<VerseTextItem>(parallelTranslations.size + 1)
-        verseTextItems.add(VerseTextItem(
+        val verseTextItems = ArrayList<VerseTextData>(parallelTranslations.size + 1)
+        verseTextItems.add(VerseTextData(
             verseIndex = verseIndex,
             followingEmptyVerseCount = followingEmptyVerseCount,
             verseText = verse.text,
             bookName = bibleReadingManager.readBookShortNames(verse.text.translationShortName)[verse.verseIndex.bookIndex],
-            isReorderable = isReorderable
+            isReorderable = isReorderable,
         ))
         parallelTranslations.forEachIndexed { index, translation ->
-            verseTextItems.add(VerseTextItem(
+            verseTextItems.add(VerseTextData(
                 verseIndex = verseIndex,
                 followingEmptyVerseCount = followingEmptyVerseCount,
                 verseText = Verse.Text(translation, parallel[index].toString()),
                 bookName = bibleReadingManager.readBookShortNames(translation)[verse.verseIndex.bookIndex],
-                isReorderable = index < selectedParallelTranslations.size && isReorderable
+                isReorderable = index < selectedParallelTranslations.size && isReorderable,
             ))
         }
 
@@ -436,7 +383,7 @@ class ReadingViewModel(
             footnotes = verseNotes.filter { !it.isCrossReference }.map { it.text },
             crossReferences = verseNotes.filter { it.isCrossReference }.map { it.text },
             downloadedTranslationCount = downloadedTranslations.size,
-            bookNames = bibleReadingManager.readBookNames(verse.text.translationShortName)
+            bookNames = bibleReadingManager.readBookNames(verse.text.translationShortName),
         )
     }
 
@@ -444,7 +391,6 @@ class ReadingViewModel(
         emitViewAction(ViewAction.UpdateVerse(update))
     }
 
-    /** Removes the bookmarks if every verse already has one, otherwise bookmarks them all. */
     fun toggleBookmarks(verseIndexes: List<VerseIndex>) {
         viewModelScope.launch {
             val allBookmarked = runCatching { verseIndexes.all { bookmarkManager.read(it).isValid() } }.getOrDefault(false)
@@ -463,9 +409,7 @@ class ReadingViewModel(
                     emitViewAction(ViewAction.UpdateVerse(VerseUpdate(verseIndex, VerseUpdate.BOOKMARK_REMOVED)))
                 }
                 emitViewAction(ViewAction.BookmarkSaved(toBeBookmarked))
-            }.onFailure { e ->
-                showError(ViewState.Error.BookmarkSavingError, e, "Failed to update bookmark")
-            }
+            }.onFailure { e -> showError(ViewState.Error.BookmarkSavingError, e, "Failed to update bookmark") }
         }
     }
 
@@ -479,9 +423,7 @@ class ReadingViewModel(
                 }
                 emitViewAction(ViewAction.UpdateVerse(VerseUpdate(verseIndex, VerseUpdate.HIGHLIGHT_UPDATED, color)))
                 emitViewAction(ViewAction.HighlightSaved(color))
-            }.onFailure { e ->
-                showError(ViewState.Error.HighlightSavingError, e, "Failed to update highlight")
-            }
+            }.onFailure { e -> showError(ViewState.Error.HighlightSavingError, e, "Failed to update highlight") }
         }
     }
 
@@ -496,9 +438,7 @@ class ReadingViewModel(
                     emitViewAction(ViewAction.UpdateVerse(VerseUpdate(verseIndex, VerseUpdate.NOTE_ADDED)))
                 }
                 emitViewAction(ViewAction.NoteSaved(note))
-            }.onFailure { e ->
-                showError(ViewState.Error.NoteSavingError, e, "Failed to update note")
-            }
+            }.onFailure { e -> showError(ViewState.Error.NoteSavingError, e, "Failed to update note") }
         }
     }
 

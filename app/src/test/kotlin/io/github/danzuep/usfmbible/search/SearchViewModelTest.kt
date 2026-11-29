@@ -17,7 +17,6 @@
 
 package io.github.danzuep.usfmbible.search
 
-import android.app.Application
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -28,10 +27,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.test.runTest
-import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.*
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
+import io.github.danzuep.usfmbible.ui.StringKey
+import io.github.danzuep.usfmbible.ui.StringResolver
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.*
@@ -43,7 +43,8 @@ class SearchViewModelTest : BaseUnitTest() {
     private lateinit var bibleReadingManager: BibleReadingManager
     private lateinit var searchManager: SearchManager
     private lateinit var settingsManager: SettingsManager
-    private lateinit var application: Application
+    private lateinit var strings: StringResolver
+    private lateinit var searchHistory: SearchHistory
 
     private lateinit var searchViewModel: SearchViewModel
 
@@ -66,15 +67,17 @@ class SearchViewModelTest : BaseUnitTest() {
         settingsManager = mockk<SettingsManager>().apply {
             every { settings() } returns flowOf(Settings.DEFAULT)
         }
-        application = mockk<Application>().apply {
-            every { getString(R.string.title_bookmarks) } returns "Bookmarks"
-            every { getString(R.string.title_highlights) } returns "Highlights"
-            every { getString(R.string.title_notes) } returns "Notes"
-            every { getString(R.string.toast_search_result, any()) } answers { "${(it.invocation.args[1] as Array<Any?>)[0]} result(s) found." }
-            every { contentResolver } returns mockk(relaxed = true)
-        }
+        strings = StringResolver { key -> when (key) {
+            StringKey.SearchBookmarks -> "Bookmarks"
+            StringKey.SearchHighlights -> "Highlights"
+            StringKey.SearchNotes -> "Notes"
+            else -> error("Unexpected string key: $key")
+        } }
+        searchHistory = mockk(relaxed = true)
 
-        searchViewModel = SearchViewModel(bibleReadingManager, searchManager, settingsManager, testCoroutineDispatcherProvider, application)
+        searchViewModel = SearchViewModel(
+            bibleReadingManager, searchManager, settingsManager, testCoroutineDispatcherProvider, strings, searchHistory
+        )
     }
 
     @Test
@@ -339,7 +342,9 @@ class SearchViewModelTest : BaseUnitTest() {
     fun `test search(), with empty result`() = runTest {
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
 
-        searchViewModel = SearchViewModel(bibleReadingManager, searchManager, settingsManager, testCoroutineDispatcherProvider, application)
+        searchViewModel = SearchViewModel(
+            bibleReadingManager, searchManager, settingsManager, testCoroutineDispatcherProvider, strings, searchHistory
+        )
 
         searchViewModel.search("query", instanceSearch = false)
         delay(1000L)
@@ -354,7 +359,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 items = emptyList(),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "0 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(0, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -423,7 +428,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "1 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(1, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -450,7 +455,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "1 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(1, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -475,7 +480,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = -1,
                 preview = null,
-                searchResultSummary = "1 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(1, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -591,7 +596,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "3 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(3, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -645,7 +650,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "3 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(3, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -699,7 +704,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "3 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(3, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()
@@ -771,7 +776,7 @@ class SearchViewModelTest : BaseUnitTest() {
                 ),
                 scrollItemsToPosition = 0,
                 preview = null,
-                searchResultSummary = "5 result(s) found.",
+                searchResultSummary = SearchViewModel.SearchResultSummary(5, truncated = false),
                 error = null
             ),
             searchViewModel.viewState().first()

@@ -29,13 +29,14 @@ import com.google.android.material.tabs.TabLayoutMediator
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.databinding.InnerVerseDetailViewBinding
+import io.github.danzuep.usfmbible.reading.VerseDetailContent
 import io.github.danzuep.usfmbible.reading.VerseDetailViewData
 import io.github.danzuep.usfmbible.ui.*
 
 class VerseDetailViewLayout : FrameLayout {
     companion object {
-        const val VERSE_DETAIL_VERSES = 0
-        const val VERSE_DETAIL_NOTE = 1
+        const val VERSE_DETAIL_VERSES = VerseDetailContent.VERSES
+        const val VERSE_DETAIL_NOTE = VerseDetailContent.NOTE
 
         @IntDef(VERSE_DETAIL_VERSES, VERSE_DETAIL_NOTE)
         @Retention(AnnotationRetention.SOURCE)
