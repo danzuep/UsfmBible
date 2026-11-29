@@ -873,18 +873,19 @@ class SearchViewModelTest : BaseUnitTest() {
         )
         assertFalse(actual.instantSearch)
         assertTrue(actual.items.isEmpty())
-        assertEquals("Gen. 1", actual.preview?.title)
-        assertEquals(3, actual.preview?.items?.size)
+        val preview = assertNotNull(actual.preview)
+        assertEquals("Gen. 1", preview.title)
+        assertEquals(3, preview.items.size)
         assertEquals(
             "1:1 In the beginning God created the heaven and the earth.",
-            (actual.preview?.items?.get(0) as PreviewItem.VerseWithQuery).textForDisplay.toString()
+            (preview.items[0] as PreviewItem.VerseWithQuery).textForDisplay.toString()
         )
         assertEquals(
             "1:2 And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters.",
-            (actual.preview.items.get(1) as PreviewItem.VerseWithQuery).textForDisplay.toString()
+            (preview.items[1] as PreviewItem.VerseWithQuery).textForDisplay.toString()
         )
-        assertEquals("1:3 And God said, Let there be light: and there was light.", (actual.preview.items.get(2) as PreviewItem.VerseWithQuery).textForDisplay.toString())
-        assertEquals(1, actual.preview.currentPosition)
+        assertEquals("1:3 And God said, Let there be light: and there was light.", (preview.items[2] as PreviewItem.VerseWithQuery).textForDisplay.toString())
+        assertEquals(1, preview.currentPosition)
         assertNull(actual.searchResultSummary)
         assertNull(actual.error)
 
