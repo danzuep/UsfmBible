@@ -98,6 +98,18 @@ class AndroidNavigatorTest : BaseActivityTest() {
     }
 
     @Test
+    fun `test navigate(), SCREEN_READING reuses existing activity`() {
+        withActivity<ReadingActivity> { activity ->
+            navigator.navigate(Screen.READING)
+
+            val nextStartedIntent = Shadows.shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
+            assertEquals(ReadingActivity::class.java.name, nextStartedIntent.component?.className)
+            assertTrue((nextStartedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0)
+            assertTrue((nextStartedIntent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0)
+        }
+    }
+
+    @Test
     fun `test navigate(), SCREEN_RATE_ME`() {
         withActivity<ReadingActivity> { activity ->
             navigator.navigate(Screen.RATE_ME)
