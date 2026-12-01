@@ -69,7 +69,9 @@ class AndroidNavigator(private val application: Application) : Navigator {
         val activity = current?.get()
         val context = activity ?: application
         val intent = when (screen) {
+            // Reuse the reader so an older instance cannot overwrite the shared reading position.
             Screen.READING -> Intent(context, ReadingActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             Screen.SEARCH -> Intent(context, SearchActivity::class.java)
             Screen.TRANSLATIONS -> Intent(context, TranslationsActivity::class.java)
             Screen.READING_PROGRESS -> Intent(context, ReadingProgressActivity::class.java)
