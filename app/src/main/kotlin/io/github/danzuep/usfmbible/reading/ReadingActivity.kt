@@ -1007,12 +1007,12 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     }
 
     private fun scrollToPendingVerseJump(verseIndex: VerseIndex, attemptsRemaining: Int = 40) {
-        verseViewPager.post {
+        viewBinding.verseViewPager.post {
             if (pendingVerseJump != verseIndex) return@post
             if (versePagerAdapter.scrollToVerse(verseIndex)) {
                 pendingVerseJump = null
             } else if (attemptsRemaining > 0) {
-                verseViewPager.postDelayed({ scrollToPendingVerseJump(verseIndex, attemptsRemaining - 1) }, 50)
+                viewBinding.verseViewPager.postDelayed({ scrollToPendingVerseJump(verseIndex, attemptsRemaining - 1) }, 50)
             } else {
                 Logger.withTag(tag).e { "Unable to scroll to the selected verse $verseIndex" }
                 pendingVerseJump = null
