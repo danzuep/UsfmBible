@@ -259,7 +259,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     private var lastSelectedPage = -1
     // Set until the reader has moved to the referenced verse, because moving to another chapter ends the selection.
     private var pendingReferenceSelection: Pair<VerseIndex, Int>? = null
-    // A verse picked in the chapter menu, which is scrolled to even if its chapter is already on screen.
+    // Keep stale scroll reports from overriding an explicit navigation until its target scroll is applied.
     private var pendingVerseJump: VerseIndex? = null
     private val referenceBackStack = ArrayDeque<VerseIndex>()
 
@@ -408,7 +408,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         }) { pagePosition, verseIndex, middleVerse ->
             // Neighbour pages report their own scroll position too; only the selected page may update the current verse.
             // The verse may belong to a neighbouring chapter that the page scrolled into.
-            if (pagePosition == verseViewPager.currentItem) {
+            if (pagePosition == verseViewPager.currentItem && pendingVerseJump == null) {
                 versesReportedByScroll.add(verseIndex)
                 if (versesReportedByScroll.size > 8) versesReportedByScroll.remove(versesReportedByScroll.first())
                 toolbarFragment.getFragment<ReadingToolbarFragment>().showReadingChapter(verseIndex, middleVerse)
@@ -478,8 +478,11 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         chapterSelectionFragment.getFragment<ChapterSelectionFragment>().onVerseSelected = { verseIndex ->
             // Picking the verse already current changes nothing in the status, so it has to be scrolled to here.
             if (currentReadingStatus?.currentVerseIndex == verseIndex) {
-                pendingVerseJump = null
-                verseViewPager.post { versePagerAdapter.scrollToVerse(verseIndex) }
+                pendingVerseJump = verseIndex
+                verseViewPager.post {
+                    versePagerAdapter.scrollToVerse(verseIndex)
+                    if (pendingVerseJump == verseIndex) pendingVerseJump = null
+                }
             } else {
                 pendingVerseJump = verseIndex
             }
@@ -937,6 +940,8 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     }
 
     private fun applyCurrentReadingStatus(status: ReadingViewModel.ViewState.CurrentReadingStatus) {
+        if (pendingVerseJump != null && status.currentVerseIndex != pendingVerseJump) return
+
         val previousVerseIndex = currentReadingStatus?.currentVerseIndex ?: VerseIndex.INVALID
         val previousTranslation = currentReadingStatus?.currentTranslation
         currentReadingStatus = status
@@ -974,7 +979,6 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
             val reportedByScroll = status.currentVerseIndex in versesReportedByScroll
             if (reportedByScroll) versesReportedByScroll.clear()
             val verseJump = status.currentVerseIndex == pendingVerseJump
-            if (verseJump) pendingVerseJump = null
             val chapterChanged = previousVerseIndex.bookIndex != status.currentVerseIndex.bookIndex
                 || previousVerseIndex.chapterIndex != status.currentVerseIndex.chapterIndex
             val speechFollowing = speech != Speech.OFF && status.currentVerseIndex == spokenVerse
@@ -983,7 +987,10 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
                 if (verseViewPager.currentItem != targetPage) verseViewPager.setCurrentItem(targetPage, false)
                 // A cached page is reused without a rebind, so it must be positioned explicitly.
                 val verse = status.currentVerseIndex
-                verseViewPager.post { versePagerAdapter.scrollToVerse(verse) }
+                verseViewPager.post {
+                    versePagerAdapter.scrollToVerse(verse)
+                    if (pendingVerseJump == verse) pendingVerseJump = null
+                }
             }
         }
         if (navigatedAwayFromSpeech) {
