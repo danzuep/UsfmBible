@@ -1,0 +1,16 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "android",
+            "name": "Debug USFM Bible on Android",
+            "request": "launch",
+            "appSrcRoot": "${workspaceFolder}/app/src/main",
+            "apkFile": "${workspaceFolder}/app/build/outputs/apk/debug/app-debug.apk",
+            "manifestFile": "${workspaceFolder}/app/src/main/AndroidManifest.xml",
+            "launchActivity": ".LauncherActivity",
+            "staleBuild": "warn",
+            "postLaunchPause": 1000
+        }
+    ]
+}
