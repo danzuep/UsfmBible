@@ -143,7 +143,7 @@ for _ in 1 2 3 4 5 6 7 8; do
   adb shell input swipe $((width / 2)) $((height * 48 / 100)) $((width / 2)) $((height * 52 / 100)) 300
   sleep 1
   dump_ui
-  if grep -q "Everyone went to his own home" ui.xml 2> /dev/null &&
+  if grep -q "Everyone went to his own house" ui.xml 2> /dev/null &&
       grep -q "Mount of Olives" ui.xml 2> /dev/null; then
     boundary_found=1
     break
