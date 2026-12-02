@@ -19,21 +19,33 @@ package io.github.danzuep.usfmbible.reading
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ExpandableListView
+import android.widget.TextView
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.viewpager2.widget.ViewPager2
+import io.github.danzuep.usfmbible.ContainerHolder
 import io.github.danzuep.usfmbible.R
+import io.github.danzuep.usfmbible.core.Verse
+import io.github.danzuep.usfmbible.core.VerseIndex
+import io.github.danzuep.usfmbible.core.repository.local.android.AndroidReadingStorage
 import io.github.danzuep.usfmbible.core.repository.local.android.AndroidTranslationStorage
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
+import io.github.danzuep.usfmbible.reading.chapter.ChapterSelectionItem
 import io.github.danzuep.usfmbible.reading.chapter.ChapterListView
+import io.github.danzuep.usfmbible.reading.verse.toPagePosition
 import io.github.danzuep.usfmbible.translations.TranslationsActivity
-import io.github.danzuep.usfmbible.ContainerHolder
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.io.File
@@ -50,6 +62,10 @@ class ChapterDrawerTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val automation get() = InstrumentationRegistry.getInstrumentation().uiAutomation
+    private val repository get() = (context.applicationContext as ContainerHolder).container.bibleReadingRepository
+    private val readingStorage by lazy {
+        AndroidReadingStorage(AndroidDatabase(ApplicationProvider.getApplicationContext<Application>()))
+    }
 
     private fun await(what: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + TIMEOUT_MS
@@ -94,6 +110,156 @@ class ChapterDrawerTest {
         }
     }
 
+    private fun prepareJohnAt(chapterIndex: Int) {
+        if (TRANSLATION !in installed()) installWholeBible()
+        runBlocking {
+            repository.currentVerseIndex.first()
+            repository.saveCurrentTranslation(TRANSLATION)
+            repository.saveCurrentVerseIndex(VerseIndex(JOHN, chapterIndex, 0))
+        }
+    }
+
+    private fun verse(chapterIndex: Int, verseIndex: Int? = null): Verse = runBlocking {
+        readingStorage.readVerses(TRANSLATION, JOHN, chapterIndex)
+            .filter { it.text.text.isNotBlank() }
+            .let { verses ->
+                verseIndex?.let { index -> verses.first { it.verseIndex.verseIndex == index } }
+                    ?: verses.maxBy { it.verseIndex.verseIndex }
+            }
+    }
+
+    private fun excerpt(verse: Verse): String = verse.text.text.trim().split(Regex("\\s+")).take(4).joinToString(" ")
+
+    private fun selectJohnChapter(scenario: ActivityScenario<ReadingActivity>, chapterNumber: Int) {
+        scenario.onActivity { activity ->
+            val drawer = activity.findViewById<DrawerLayout>(R.id.drawer_layout)
+            if (!drawer.isDrawerOpen(GravityCompat.START)) drawer.openDrawer(GravityCompat.START)
+        }
+        await("John $chapterNumber in the chapter picker") {
+            var available = false
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<ChapterListView>(R.id.chapter_list_view)
+                val adapter = list.expandableListAdapter ?: return@onActivity
+                val group = (0 until adapter.groupCount).firstOrNull {
+                    (adapter.getGroup(it) as? ChapterSelectionItem)?.bookIndex == JOHN
+                } ?: return@onActivity
+                val childPosition = (chapterNumber - 1) / 5
+                val flatPosition = list.getFlatListPosition(
+                    ExpandableListView.getPackedPositionForChild(group, childPosition)
+                )
+                val row = list.getChildAt(flatPosition - list.firstVisiblePosition) as? ViewGroup
+                available = list.isGroupExpanded(group) &&
+                    (row?.getChildAt((chapterNumber - 1) % 5) as? TextView)?.isShown == true
+            }
+            available
+        }
+        scenario.onActivity { activity ->
+            val list = activity.findViewById<ChapterListView>(R.id.chapter_list_view)
+            val adapter = list.expandableListAdapter!!
+            val group = (0 until adapter.groupCount).first {
+                (adapter.getGroup(it) as ChapterSelectionItem).bookIndex == JOHN
+            }
+            val childPosition = (chapterNumber - 1) / 5
+            val flatPosition = list.getFlatListPosition(
+                ExpandableListView.getPackedPositionForChild(group, childPosition)
+            )
+            val row = list.getChildAt(flatPosition - list.firstVisiblePosition) as ViewGroup
+            val chapter = row.getChildAt((chapterNumber - 1) % 5)
+            assertTrue(chapter.performLongClick(), "John $chapterNumber was not selectable")
+        }
+        await("John $chapterNumber selected") {
+            runBlocking { repository.currentVerseIndex.first() == VerseIndex(JOHN, chapterNumber - 1, 0) }
+        }
+    }
+
+    private fun currentVerseList(activity: ReadingActivity): RecyclerView? {
+        val pager = activity.findViewById<ViewPager2>(R.id.verse_view_pager)
+        val pages = pager.getChildAt(0) as? RecyclerView ?: return null
+        val page = pages.findViewHolderForAdapterPosition(pager.currentItem)?.itemView ?: return null
+        return page.findViewById(R.id.verse_list)
+    }
+
+    private fun visibleExcerptBounds(view: View, excerpt: String): Rect? {
+        if (view is TextView) {
+            val text = view.text.toString()
+            val expression = excerpt.split(Regex("\\s+")).joinToString("\\s+") { Regex.escape(it) }
+            val match = Regex(expression, RegexOption.IGNORE_CASE).find(text)
+            val layout = view.layout
+            if (match != null && layout != null && view.isShown) {
+                val start = match.range.first
+                val end = match.range.last
+                val firstLine = layout.getLineForOffset(start)
+                val lastLine = layout.getLineForOffset(end)
+                val location = IntArray(2)
+                view.getLocationOnScreen(location)
+                val visible = Rect()
+                if (view.getGlobalVisibleRect(visible)) {
+                    val top = location[1] + view.totalPaddingTop + layout.getLineTop(firstLine)
+                    val bottom = location[1] + view.totalPaddingTop + layout.getLineBottom(lastLine)
+                    if (top >= visible.top && bottom <= visible.bottom) return Rect(visible.left, top, visible.right, bottom)
+                }
+            }
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                visibleExcerptBounds(view.getChildAt(index), excerpt)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun visibleExcerpt(activity: ReadingActivity, excerpt: String): Boolean {
+        val pager = activity.findViewById<ViewPager2>(R.id.verse_view_pager)
+        val pages = pager.getChildAt(0) as? RecyclerView ?: return false
+        val page = pages.findViewHolderForAdapterPosition(pager.currentItem)?.itemView ?: return false
+        return visibleExcerptBounds(page, excerpt) != null
+    }
+
+    private fun chapterAtStart(activity: ReadingActivity, chapterIndex: Int, excerpt: String): Boolean {
+        val pager = activity.findViewById<ViewPager2>(R.id.verse_view_pager)
+        if (pager.currentItem != VerseIndex(JOHN, chapterIndex, 0).toPagePosition()) return false
+        val list = currentVerseList(activity) ?: return false
+        val listBounds = Rect()
+        if (!list.getGlobalVisibleRect(listBounds)) return false
+        val verseBounds = visibleExcerptBounds(list, excerpt) ?: return false
+        return verseBounds.top <= listBounds.top + list.height / 5
+    }
+
+    private fun awaitChapterAtStart(
+        scenario: ActivityScenario<ReadingActivity>,
+        chapterIndex: Int,
+        firstVerseExcerpt: String,
+    ) {
+        await("John ${chapterIndex + 1} at the top of the reader") {
+            var atStart = false
+            scenario.onActivity { atStart = chapterAtStart(it, chapterIndex, firstVerseExcerpt) }
+            atStart
+        }
+    }
+
+    private fun scrollUpUntilBothVisible(
+        scenario: ActivityScenario<ReadingActivity>,
+        previousChapterExcerpt: String,
+        selectedChapterExcerpt: String,
+    ) {
+        val deadline = System.currentTimeMillis() + TIMEOUT_MS
+        var bothVisible = false
+        while (!bothVisible && System.currentTimeMillis() < deadline) {
+            scenario.onActivity { activity ->
+                currentVerseList(activity)?.let { list ->
+                    list.scrollBy(0, -(list.height / 12).coerceAtLeast(1))
+                    bothVisible = visibleExcerpt(activity, previousChapterExcerpt) &&
+                        visibleExcerpt(activity, selectedChapterExcerpt)
+                }
+            }
+            if (!bothVisible) Thread.sleep(100)
+        }
+        assertTrue(
+            bothVisible,
+            "Could not scroll to show '$previousChapterExcerpt' alongside '$selectedChapterExcerpt'"
+        )
+    }
+
     @Test
     fun pickingJohnFromGenesisKeepsJohnInView() {
         if (TRANSLATION !in installed()) installWholeBible()
@@ -126,6 +292,46 @@ class ChapterDrawerTest {
                 last = list.lastVisiblePosition
             }
             assertTrue(johnFlat in first..last && johnFlat - first <= 3, "John (row $johnFlat) should be near the top, but rows $first..$last are shown")
+        }
+    }
+
+    @Test
+    fun selectingJohnEightAndScrollingUpShowsJohnSevenLastVerse() {
+        prepareJohnAt(chapterIndex = 6)
+        val johnSevenLastVerse = verse(chapterIndex = 6)
+        val johnEightFirstVerse = verse(chapterIndex = 7, verseIndex = 0)
+
+        ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { scenario ->
+            awaitChapterAtStart(scenario, chapterIndex = 6, firstVerseExcerpt = excerpt(verse(chapterIndex = 6, verseIndex = 0)))
+            selectJohnChapter(scenario, chapterNumber = 8)
+            awaitChapterAtStart(scenario, chapterIndex = 7, firstVerseExcerpt = excerpt(johnEightFirstVerse))
+
+            scrollUpUntilBothVisible(
+                scenario,
+                previousChapterExcerpt = excerpt(johnSevenLastVerse),
+                selectedChapterExcerpt = excerpt(johnEightFirstVerse),
+            )
+        }
+    }
+
+    @Test
+    fun navigatingToJohnEightThenNineShowsBothSelectedChapters() {
+        prepareJohnAt(chapterIndex = 6)
+        val johnEightLastVerse = verse(chapterIndex = 7)
+        val johnNineFirstVerse = verse(chapterIndex = 8, verseIndex = 0)
+
+        ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { scenario ->
+            awaitChapterAtStart(scenario, chapterIndex = 6, firstVerseExcerpt = excerpt(verse(chapterIndex = 6, verseIndex = 0)))
+            selectJohnChapter(scenario, chapterNumber = 8)
+            awaitChapterAtStart(scenario, chapterIndex = 7, firstVerseExcerpt = excerpt(verse(chapterIndex = 7, verseIndex = 0)))
+
+            selectJohnChapter(scenario, chapterNumber = 9)
+            awaitChapterAtStart(scenario, chapterIndex = 8, firstVerseExcerpt = excerpt(johnNineFirstVerse))
+            scrollUpUntilBothVisible(
+                scenario,
+                previousChapterExcerpt = excerpt(johnEightLastVerse),
+                selectedChapterExcerpt = excerpt(johnNineFirstVerse),
+            )
         }
     }
 }

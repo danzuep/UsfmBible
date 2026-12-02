@@ -27,7 +27,6 @@ import io.mockk.mockk
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import io.github.danzuep.usfmbible.annotated.bookmarks.BookmarksActivity
 import io.github.danzuep.usfmbible.timeline.TimelineActivity
 import io.github.danzuep.usfmbible.annotated.highlights.HighlightsActivity
@@ -98,14 +97,13 @@ class AndroidNavigatorTest : BaseActivityTest() {
     }
 
     @Test
-    fun `test navigate(), SCREEN_READING reuses existing activity`() {
+    fun `test navigate(), SCREEN_READING preserves intervening activities`() {
         withActivity<ReadingActivity> { activity ->
             navigator.navigate(Screen.READING)
 
             val nextStartedIntent = Shadows.shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
             assertEquals(ReadingActivity::class.java.name, nextStartedIntent.component?.className)
-            assertTrue((nextStartedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0)
-            assertTrue((nextStartedIntent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0)
+            assertEquals(0, nextStartedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
     }
 

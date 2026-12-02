@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Builds a World English Bible zip containing only John 1-2 and Hebrews 1-2, for the smoke test.
-# Usage: make-minimal-web.sh <full engwebp_usfm.zip> <output zip>
+# Builds a World English Bible zip containing John and Hebrews chapters for emulator tests.
+# Usage: make-minimal-web.sh <full engwebp_usfm.zip> <output zip> [last John chapter]
 set -euo pipefail
 
 src="$1"
 out="$(realpath -m "$2")"
+last_john_chapter="${3:-2}"
+if [[ ! "$last_john_chapter" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Invalid last John chapter: $last_john_chapter" >&2
+  exit 1
+fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -17,9 +22,13 @@ if [ -z "$john" ] || [ -z "$hebrews" ]; then
 fi
 
 mkdir -p "$work/minimal"
-# Keep the file header and chapters 1 and 2, so the chapter break can be seen, dropping everything from chapter 3 onward.
+# Keep the file header and requested chapter range, dropping later chapters.
 for book in "$john" "$hebrews"; do
-  awk '/^\\c 3([[:space:]]|$)/ { exit } { print }' "$book" > "$work/minimal/$(basename "$book")"
+  if [ "$book" = "$john" ]; then
+    awk -v last="$last_john_chapter" '$1 == "\\c" && ($2 + 0) > last { exit } { print }' "$book" > "$work/minimal/$(basename "$book")"
+  else
+    awk '$1 == "\\c" && ($2 + 0) > 2 { exit } { print }' "$book" > "$work/minimal/$(basename "$book")"
+  fi
   grep -q '^\\c 1' "$work/minimal/$(basename "$book")"
 done
 
