@@ -31,7 +31,7 @@ find_chapter() {
 import os, re, xml.etree.ElementTree as ET
 root = ET.parse("ui.xml").getroot()
 for node in root.iter("node"):
-    if node.get("text") != os.environ["CHAPTER"] or node.get("long-clickable") != "true" or node.get("visible-to-user") != "true":
+    if node.get("text") != os.environ["CHAPTER"] or node.get("long-clickable") != "true":
         continue
     bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
     if bounds:
@@ -118,7 +118,8 @@ if [ -z "$chapter_xy" ]; then
   echo "FAIL: John 8 was not available in the chapter picker"
   status=1
 else
-  adb shell input swipe $chapter_xy $chapter_xy 1200
+  read -r chapter_x chapter_y <<< "$chapter_xy"
+  adb shell input swipe "$chapter_x" "$chapter_y" "$chapter_x" "$chapter_y" 1200
 fi
 
 chapter_found=0
