@@ -479,10 +479,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
             // Picking the verse already current changes nothing in the status, so it has to be scrolled to here.
             if (currentReadingStatus?.currentVerseIndex == verseIndex) {
                 pendingVerseJump = verseIndex
-                verseViewPager.post {
-                    versePagerAdapter.scrollToVerse(verseIndex)
-                    if (pendingVerseJump == verseIndex) pendingVerseJump = null
-                }
+                scrollToPendingVerseJump(verseIndex)
             } else {
                 pendingVerseJump = verseIndex
             }
@@ -987,10 +984,8 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
                 if (verseViewPager.currentItem != targetPage) verseViewPager.setCurrentItem(targetPage, false)
                 // A cached page is reused without a rebind, so it must be positioned explicitly.
                 val verse = status.currentVerseIndex
-                verseViewPager.post {
-                    versePagerAdapter.scrollToVerse(verse)
-                    if (pendingVerseJump == verse) pendingVerseJump = null
-                }
+                if (verseJump) scrollToPendingVerseJump(verse)
+                else verseViewPager.post { versePagerAdapter.scrollToVerse(verse) }
             }
         }
         if (navigatedAwayFromSpeech) {
@@ -1008,6 +1003,20 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         pendingReferenceSelection?.takeIf { it.first == status.currentVerseIndex }?.let { (verseIndex, endVerse) ->
             pendingReferenceSelection = null
             selectReferencedVerses(verseIndex, endVerse)
+        }
+    }
+
+    private fun scrollToPendingVerseJump(verseIndex: VerseIndex, attemptsRemaining: Int = 40) {
+        verseViewPager.post {
+            if (pendingVerseJump != verseIndex) return@post
+            if (versePagerAdapter.scrollToVerse(verseIndex)) {
+                pendingVerseJump = null
+            } else if (attemptsRemaining > 0) {
+                verseViewPager.postDelayed({ scrollToPendingVerseJump(verseIndex, attemptsRemaining - 1) }, 50)
+            } else {
+                Logger.withTag(tag).e { "Unable to scroll to the selected verse $verseIndex" }
+                pendingVerseJump = null
+            }
         }
     }
 
