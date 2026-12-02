@@ -6,6 +6,7 @@ set -u
 
 APP_ID="io.github.danzuep.usfmbible"
 APP_NAMESPACE="io.github.danzuep.usfmbible"
+status=0
 
 dump_ui() {
   rm -f ui.xml
@@ -22,6 +23,21 @@ node = re.search(r'<node[^>]*text="[^"]*' + os.environ["TEXT"] + r'[^"]*"[^>]*bo
 if node:
     x1, y1, x2, y2 = map(int, node.groups())
     print((x1 + x2) // 2 if os.environ["WHERE"] == "center" else x1 + 150, (y1 + y2) // 2 if os.environ["WHERE"] == "center" else y2 - 35)
+PY
+}
+
+find_chapter() {
+  CHAPTER="$1" python3 - << 'PY'
+import os, re, xml.etree.ElementTree as ET
+root = ET.parse("ui.xml").getroot()
+for node in root.iter("node"):
+    if node.get("text") != os.environ["CHAPTER"] or node.get("long-clickable") != "true" or node.get("visible-to-user") != "true":
+        continue
+    bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
 PY
 }
 
@@ -77,4 +93,69 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
   if grep -q "¶2" ui.xml 2> /dev/null; then break; fi
 done
 adb exec-out screencap -p > pixel9-4-chapter-dark.png
+
+# Select John 8, scroll upward across the chapter boundary, and capture both chapters in view.
+adb shell cmd uimode night no
+sleep 3
+open_john
+dump_ui
+title_xy=$(find_text "John 1" center)
+if [ -z "$title_xy" ]; then
+  echo "FAIL: could not open the chapter picker"
+  status=1
+else
+  adb shell input tap $title_xy
+  sleep 2
+fi
+chapter_xy=""
+for _ in 1 2 3 4 5; do
+  dump_ui
+  chapter_xy=$(find_chapter "8")
+  [ -n "$chapter_xy" ] && break
+  sleep 1
+done
+if [ -z "$chapter_xy" ]; then
+  echo "FAIL: John 8 was not available in the chapter picker"
+  status=1
+else
+  adb shell input swipe $chapter_xy $chapter_xy 1200
+fi
+
+chapter_found=0
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  dump_ui
+  if grep -q "John 8" ui.xml 2> /dev/null && grep -q "Mount of Olives" ui.xml 2> /dev/null; then
+    chapter_found=1
+    break
+  fi
+  sleep 1
+done
+adb exec-out screencap -p > pixel9-5-chapter-8.png
+if [ "$chapter_found" -ne 1 ]; then
+  echo "FAIL: John 8 was not selected in the reader"
+  status=1
+fi
+
+read -r width height < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -n 1 | tr 'x' ' ')
+boundary_found=0
+for _ in 1 2 3 4 5 6 7 8; do
+  adb shell input swipe $((width / 2)) $((height * 48 / 100)) $((width / 2)) $((height * 52 / 100)) 300
+  sleep 1
+  dump_ui
+  if grep -q "Everyone went to his own home" ui.xml 2> /dev/null &&
+      grep -q "Mount of Olives" ui.xml 2> /dev/null; then
+    boundary_found=1
+    break
+  fi
+done
+adb exec-out screencap -p > pixel9-6-chapter-boundary.png
+cp ui.xml pixel9-6-chapter-boundary.xml
+if [ "$boundary_found" -ne 1 ]; then
+  echo "FAIL: John 7's last verse and John 8's first verse were not shown together after scrolling up"
+  status=1
+else
+  echo "PASS: John 7's last verse and John 8's first verse are visible together"
+fi
+
 adb logcat -d > logcat.txt
+exit "$status"
