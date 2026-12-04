@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The book and the chapter are picked separately, so the title is split into two clickable parts. It sits where
-     the toolbar title used to be, hence the 4dp start margin the toolbar title had; the book name fills the space
-     so a long name is ellipsized instead of pushing the chapter number out of the toolbar. -->
+<!-- The book and chapter are separate clickable parts, with the chapter kept close to the book name. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -12,9 +10,8 @@
 
     <TextView
         android:id="@+id/book_title"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="1"
         android:textAppearance="?attr/textAppearanceTitleLarge" />
