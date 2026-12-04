@@ -19,9 +19,11 @@ package io.github.danzuep.usfmbible.reading.toolbar
 
 import android.content.Context
 import android.util.AttributeSet
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.AdapterView
 import android.widget.Spinner
+import android.widget.TextView
 import com.google.android.material.appbar.MaterialToolbar
 import io.github.danzuep.usfmbible.R
 
@@ -39,18 +41,37 @@ class ReadingToolbar : MaterialToolbar {
         data class RemoveParallelTranslation(val translationToRemove: String) : ViewEvent()
         data class RequestParallelTranslation(val translationToRequest: String) : ViewEvent()
         data class SelectCurrentTranslation(val translationToSelect: String) : ViewEvent()
-        object TitleClicked : ViewEvent()
+        object BookTitleClicked : ViewEvent()
+        object ChapterTitleClicked : ViewEvent()
     }
 
     private var spinnerPosition = -1
     private var currentTranslationShortName: String? = null
+    private val titleView: View = LayoutInflater.from(context).inflate(R.layout.view_reading_title, this, false)
+    private val bookTitle: TextView = titleView.findViewById(R.id.book_title)
+    private val chapterTitle: TextView = titleView.findViewById(R.id.chapter_title)
 
     constructor(context: Context) : super(context)
     constructor(context: Context, attrs: AttributeSet) : super(context, attrs)
     constructor(context: Context, attrs: AttributeSet, defStyleAttr: Int) : super(context, attrs, defStyleAttr)
 
     init {
+        addView(titleView)
         inflateMenu(R.menu.menu_reading)
+    }
+
+    /** Splits "Book chapter" so the two parts can open the chapters and the verses respectively. */
+    fun showTitle(title: String) {
+        val separator = title.lastIndexOf(' ')
+        if (separator > 0) {
+            bookTitle.text = title.substring(0, separator)
+            chapterTitle.text = title.substring(separator + 1)
+            chapterTitle.visibility = View.VISIBLE
+        } else {
+            bookTitle.text = title
+            chapterTitle.text = null
+            chapterTitle.visibility = View.GONE
+        }
     }
 
     fun initialize(onViewEvent: (ViewEvent) -> Unit) {
@@ -80,7 +101,9 @@ class ReadingToolbar : MaterialToolbar {
                 }
             }
         }
-        setOnClickListener { onViewEvent(ViewEvent.TitleClicked) }
+        setOnClickListener { onViewEvent(ViewEvent.BookTitleClicked) }
+        bookTitle.setOnClickListener { onViewEvent(ViewEvent.BookTitleClicked) }
+        chapterTitle.setOnClickListener { onViewEvent(ViewEvent.ChapterTitleClicked) }
         setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 R.id.action_translation_copyright -> {

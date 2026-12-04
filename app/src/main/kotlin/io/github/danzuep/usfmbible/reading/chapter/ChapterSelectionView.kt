@@ -90,11 +90,7 @@ class ChapterSelectionView : FrameLayout {
                 updateSelection(if (firstVisibleGroup < Bible.OLD_TESTAMENT_COUNT) SELECTION_OLD_TESTAMENT else SELECTION_NEW_TESTAMENT, false)
             }
         })
-        viewBinding.verseSelectionBook.setOnClickListener {
-            // Back to the chapters of this book, with the current chapter highlighted.
-            hideVerses()
-            viewBinding.chapterListView.expandCurrentBook()
-        }
+        viewBinding.verseSelectionBook.setOnClickListener { showChapters() }
         updateSelection(SELECTION_OLD_TESTAMENT, false)
     }
 
@@ -169,6 +165,12 @@ class ChapterSelectionView : FrameLayout {
     }
 
     fun expandCurrentBook() {
+        viewBinding.chapterListView.expandCurrentBook()
+    }
+
+    /** Shows the chapters of the current book, as before the title opened the verse picker. */
+    fun showChapters() {
+        hideVerses()
         viewBinding.chapterListView.expandCurrentBook()
     }
 

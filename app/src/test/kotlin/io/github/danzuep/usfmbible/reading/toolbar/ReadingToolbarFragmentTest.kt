@@ -17,6 +17,7 @@
 
 package io.github.danzuep.usfmbible.reading.toolbar
 
+import android.widget.TextView
 import androidx.annotation.IdRes
 import androidx.appcompat.widget.Toolbar
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -81,7 +82,8 @@ class ReadingToolbarFragmentTest : BaseFragmentTest() {
         ))
         withFragment<ReadingToolbarFragment, ReadingActivity> { fragment ->
             val viewBinding: FragmentReadingToolbarBinding = fragment.getProperty("viewBinding")
-            assertEquals("my title", viewBinding.toolbar.title.toString())
+            assertEquals("my", viewBinding.toolbar.findViewById<TextView>(R.id.book_title).text.toString())
+            assertEquals("title", viewBinding.toolbar.findViewById<TextView>(R.id.chapter_title).text.toString())
         }
     }
 
@@ -94,7 +96,8 @@ class ReadingToolbarFragmentTest : BaseFragmentTest() {
         ))
         withFragment<ReadingToolbarFragment, ReadingActivity> { fragment ->
             val viewBinding: FragmentReadingToolbarBinding = fragment.getProperty("viewBinding")
-            assertEquals("my title", viewBinding.toolbar.title.toString())
+            assertEquals("my", viewBinding.toolbar.findViewById<TextView>(R.id.book_title).text.toString())
+            assertEquals("title", viewBinding.toolbar.findViewById<TextView>(R.id.chapter_title).text.toString())
             verify { readingToolbarViewModel.markErrorAsShown(ReadingToolbarViewModel.ViewState.Error.ParallelTranslationRequestingError("KJV")) }
         }
     }

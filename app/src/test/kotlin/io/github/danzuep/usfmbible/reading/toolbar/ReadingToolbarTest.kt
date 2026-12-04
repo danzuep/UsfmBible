@@ -18,8 +18,10 @@
 package io.github.danzuep.usfmbible.reading.toolbar
 
 import android.content.Context
+import android.view.View
 import android.widget.AdapterView
 import android.widget.Spinner
+import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
 import androidx.test.core.app.ApplicationProvider
 import io.mockk.mockk
@@ -57,7 +59,8 @@ class ReadingToolbarTest : BaseUnitTest() {
         var openReadingProgressCalled = 0
         var openSearchCalled = 0
         var openSettingsCalled = 0
-        var titleClickedCalled = 0
+        var bookTitleClickedCalled = 0
+        var chapterTitleClickedCalled = 0
         readingToolbar.initialize { viewEvent ->
             when (viewEvent) {
                 is ReadingToolbar.ViewEvent.OpenBookmarks -> openBookmarksCalled++
@@ -72,7 +75,8 @@ class ReadingToolbarTest : BaseUnitTest() {
                 is ReadingToolbar.ViewEvent.RemoveParallelTranslation -> fail()
                 is ReadingToolbar.ViewEvent.RequestParallelTranslation -> fail()
                 is ReadingToolbar.ViewEvent.SelectCurrentTranslation -> fail()
-                is ReadingToolbar.ViewEvent.TitleClicked -> titleClickedCalled++
+                is ReadingToolbar.ViewEvent.BookTitleClicked -> bookTitleClickedCalled++
+                is ReadingToolbar.ViewEvent.ChapterTitleClicked -> chapterTitleClickedCalled++
             }
         }
         assertEquals(0, openBookmarksCalled)
@@ -81,7 +85,8 @@ class ReadingToolbarTest : BaseUnitTest() {
         assertEquals(0, openReadingProgressCalled)
         assertEquals(0, openSearchCalled)
         assertEquals(0, openSettingsCalled)
-        assertEquals(0, titleClickedCalled)
+        assertEquals(0, bookTitleClickedCalled)
+        assertEquals(0, chapterTitleClickedCalled)
 
         readingToolbar.performClick()
         assertEquals(0, openBookmarksCalled)
@@ -90,7 +95,16 @@ class ReadingToolbarTest : BaseUnitTest() {
         assertEquals(0, openReadingProgressCalled)
         assertEquals(0, openSearchCalled)
         assertEquals(0, openSettingsCalled)
-        assertEquals(1, titleClickedCalled)
+        assertEquals(1, bookTitleClickedCalled)
+        assertEquals(0, chapterTitleClickedCalled)
+
+        readingToolbar.findViewById<TextView>(R.id.book_title).performClick()
+        assertEquals(2, bookTitleClickedCalled)
+        assertEquals(0, chapterTitleClickedCalled)
+
+        readingToolbar.findViewById<TextView>(R.id.chapter_title).performClick()
+        assertEquals(2, bookTitleClickedCalled)
+        assertEquals(1, chapterTitleClickedCalled)
 
         val onMenuItemClickListener: Toolbar.OnMenuItemClickListener = (readingToolbar as Toolbar).getProperty("mOnMenuItemClickListener")
         assertFalse(onMenuItemClickListener.onMenuItemClick(readingToolbar.menu.findItem(R.id.action_translations)))
@@ -102,7 +116,7 @@ class ReadingToolbarTest : BaseUnitTest() {
         assertEquals(1, openReadingProgressCalled)
         assertEquals(0, openSearchCalled)
         assertEquals(0, openSettingsCalled)
-        assertEquals(1, titleClickedCalled)
+        assertEquals(2, bookTitleClickedCalled)
 
         assertTrue(onMenuItemClickListener.onMenuItemClick(readingToolbar.menu.findItem(R.id.action_bookmarks)))
         assertEquals(1, openBookmarksCalled)
@@ -111,7 +125,7 @@ class ReadingToolbarTest : BaseUnitTest() {
         assertEquals(1, openReadingProgressCalled)
         assertEquals(0, openSearchCalled)
         assertEquals(0, openSettingsCalled)
-        assertEquals(1, titleClickedCalled)
+        assertEquals(2, bookTitleClickedCalled)
 
         assertTrue(onMenuItemClickListener.onMenuItemClick(readingToolbar.menu.findItem(R.id.action_highlights)))
         assertEquals(1, openBookmarksCalled)
@@ -120,7 +134,7 @@ class ReadingToolbarTest : BaseUnitTest() {
         assertEquals(1, openReadingProgressCalled)
         assertEquals(0, openSearchCalled)
         assertEquals(0, openSettingsCalled)
-        assertEquals(1, titleClickedCalled)
+        assertEquals(2, bookTitleClickedCalled)
 
         assertTrue(onMenuItemClickListener.onMenuItemClick(readingToolbar.menu.findItem(R.id.action_notes)))
         assertEquals(1, openBookmarksCalled)
@@ -129,7 +143,7 @@ class ReadingToolbarTest : BaseUnitTest() {
         assertEquals(1, openReadingProgressCalled)
         assertEquals(0, openSearchCalled)
         assertEquals(0, openSettingsCalled)
-        assertEquals(1, titleClickedCalled)
+        assertEquals(2, bookTitleClickedCalled)
 
         assertTrue(onMenuItemClickListener.onMenuItemClick(readingToolbar.menu.findItem(R.id.action_search)))
         assertEquals(1, openBookmarksCalled)
@@ -138,7 +152,7 @@ class ReadingToolbarTest : BaseUnitTest() {
         assertEquals(1, openReadingProgressCalled)
         assertEquals(1, openSearchCalled)
         assertEquals(0, openSettingsCalled)
-        assertEquals(1, titleClickedCalled)
+        assertEquals(2, bookTitleClickedCalled)
 
         assertTrue(onMenuItemClickListener.onMenuItemClick(readingToolbar.menu.findItem(R.id.action_settings)))
         assertEquals(1, openBookmarksCalled)
@@ -147,7 +161,19 @@ class ReadingToolbarTest : BaseUnitTest() {
         assertEquals(1, openReadingProgressCalled)
         assertEquals(1, openSearchCalled)
         assertEquals(1, openSettingsCalled)
-        assertEquals(1, titleClickedCalled)
+        assertEquals(2, bookTitleClickedCalled)
+    }
+
+    @Test
+    fun `test showTitle()`() {
+        readingToolbar.showTitle("1 Corinthians 13")
+        assertEquals("1 Corinthians", readingToolbar.findViewById<TextView>(R.id.book_title).text.toString())
+        assertEquals("13", readingToolbar.findViewById<TextView>(R.id.chapter_title).text.toString())
+        assertEquals(View.VISIBLE, readingToolbar.findViewById<TextView>(R.id.chapter_title).visibility)
+
+        readingToolbar.showTitle("UsfmBible")
+        assertEquals("UsfmBible", readingToolbar.findViewById<TextView>(R.id.book_title).text.toString())
+        assertEquals(View.GONE, readingToolbar.findViewById<TextView>(R.id.chapter_title).visibility)
     }
 
     @Test
@@ -177,7 +203,8 @@ class ReadingToolbarTest : BaseUnitTest() {
                     assertEquals(MockContents.cuvShortName, viewEvent.translationToSelect)
                     selectCurrentTranslationCalled++
                 }
-                is ReadingToolbar.ViewEvent.TitleClicked -> fail()
+                is ReadingToolbar.ViewEvent.BookTitleClicked,
+                is ReadingToolbar.ViewEvent.ChapterTitleClicked -> fail()
             }
         }
         assertEquals(0, openTranslationsCalled)

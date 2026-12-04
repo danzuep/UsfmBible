@@ -106,4 +106,10 @@ class ChapterSelectionFragment : BaseFragment<FragmentChapterSelectionBinding, C
         versePickerRequest++
         viewBinding.chapterSelectionView.showBookNavigation()
     }
+
+    /** Shows the chapters of the current book, as when the reader taps the book name. */
+    fun showChapters() {
+        versePickerRequest++
+        viewBinding.chapterSelectionView.showChapters()
+    }
 }

@@ -261,7 +261,11 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     private var pendingReferenceSelection: Pair<VerseIndex, Int>? = null
     // Keep stale scroll reports from overriding an explicit navigation until its target scroll is applied.
     private var pendingVerseJump: VerseIndex? = null
+    // What the drawer shows once it has opened: the books, the current book's chapters, or its verses.
+    private var drawerContent: DrawerContent? = null
     private val referenceBackStack = ArrayDeque<VerseIndex>()
+
+    private enum class DrawerContent { BOOKS, CHAPTERS, VERSES }
 
     // The launcher alias reuses a running reader, so an open-book request arrives here instead of onCreate().
     override fun onNewIntent(intent: Intent) {
@@ -350,7 +354,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         val readingToolbar = toolbarFragment.getFragment<ReadingToolbarFragment>().toolbar
         drawerToggle = ActionBarDrawerToggle(this@ReadingActivity, drawerLayout, readingToolbar, 0, 0)
         drawerLayout.addDrawerListener(drawerToggle)
-        // The navigation icon browses books, while the title opens the verses of the chapter being read.
+        // The navigation icon lists every book, the book name shows the current book's chapters, and its number picks a verse.
         readingToolbar.setNavigationOnClickListener {
             if (drawerLayout.isDrawerOpen(GravityCompat.START)) drawerLayout.closeDrawer(GravityCompat.START)
             else openBookNavigation()
@@ -391,19 +395,32 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
                 show()
             }
         }
-        toolbarFragment.getFragment<ReadingToolbarFragment>().onTitleClicked = {
+        toolbarFragment.getFragment<ReadingToolbarFragment>().onBookTitleClicked = {
+            if (drawerLayout.isDrawerOpen(GravityCompat.START)) drawerLayout.closeDrawer(GravityCompat.START)
+            else openChapterNavigation()
+        }
+        toolbarFragment.getFragment<ReadingToolbarFragment>().onChapterTitleClicked = {
             if (drawerLayout.isDrawerOpen(GravityCompat.START)) drawerLayout.closeDrawer(GravityCompat.START)
             else openVersePicker()
         }
         drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
             override fun onDrawerClosed(drawerView: View) {
-                // A swipe opens on the book list again, rather than on whatever the last visit left showing.
-                runCatching { chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showBookNavigation() }
-                    .onFailure { Logger.withTag(tag).e(it) { "Error occurred while resetting the chapter selection" } }
+                drawerContent = null
                 viewModel.endMenuBrowsing()
             }
 
             override fun onDrawerOpened(drawerView: View) {
+                // An edge swipe browses the books, like the navigation menu.
+                val content = drawerContent ?: DrawerContent.BOOKS
+                drawerContent = null
+                runCatching {
+                    val chapterSelection = chapterSelectionFragment.getFragment<ChapterSelectionFragment>()
+                    when (content) {
+                        DrawerContent.BOOKS -> chapterSelection.showBookNavigation()
+                        DrawerContent.CHAPTERS -> chapterSelection.showChapters()
+                        DrawerContent.VERSES -> Unit
+                    }
+                }.onFailure { Logger.withTag(tag).e(it) { "Error occurred while preparing the chapter selection" } }
                 viewModel.beginMenuBrowsing()
             }
         })
@@ -520,17 +537,23 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     }
 
     private fun openBookNavigation() {
-        viewBinding.chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showBookNavigation()
+        drawerContent = DrawerContent.BOOKS
+        viewBinding.drawerLayout.openDrawer(GravityCompat.START)
+    }
+
+    private fun openChapterNavigation() {
+        drawerContent = DrawerContent.CHAPTERS
         viewBinding.drawerLayout.openDrawer(GravityCompat.START)
     }
 
     private fun openVersePicker() {
         val verseIndex = currentReadingStatus?.currentVerseIndex
-        val chapterSelection = viewBinding.chapterSelectionFragment.getFragment<ChapterSelectionFragment>()
         if (verseIndex != null && verseIndex.isValid()) {
-            chapterSelection.showVersePicker(verseIndex.bookIndex, verseIndex.chapterIndex)
+            drawerContent = DrawerContent.VERSES
+            viewBinding.chapterSelectionFragment.getFragment<ChapterSelectionFragment>()
+                .showVersePicker(verseIndex.bookIndex, verseIndex.chapterIndex)
         } else {
-            chapterSelection.showBookNavigation()
+            drawerContent = DrawerContent.BOOKS
         }
         viewBinding.drawerLayout.openDrawer(GravityCompat.START)
     }
