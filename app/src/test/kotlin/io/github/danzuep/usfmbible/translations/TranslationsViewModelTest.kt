@@ -76,10 +76,29 @@ class TranslationsViewModelTest : BaseUnitTest() {
 
         catalog = mockk<TranslationCatalog>().apply {
             every { rows(any()) } returns listOf(
-                TranslationTableRow(translationId = MockContents.kjvShortName, languageCode = "eng", languageName = "English"),
-                TranslationTableRow(translationId = MockContents.bbeShortName, languageCode = "eng", languageName = "English", languageNameInEnglish = "English BBE"),
-                TranslationTableRow(translationId = MockContents.msgShortName, languageCode = "eng", languageName = "English", languageNameInEnglish = "English MSG"),
-                TranslationTableRow(translationId = MockContents.cuvShortName, languageCode = "cmn", languageName = "中文", languageNameInEnglish = "Chinese"),
+                TranslationTableRow(
+                    translationId = MockContents.kjvShortName,
+                    languageCode = "eng",
+                    languageName = "English",
+                    title = MockContents.kjvTranslationInfo.name,
+                    shortTitle = MockContents.kjvTranslationInfo.name,
+                ),
+                TranslationTableRow(
+                    translationId = MockContents.bbeShortName,
+                    languageCode = "eng",
+                    languageName = "English",
+                    languageNameInEnglish = "English BBE",
+                    title = MockContents.bbeTranslationInfo.name,
+                    shortTitle = MockContents.bbeTranslationInfo.name,
+                ),
+                TranslationTableRow(
+                    translationId = MockContents.msgShortName,
+                    languageCode = "eng",
+                    languageName = "English",
+                    languageNameInEnglish = "English MSG",
+                    title = MockContents.msgTranslationInfo.name,
+                    shortTitle = MockContents.msgTranslationInfo.name,
+                ),
             )
         }
 
