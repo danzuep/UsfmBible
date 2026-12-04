@@ -520,16 +520,17 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     }
 
     private fun openBookNavigation() {
-        chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showBookNavigation()
+        viewBinding.chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showBookNavigation()
         viewBinding.drawerLayout.openDrawer(GravityCompat.START)
     }
 
     private fun openVersePicker() {
         val verseIndex = currentReadingStatus?.currentVerseIndex
+        val chapterSelection = viewBinding.chapterSelectionFragment.getFragment<ChapterSelectionFragment>()
         if (verseIndex != null && verseIndex.isValid()) {
-            chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showVersePicker(verseIndex.bookIndex, verseIndex.chapterIndex)
+            chapterSelection.showVersePicker(verseIndex.bookIndex, verseIndex.chapterIndex)
         } else {
-            chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showBookNavigation()
+            chapterSelection.showBookNavigation()
         }
         viewBinding.drawerLayout.openDrawer(GravityCompat.START)
     }
