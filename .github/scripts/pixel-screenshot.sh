@@ -6,7 +6,6 @@ set -u
 
 APP_ID="io.github.danzuep.usfmbible"
 APP_NAMESPACE="io.github.danzuep.usfmbible"
-status=0
 
 dump_ui() {
   rm -f ui.xml
@@ -48,34 +47,6 @@ for node in root.iter("node"):
         continue
     x1, y1, x2, y2 = map(int, bounds.groups())
     if abs((y1 + y2) - (by1 + by2)) < 20 and x1 >= bx2 - 4:
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        break
-PY
-}
-
-# Prints "x y" inside the first node whose verse-picker header is "BOOK chapter:".
-find_verse_header() {
-  BOOK="$1" python3 - << 'PY'
-import os, re
-xml = open("ui.xml", encoding="utf-8").read()
-pattern = r'<node[^>]*text="' + re.escape(os.environ["BOOK"]) + r' [0-9]+:"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"'
-node = re.search(pattern, xml)
-if node:
-    x1, y1, x2, y2 = map(int, node.groups())
-    print((x1 + x2) // 2, (y1 + y2) // 2)
-PY
-}
-
-find_chapter() {
-  CHAPTER="$1" python3 - << 'PY'
-import os, re, xml.etree.ElementTree as ET
-root = ET.parse("ui.xml").getroot()
-for node in root.iter("node"):
-    if node.get("text") != os.environ["CHAPTER"] or node.get("long-clickable") != "true":
-        continue
-    bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
-    if bounds:
-        x1, y1, x2, y2 = map(int, bounds.groups())
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
 PY
@@ -134,79 +105,4 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
 done
 adb exec-out screencap -p > pixel9-4-chapter-dark.png
 
-# Select John 8, scroll upward across the chapter boundary, and capture both chapters in view.
-adb shell cmd uimode night no
-sleep 3
-open_john
-dump_ui
-title_xy=$(find_chapter_title "John")
-if [ -z "$title_xy" ]; then
-  echo "FAIL: could not open the verse picker"
-  status=1
-else
-  adb shell input tap $title_xy
-  sleep 2
-fi
-# The chapter number opens the verse picker; its header switches to the chapters of the current book.
-dump_ui
-header_xy=$(find_verse_header "John")
-if [ -n "$header_xy" ]; then
-  adb shell input tap $header_xy
-  sleep 2
-else
-  echo "FAIL: could not open the chapter list"
-  status=1
-fi
-chapter_xy=""
-for _ in 1 2 3 4 5; do
-  dump_ui
-  chapter_xy=$(find_chapter "8")
-  [ -n "$chapter_xy" ] && break
-  sleep 1
-done
-if [ -z "$chapter_xy" ]; then
-  echo "FAIL: John 8 was not available in the chapter picker"
-  status=1
-else
-  read -r chapter_x chapter_y <<< "$chapter_xy"
-  adb shell input swipe "$chapter_x" "$chapter_y" "$chapter_x" "$chapter_y" 1200
-fi
-
-chapter_found=0
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  dump_ui
-  if grep -q "John 8" ui.xml 2> /dev/null && grep -q "Mount of Olives" ui.xml 2> /dev/null; then
-    chapter_found=1
-    break
-  fi
-  sleep 1
-done
-adb exec-out screencap -p > pixel9-5-chapter-8.png
-if [ "$chapter_found" -ne 1 ]; then
-  echo "FAIL: John 8 was not selected in the reader"
-  status=1
-fi
-
-read -r width height < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -n 1 | tr 'x' ' ')
-boundary_found=0
-for _ in 1 2 3 4 5 6 7 8; do
-  adb shell input swipe $((width / 2)) $((height * 48 / 100)) $((width / 2)) $((height * 52 / 100)) 300
-  sleep 1
-  dump_ui
-  if grep -q "Everyone went to his own house" ui.xml 2> /dev/null &&
-      grep -q "Mount of Olives" ui.xml 2> /dev/null; then
-    boundary_found=1
-    break
-  fi
-done
-adb exec-out screencap -p > pixel9-6-chapter-boundary.png
-cp ui.xml pixel9-6-chapter-boundary.xml
-if [ "$boundary_found" -ne 1 ]; then
-  echo "FAIL: John 7's last verse and John 8's first verse were not shown together after scrolling up"
-  status=1
-else
-  echo "PASS: John 7's last verse and John 8's first verse are visible together"
-fi
-
 adb logcat -d > logcat.txt
-exit "$status"

@@ -17,8 +17,9 @@
 
 package io.github.danzuep.usfmbible.translations
 
-import io.github.danzuep.usfmbible.core.repository.remote.android.AssetTranslationCatalog
 import android.app.Application
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalog
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationTableRow
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -49,6 +50,7 @@ import io.github.danzuep.usfmbible.core.Settings
 class TranslationsViewModelTest : BaseUnitTest() {
     private lateinit var bibleReadingManager: BibleReadingManager
     private lateinit var translationManager: TranslationManager
+    private lateinit var catalog: TranslationCatalog
     private lateinit var settingsManager: SettingsManager
     private lateinit var application: Application
 
@@ -72,10 +74,19 @@ class TranslationsViewModelTest : BaseUnitTest() {
             every { settings() } returns flowOf(Settings.DEFAULT)
         }
 
+        catalog = mockk<TranslationCatalog>().apply {
+            every { rows(any()) } returns listOf(
+                TranslationTableRow(translationId = MockContents.kjvShortName, languageCode = "eng", languageName = "English"),
+                TranslationTableRow(translationId = MockContents.bbeShortName, languageCode = "eng", languageName = "English", languageNameInEnglish = "English BBE"),
+                TranslationTableRow(translationId = MockContents.msgShortName, languageCode = "eng", languageName = "English", languageNameInEnglish = "English MSG"),
+                TranslationTableRow(translationId = MockContents.cuvShortName, languageCode = "cmn", languageName = "中文", languageNameInEnglish = "Chinese"),
+            )
+        }
+
         application = mockk()
         every { application.getString(R.string.header_available_translations) } returns "AVAILABLE TRANSLATIONS"
 
-        translationsViewModel = TranslationsViewModel(bibleReadingManager, translationManager, settingsManager, AssetTranslationCatalog(application), AndroidStringResolver(application), AndroidDocumentReader(application), testCoroutineDispatcherProvider)
+        translationsViewModel = TranslationsViewModel(bibleReadingManager, translationManager, settingsManager, catalog, AndroidStringResolver(application), AndroidDocumentReader(application), testCoroutineDispatcherProvider)
     }
 
     @Test
