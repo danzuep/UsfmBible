@@ -3,10 +3,6 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'app/src/main/**'
-      - 'app/src/androidTest/**'
-      - '.github/actions/bundle-web/action.yml'
-      - '.github/scripts/make-minimal-web.sh'
       - '.github/scripts/pixel-screenshot.sh'
       - '.github/workflows/pixel-screenshot.yml'
 
