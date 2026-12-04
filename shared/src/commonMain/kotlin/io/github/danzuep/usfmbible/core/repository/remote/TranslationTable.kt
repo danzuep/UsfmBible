@@ -16,8 +16,6 @@
 
 package io.github.danzuep.usfmbible.core.repository.remote
 
-import io.github.danzuep.usfmbible.utils.isKnownLanguageCode
-
 const val DEFAULT_DOWNLOAD_SITE = "https://ebible.org/download.php"
 
 /** A row of the eBible translation catalog or the equivalent fields parsed from a download page. */
@@ -296,13 +294,11 @@ fun siteOrigin(siteUrl: String): String? {
 /** The app uses the translation id as the name of a database table, so it can only contain letters, digits and underscores. */
 fun TranslationTableRow.toShortName(): String = translationId.replace(Regex("[^A-Za-z0-9]"), "_")
 
-/** eBible.org ids start with the ISO 639-3 language code; falls back to `English (native)` if it is unknown to the platform. */
+/** Uses the catalog's language code, falling back to the three-letter prefix of legacy eBible ids when possible. */
 fun TranslationTableRow.toLanguage(): String {
+    if (languageCode.isNotEmpty()) return languageCode
     val code = translationId.take(3).lowercase()
-    val known = code.length == 3 && code.all { it in 'a'..'z' } && isKnownLanguageCode(code)
-    if (known) return code
-    val english = languageEnglish.ifEmpty { languageName }.ifEmpty { code }
-    return if (languageName.isEmpty() || languageName == english) english else "$english ($languageName)"
+    return if (translationId.length >= 6 && code.all { it in 'a'..'z' }) code else translationId.lowercase()
 }
 
 fun TranslationTableRow.toRemoteTranslationInfo(): RemoteTranslationInfo =

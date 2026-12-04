@@ -116,13 +116,33 @@ class TranslationTableTest {
     }
 
     @Test
-    fun `test toRemoteTranslationInfo() keeps the native name for languages unknown to the platform`() {
+    fun `test toRemoteTranslationInfo() uses the id prefix when language code is missing`() {
         val rows = parseTranslationCsv(
             "translationId,languageName,languageNameInEnglish,dialect,title,shortTitle,Redistributable\n" +
                 "zzzsbl,\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac,Greek,Ancient,x,SBL Greek NT,True\n",
             "https://ebible.org/download.php"
         )
-        assertEquals("Greek, Ancient (\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac)", rows[0].toRemoteTranslationInfo().language)
+        assertEquals("zzz", rows[0].toRemoteTranslationInfo().language)
+    }
+
+    @Test
+    fun `test toRemoteTranslationInfo() prefers catalog language code`() {
+        val rows = parseTranslationCsv(
+            "translationId,languageCode,Redistributable\n" +
+                "engbsb,cmn,True\n",
+            "https://ebible.org/download.php"
+        )
+        assertEquals("cmn", rows[0].toRemoteTranslationInfo().language)
+    }
+
+    @Test
+    fun `test toRemoteTranslationInfo() keeps non-code ids intact`() {
+        val rows = parseTranslationCsv(
+            "translationId,Redistributable\n" +
+                "123456,True\n",
+            "https://ebible.org/download.php"
+        )
+        assertEquals("123456", rows[0].toRemoteTranslationInfo().language)
     }
 
     @Test
