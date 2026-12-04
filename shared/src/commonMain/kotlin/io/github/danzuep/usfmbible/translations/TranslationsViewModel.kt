@@ -217,22 +217,22 @@ class TranslationsViewModel(
 
     private fun List<TranslationInfo>.toItems(settings: Settings, currentTranslation: String): List<TranslationsItem> {
         val items: ArrayList<TranslationsItem> = ArrayList()
-        // Translations are grouped by "Language (English)" from translations.csv, with a sub heading for a different native name.
-        groupBy { translationRows[it.shortName]?.languageEnglish?.ifEmpty { null } ?: languageDisplayNameWithNative(it.language.split("_")[0]) }
-            .forEach { (languageEnglish, translations) ->
-                items.add(TranslationsItem.Header(settings, languageEnglish, hideDivider = false, isLanguage = true))
-                translations.groupBy { translationRows[it.shortName]?.language.orEmpty() }.forEach { (native, group) ->
-                    if (native.isNotEmpty() && native != languageEnglish) items.add(TranslationsItem.Header(settings, native, hideDivider = true))
-                    group.forEach { translationInfo ->
-                        items.add(TranslationsItem.Translation(
-                            settings = settings,
-                            translationInfo = translationInfo,
-                            isCurrentTranslation = translationInfo.downloaded && translationInfo.shortName == currentTranslation,
-                            title = translationRows[translationInfo.shortName]?.displayTitle() ?: translationInfo.name,
-                        ))
-                    }
-                }
+        groupBy { translation ->
+            translationRows[translation.shortName]?.languageCode?.takeIf { it.isNotEmpty() }
+                ?: translation.language.substringBefore('_')
+        }.forEach { (languageCode, translations) ->
+            val languageName = translations.firstNotNullOfOrNull { translationRows[it.shortName]?.languageName?.ifEmpty { null } }
+                ?: languageDisplayNameWithNative(languageCode)
+            items.add(TranslationsItem.Header(settings, languageName, hideDivider = false, isLanguage = true))
+            translations.forEach { translationInfo ->
+                items.add(TranslationsItem.Translation(
+                    settings = settings,
+                    translationInfo = translationInfo,
+                    isCurrentTranslation = translationInfo.downloaded && translationInfo.shortName == currentTranslation,
+                    title = translationRows[translationInfo.shortName]?.displayTitle() ?: translationInfo.name,
+                ))
             }
+        }
         return items
     }
 

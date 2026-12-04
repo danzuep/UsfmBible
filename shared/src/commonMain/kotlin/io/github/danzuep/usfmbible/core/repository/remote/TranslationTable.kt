@@ -16,21 +16,56 @@
 
 package io.github.danzuep.usfmbible.core.repository.remote
 
-import io.github.danzuep.usfmbible.utils.isKnownLanguageCode
-
 const val DEFAULT_DOWNLOAD_SITE = "https://ebible.org/download.php"
 
-/** A row of the translation table on a download page such as [DEFAULT_DOWNLOAD_SITE]. */
+/** A row of the eBible translation catalog or the equivalent fields parsed from a download page. */
 data class TranslationTableRow(
-    val territory: String,
-    val language: String,
-    val languageEnglish: String,
-    val vernacularTitle: String,
-    val englishTitle: String,
-    val detailsHref: String,
-    val id: String,
+    val languageCode: String = "",
+    val translationId: String = "",
+    val languageName: String = "",
+    val languageNameInEnglish: String = "",
+    val dialect: String = "",
+    val homeDomain: String = "",
+    val title: String = "",
+    val description: String = "",
+    val redistributable: String = "",
+    val copyright: String = "",
+    val updateDate: String = "",
+    val publicationUrl: String = "",
+    val otBooks: String = "",
+    val otChapters: String = "",
+    val otVerses: String = "",
+    val ntBooks: String = "",
+    val ntChapters: String = "",
+    val ntVerses: String = "",
+    val dcBooks: String = "",
+    val dcChapters: String = "",
+    val dcVerses: String = "",
+    val fcbhId: String = "",
+    val certified: String = "",
+    val inScript: String = "",
+    val swordName: String = "",
+    val rodCode: String = "",
     val textDirection: String = "",
-)
+    val downloadable: String = "",
+    val font: String = "",
+    val shortTitle: String = "",
+    val podIsbn: String = "",
+    val script: String = "",
+    val sourceDate: String = "",
+    val territory: String = "",
+    val detailsHref: String = "",
+) {
+    val id: String get() = translationId
+    val language: String get() = languageName
+    val languageEnglish: String
+        get() = when {
+            languageNameInEnglish.isEmpty() || dialect.isEmpty() || languageNameInEnglish.endsWith(dialect) -> languageNameInEnglish
+            else -> "$languageNameInEnglish, $dialect"
+        }
+    val vernacularTitle: String get() = title
+    val englishTitle: String get() = shortTitle.ifEmpty { title }
+}
 
 private val TABLE_START = Regex("<table\\b", RegexOption.IGNORE_CASE)
 private val TABLE_END = Regex("</table>", RegexOption.IGNORE_CASE)
@@ -65,12 +100,12 @@ fun parseTranslationTable(html: String, pageUrl: String): List<TranslationTableR
         val id = idOf(href) ?: return@mapNotNull null
         TranslationTableRow(
             territory = cells[0].text,
-            language = cells[1].anchorText,
-            languageEnglish = cells[2].anchorText,
-            vernacularTitle = cells[3].anchorText,
-            englishTitle = cells[4].anchorText,
+            languageName = cells[1].anchorText,
+            languageNameInEnglish = cells[2].anchorText,
+            title = cells[3].anchorText,
+            shortTitle = cells[4].anchorText,
             detailsHref = resolve(pageUrl, href),
-            id = id,
+            translationId = id,
         )
     }.toList().distinctBy { it.id }
 }
@@ -81,32 +116,48 @@ fun parseTranslationCsv(csv: String, pageUrl: String): List<TranslationTableRow>
     val header = records.firstOrNull()?.map { it.trim().lowercase() } ?: return emptyList()
     val columns = header.withIndex().associate { it.value to it.index }
 
-    fun List<String>.value(vararg names: String): String =
-        names.firstNotNullOfOrNull { name -> columns[name.lowercase()]?.let { getOrNull(it)?.trim() } }.orEmpty()
+    fun List<String>.value(name: String): String =
+        columns[name.lowercase()]?.let { getOrNull(it)?.trim() }.orEmpty()
 
     return records.drop(1).mapNotNull { row ->
         if (!row.value("Redistributable").equals("true", ignoreCase = true)) return@mapNotNull null
         if (columns.containsKey("downloadable") && !row.value("downloadable").equals("true", ignoreCase = true)) return@mapNotNull null
-        val id = row.value("translationId", "Home").ifEmpty { return@mapNotNull null }
-        val language = row.value("languageName", "Language")
-        val dialect = row.value("dialect")
-        val languageEnglish = row.value("languageNameInEnglish", "Language (English)").let {
-            when {
-                it.isEmpty() || dialect.isEmpty() || it.endsWith(dialect) -> it
-                else -> "$it, $dialect"
-            }
-        }
-        val title = row.value("title", "Vernacular Title")
-        val shortTitle = row.value("shortTitle", "English Title")
+        val translationId = row.value("translationId").ifEmpty { return@mapNotNull null }
         TranslationTableRow(
-            territory = row.value("territory", "countryName", "Territory"),
-            language = language,
-            languageEnglish = languageEnglish,
-            vernacularTitle = title,
-            englishTitle = shortTitle.ifEmpty { title },
-            detailsHref = resolve(pageUrl, "details.php?id=$id"),
-            id = id,
+            languageCode = row.value("languageCode"),
+            translationId = translationId,
+            languageName = row.value("languageName"),
+            languageNameInEnglish = row.value("languageNameInEnglish"),
+            dialect = row.value("dialect"),
+            homeDomain = row.value("homeDomain"),
+            title = row.value("title"),
+            description = row.value("description"),
+            redistributable = row.value("Redistributable"),
+            copyright = row.value("Copyright"),
+            updateDate = row.value("UpdateDate"),
+            publicationUrl = row.value("publicationURL"),
+            otBooks = row.value("OTbooks"),
+            otChapters = row.value("OTchapters"),
+            otVerses = row.value("OTverses"),
+            ntBooks = row.value("NTbooks"),
+            ntChapters = row.value("NTchapters"),
+            ntVerses = row.value("NTverses"),
+            dcBooks = row.value("DCbooks"),
+            dcChapters = row.value("DCchapters"),
+            dcVerses = row.value("DCverses"),
+            fcbhId = row.value("FCBHID"),
+            certified = row.value("Certified"),
+            inScript = row.value("inScript"),
+            swordName = row.value("swordName"),
+            rodCode = row.value("rodCode"),
             textDirection = row.value("textDirection"),
+            downloadable = row.value("downloadable"),
+            font = row.value("font"),
+            shortTitle = row.value("shortTitle"),
+            podIsbn = row.value("PODISBN"),
+            script = row.value("script"),
+            sourceDate = row.value("sourceDate"),
+            detailsHref = resolve(pageUrl, "details.php?id=$translationId"),
         )
     }.distinctBy { it.id }
 }
@@ -241,19 +292,17 @@ fun siteOrigin(siteUrl: String): String? {
 }
 
 /** The app uses the translation id as the name of a database table, so it can only contain letters, digits and underscores. */
-fun TranslationTableRow.toShortName(): String = id.replace(Regex("[^A-Za-z0-9]"), "_")
+fun TranslationTableRow.toShortName(): String = translationId.replace(Regex("[^A-Za-z0-9]"), "_")
 
-/** eBible.org ids start with the ISO 639-3 language code; falls back to `English (native)` if it is unknown to the platform. */
+/** Uses the catalog's language code, falling back to the three-letter prefix of legacy eBible ids when possible. */
 fun TranslationTableRow.toLanguage(): String {
-    val code = id.take(3).lowercase()
-    val known = code.length == 3 && code.all { it in 'a'..'z' } && isKnownLanguageCode(code)
-    if (known) return code
-    val english = languageEnglish.ifEmpty { language }.ifEmpty { code }
-    return if (language.isEmpty() || language == english) english else "$english ($language)"
+    if (languageCode.isNotEmpty()) return languageCode
+    val code = translationId.take(3).lowercase()
+    return if (translationId.length >= 6 && code.all { it in 'a'..'z' }) code else translationId.lowercase()
 }
 
 fun TranslationTableRow.toRemoteTranslationInfo(): RemoteTranslationInfo =
-        RemoteTranslationInfo(toShortName(), englishTitle.ifEmpty { vernacularTitle }.ifEmpty { id }, toLanguage(), 0L)
+        RemoteTranslationInfo(toShortName(), englishTitle.ifEmpty { title }.ifEmpty { translationId }, toLanguage(), 0L)
 
 /** The USFM zip of the translation, which eBible.org publishes in `/Scriptures/<id>_usfm.zip`. */
 fun usfmZipUrl(origin: String, shortName: String): String = "$origin/Scriptures/${shortName.replace('_', '-')}_usfm.zip"

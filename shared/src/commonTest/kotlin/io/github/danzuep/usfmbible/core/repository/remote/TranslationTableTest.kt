@@ -69,13 +69,80 @@ class TranslationTableTest {
     }
 
     @Test
-    fun `test toRemoteTranslationInfo() keeps the native name for languages unknown to the platform`() {
+    fun `test parseTranslationCsv() maps every catalog field`() {
+        val csv = """
+            ﻿"languageCode","translationId","languageName","languageNameInEnglish","dialect","homeDomain","title","description","Redistributable","Copyright","UpdateDate","publicationURL","OTbooks","OTchapters","OTverses","NTbooks","NTchapters","NTverses","DCbooks","DCchapters","DCverses","FCBHID","Certified","inScript","swordName","rodCode","textDirection","downloadable","font","shortTitle","PODISBN","script","sourceDate"
+            "eng","engbsb","English","English","","ebible.org","Berean Standard Bible","The Holy Bible in English: Berean Standard Bible","True","public domain","2026-10-30","http://ebible.org/engbsb/","39","929","23145","27","260","7941","0","0","0","ENGBSB","True","http://eBible.org/study/?v1=GN1_1&w1=bible&t1=local%3A","engbsb2020eb","","ltr","True","DejaVu Serif","English Berean Standard Bible","","Latin","2026-10-30"
+        """.trimIndent()
+
+        val row = parseTranslationCsv(csv, "https://ebible.org/download.php").single()
+
+        assertEquals(
+            TranslationTableRow(
+                languageCode = "eng",
+                translationId = "engbsb",
+                languageName = "English",
+                languageNameInEnglish = "English",
+                homeDomain = "ebible.org",
+                title = "Berean Standard Bible",
+                description = "The Holy Bible in English: Berean Standard Bible",
+                redistributable = "True",
+                copyright = "public domain",
+                updateDate = "2026-10-30",
+                publicationUrl = "http://ebible.org/engbsb/",
+                otBooks = "39",
+                otChapters = "929",
+                otVerses = "23145",
+                ntBooks = "27",
+                ntChapters = "260",
+                ntVerses = "7941",
+                dcBooks = "0",
+                dcChapters = "0",
+                dcVerses = "0",
+                fcbhId = "ENGBSB",
+                certified = "True",
+                inScript = "http://eBible.org/study/?v1=GN1_1&w1=bible&t1=local%3A",
+                swordName = "engbsb2020eb",
+                textDirection = "ltr",
+                downloadable = "True",
+                font = "DejaVu Serif",
+                shortTitle = "English Berean Standard Bible",
+                script = "Latin",
+                sourceDate = "2026-10-30",
+                detailsHref = "https://ebible.org/details.php?id=engbsb",
+            ),
+            row,
+        )
+    }
+
+    @Test
+    fun `test toRemoteTranslationInfo() uses the id prefix when language code is missing`() {
         val rows = parseTranslationCsv(
             "translationId,languageName,languageNameInEnglish,dialect,title,shortTitle,Redistributable\n" +
                 "zzzsbl,\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac,Greek,Ancient,x,SBL Greek NT,True\n",
             "https://ebible.org/download.php"
         )
-        assertEquals("Greek, Ancient (\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac)", rows[0].toRemoteTranslationInfo().language)
+        assertEquals("zzz", rows[0].toRemoteTranslationInfo().language)
+    }
+
+    @Test
+    fun `test toRemoteTranslationInfo() prefers catalog language code`() {
+        val rows = parseTranslationCsv(
+            "translationId,languageCode,Redistributable\n" +
+                "engbsb,cmn,True\n",
+            "https://ebible.org/download.php"
+        )
+        assertEquals("cmn", rows[0].toRemoteTranslationInfo().language)
+    }
+
+    @Test
+    fun `test toRemoteTranslationInfo() keeps non-code ids intact`() {
+        val rows = parseTranslationCsv(
+            "translationId,Redistributable\n" +
+                "123456,True\n",
+            "https://ebible.org/download.php"
+        )
+        assertEquals("123456", rows[0].toRemoteTranslationInfo().language)
     }
 
     @Test
