@@ -73,13 +73,16 @@ class ChapterListAdapterTest : BaseUnitTest() {
         val binding = ItemBookNameBinding.bind(adapter.getGroupView(1, false, null, FrameLayout(ApplicationProvider.getApplicationContext())))
         assertEquals("Exodus", binding.root.text.toString())
         assertFalse(binding.root.isSelected)
-        assertEquals(Typeface.NORMAL, binding.root.typeface.style)
+        assertEquals(Typeface.NORMAL, binding.root.typefaceStyle())
 
         val currentBook = ItemBookNameBinding.bind(adapter.getGroupView(0, true, binding.root, FrameLayout(ApplicationProvider.getApplicationContext())))
         assertEquals("Genesis", currentBook.root.text.toString())
         assertTrue(currentBook.root.isSelected)
-        assertEquals(Typeface.BOLD, currentBook.root.typeface.style)
+        assertEquals(Typeface.BOLD, currentBook.root.typefaceStyle())
     }
+
+    /** An unset typeface is the normal style, at least under Robolectric. */
+    private fun TextView.typefaceStyle(): Int = typeface?.style ?: Typeface.NORMAL
 
     @Test
     fun `test getChildView()`() {
