@@ -97,7 +97,8 @@ class TranslationSpinnerAdapterTest : BaseUnitTest() {
                     requestParallelTranslationCalled++
                 }
                 is ReadingToolbar.ViewEvent.SelectCurrentTranslation -> fail()
-                is ReadingToolbar.ViewEvent.TitleClicked -> fail()
+                is ReadingToolbar.ViewEvent.BookTitleClicked,
+                is ReadingToolbar.ViewEvent.ChapterTitleClicked -> fail()
             }
         }
         adapter.setItems(listOf(
@@ -169,7 +170,8 @@ class TranslationSpinnerAdapterTest : BaseUnitTest() {
                 }
                 is ReadingToolbar.ViewEvent.RequestParallelTranslation -> fail()
                 is ReadingToolbar.ViewEvent.SelectCurrentTranslation -> fail()
-                is ReadingToolbar.ViewEvent.TitleClicked -> fail()
+                is ReadingToolbar.ViewEvent.BookTitleClicked,
+                is ReadingToolbar.ViewEvent.ChapterTitleClicked -> fail()
             }
         }
         adapter.setItems(listOf(

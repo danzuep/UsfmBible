@@ -33,7 +33,11 @@ class ReadingToolbarFragment : BaseFragment<FragmentReadingToolbarBinding, Readi
 
     fun showReadingChapter(firstVerse: VerseIndex, middleVerse: VerseIndex) = viewModel.showReadingChapter(firstVerse, middleVerse)
 
-    var onTitleClicked: (() -> Unit)? = null
+    /** Invoked when the reader taps the book name in the title, to browse the chapters of the current book. */
+    var onBookTitleClicked: (() -> Unit)? = null
+
+    /** Invoked when the reader taps the chapter number in the title, to pick a verse of the chapter being read. */
+    var onChapterTitleClicked: (() -> Unit)? = null
 
     override val viewModel: ReadingToolbarViewModel by viewModelOf()
 
@@ -54,7 +58,8 @@ class ReadingToolbarFragment : BaseFragment<FragmentReadingToolbarBinding, Readi
                 is ReadingToolbar.ViewEvent.RemoveParallelTranslation -> viewModel.removeParallelTranslation(viewEvent.translationToRemove)
                 is ReadingToolbar.ViewEvent.RequestParallelTranslation -> viewModel.requestParallelTranslation(viewEvent.translationToRequest)
                 is ReadingToolbar.ViewEvent.SelectCurrentTranslation -> viewModel.selectTranslation(viewEvent.translationToSelect)
-                is ReadingToolbar.ViewEvent.TitleClicked -> onTitleClicked?.invoke()
+                is ReadingToolbar.ViewEvent.BookTitleClicked -> onBookTitleClicked?.invoke()
+                is ReadingToolbar.ViewEvent.ChapterTitleClicked -> onChapterTitleClicked?.invoke()
             }
         }
     }
@@ -62,7 +67,7 @@ class ReadingToolbarFragment : BaseFragment<FragmentReadingToolbarBinding, Readi
     override fun onViewActionEmitted(viewAction: ReadingToolbarViewModel.ViewAction) {}
 
     override fun onViewStateUpdated(viewState: ReadingToolbarViewModel.ViewState): Unit = with(viewBinding) {
-        toolbar.title = viewState.title
+        toolbar.showTitle(viewState.title)
         toolbar.setTranslationItems(viewState.translationItems)
 
         viewState.error?.handle()

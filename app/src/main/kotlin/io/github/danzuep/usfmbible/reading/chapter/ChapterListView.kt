@@ -100,6 +100,26 @@ class ChapterListView : ExpandableListView {
         expandBook(bookIndex = currentBookIndex)
     }
 
+    /** Collapses every book, so the list starts as a book picker and only the picked book shows its chapters. */
+    fun collapseAllBooks() {
+        if (!::adapter.isInitialized) return
+        lastExpandedGroup = -1
+        for (groupPosition in 0 until adapter.groupCount) {
+            if (isGroupExpanded(groupPosition)) collapseGroup(groupPosition)
+        }
+    }
+
+    /** Brings the current book to the top, so its bold name marks the reading position while the chapters are collapsed. */
+    fun scrollToCurrentBook() {
+        if (!::adapter.isInitialized || currentBookIndex < 0) return
+        val groupPosition = adapter.groupPositionOf(currentBookIndex)
+        if (groupPosition < 0) return
+        post {
+            val flatListPosition = getFlatListPosition(getPackedPositionForGroup(groupPosition))
+            if (flatListPosition >= 0) setSelectionFromTop(flatListPosition, 0)
+        }
+    }
+
     fun scrollToFirstBookFrom(bookIndex: Int) {
         val groupPosition = adapter.firstGroupPositionFrom(bookIndex)
         if (groupPosition < 0) return

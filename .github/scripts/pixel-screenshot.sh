@@ -26,6 +26,46 @@ if node:
 PY
 }
 
+# Prints "x y" on the chapter number in the toolbar, in the same row as the book name; that opens the verse picker.
+find_chapter_title() {
+  BOOK="$1" python3 - << 'PY'
+import os, re, xml.etree.ElementTree as ET
+root = ET.parse("ui.xml").getroot()
+book = next((node for node in root.iter("node") if node.get("text") == os.environ["BOOK"]), None)
+if book is None:
+    raise SystemExit
+book_bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", book.get("bounds", ""))
+if book_bounds is None:
+    raise SystemExit
+bx1, by1, bx2, by2 = map(int, book_bounds.groups())
+# The chapter number is the short numeric node on the book's row, at or just right of the book name.
+for node in root.iter("node"):
+    text = node.get("text") or ""
+    if not (0 < len(text) <= 3 and text.isdigit()):
+        continue
+    bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if bounds is None:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if abs((y1 + y2) - (by1 + by2)) < 20 and x1 >= bx2 - 4:
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PY
+}
+
+# Prints "x y" inside the first node whose verse-picker header is "BOOK chapter:".
+find_verse_header() {
+  BOOK="$1" python3 - << 'PY'
+import os, re
+xml = open("ui.xml", encoding="utf-8").read()
+pattern = r'<node[^>]*text="' + re.escape(os.environ["BOOK"]) + r' [0-9]+:"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"'
+node = re.search(pattern, xml)
+if node:
+    x1, y1, x2, y2 = map(int, node.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+PY
+}
+
 find_chapter() {
   CHAPTER="$1" python3 - << 'PY'
 import os, re, xml.etree.ElementTree as ET
@@ -61,10 +101,10 @@ adb exec-out screencap -p > pixel9-1-reading-landscape.png
 adb shell settings put system user_rotation 0
 sleep 3
 
-# The title opens the left navigation.
+# The chapter number opens the verse picker.
 dump_ui
-xy=$(find_text "John 1" center)
-if [ -n "$xy" ]; then adb shell input tap $xy; else echo "no title found"; fi
+xy=$(find_chapter_title "John")
+if [ -n "$xy" ]; then adb shell input tap $xy; else echo "no chapter number found"; fi
 sleep 2
 adb exec-out screencap -p > pixel9-2-navigation.png
 adb shell input keyevent KEYCODE_BACK
@@ -99,13 +139,23 @@ adb shell cmd uimode night no
 sleep 3
 open_john
 dump_ui
-title_xy=$(find_text "John 1" center)
+title_xy=$(find_chapter_title "John")
 if [ -z "$title_xy" ]; then
-  echo "FAIL: could not open the chapter picker"
+  echo "FAIL: could not open the verse picker"
   status=1
 else
   adb shell input tap $title_xy
   sleep 2
+fi
+# The chapter number opens the verse picker; its header switches to the chapters of the current book.
+dump_ui
+header_xy=$(find_verse_header "John")
+if [ -n "$header_xy" ]; then
+  adb shell input tap $header_xy
+  sleep 2
+else
+  echo "FAIL: could not open the chapter list"
+  status=1
 fi
 chapter_xy=""
 for _ in 1 2 3 4 5; do

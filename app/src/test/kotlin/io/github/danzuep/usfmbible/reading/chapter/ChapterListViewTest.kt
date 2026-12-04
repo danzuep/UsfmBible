@@ -84,6 +84,26 @@ class ChapterListViewTest : BaseUnitTest() {
     }
 
     @Test
+    fun `test collapseAllBooks`() {
+        val chapterListView = ChapterListView(ApplicationProvider.getApplicationContext())
+        chapterListView.initialize { viewEvent -> fail("unexpected $viewEvent") }
+        chapterListView.setCurrentChapter(currentBookIndex = 0, currentChapterIndex = 0)
+        chapterListView.setChapterSelectionItems(
+            chapterSelectionItems = MockContents.kjvBookNames.mapIndexed { index, bookName ->
+                ChapterSelectionItem(bookIndex = index, bookName = bookName, chapterCount = Bible.getChapterCount(index))
+            }
+        )
+        chapterListView.expandCurrentBook()
+        assertEquals(true, chapterListView.isGroupExpanded(0))
+
+        chapterListView.collapseAllBooks()
+        repeat(Bible.BOOK_COUNT) { index -> assertFalse(chapterListView.isGroupExpanded(index)) }
+
+        chapterListView.expandCurrentBook()
+        assertEquals(true, chapterListView.isGroupExpanded(0))
+    }
+
+    @Test
     fun `test expandCurrentBook, before items are loaded`() {
         val chapterListView = ChapterListView(ApplicationProvider.getApplicationContext())
         chapterListView.initialize { fail() }

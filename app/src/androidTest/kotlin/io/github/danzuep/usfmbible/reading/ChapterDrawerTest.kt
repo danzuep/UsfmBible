@@ -130,10 +130,44 @@ class ChapterDrawerTest {
 
     private fun excerpt(verse: Verse): String = verse.text.text.trim().split(Regex("\\s+")).take(4).joinToString(" ")
 
+    /** Opens the drawer and lets it settle, since the chapter list is reset to the books when the drawer opens. */
+    private fun openChapterDrawer(scenario: ActivityScenario<ReadingActivity>) {
+        repeat(3) {
+            scenario.onActivity { activity ->
+                activity.findViewById<DrawerLayout>(R.id.drawer_layout).openDrawer(GravityCompat.START)
+            }
+            Thread.sleep(750)
+            var open = false
+            scenario.onActivity { activity ->
+                open = activity.findViewById<DrawerLayout>(R.id.drawer_layout).isDrawerOpen(GravityCompat.START)
+            }
+            if (open) return
+        }
+        fail("the chapter drawer did not open")
+    }
+
     private fun selectJohnChapter(scenario: ActivityScenario<ReadingActivity>, chapterNumber: Int) {
+        openChapterDrawer(scenario)
+        await("John in the book list") {
+            var available = false
+            scenario.onActivity { activity ->
+                val adapter = activity.findViewById<ChapterListView>(R.id.chapter_list_view).expandableListAdapter
+                available = adapter != null && (0 until adapter.groupCount).any {
+                    (adapter.getGroup(it) as? ChapterSelectionItem)?.bookIndex == JOHN
+                }
+            }
+            available
+        }
         scenario.onActivity { activity ->
-            val drawer = activity.findViewById<DrawerLayout>(R.id.drawer_layout)
-            if (!drawer.isDrawerOpen(GravityCompat.START)) drawer.openDrawer(GravityCompat.START)
+            // The book list starts collapsed, so pick John before its chapters are offered.
+            val list = activity.findViewById<ChapterListView>(R.id.chapter_list_view)
+            val adapter = list.expandableListAdapter!!
+            val group = (0 until adapter.groupCount).first {
+                (adapter.getGroup(it) as ChapterSelectionItem).bookIndex == JOHN
+            }
+            val flatPosition = list.getFlatListPosition(ExpandableListView.getPackedPositionForGroup(group))
+            assertTrue(flatPosition >= 0, "John was not in the list")
+            list.performItemClick(list, flatPosition, adapter.getGroupId(group))
         }
         await("John $chapterNumber in the chapter picker") {
             var available = false
@@ -268,7 +302,7 @@ class ChapterDrawerTest {
         val intent = Intent(context, ReadingActivity::class.java).putExtra(ReadingActivity.KEY_OPEN_BOOK, 0)
         ActivityScenario.launch<ReadingActivity>(intent).use { scenario ->
             await("Genesis in the reader") { isShown("In the beginning") }
-            scenario.onActivity { it.findViewById<DrawerLayout>(R.id.drawer_layout).openDrawer(GravityCompat.START) }
+            openChapterDrawer(scenario)
             lateinit var list: ChapterListView
             scenario.onActivity { list = it.findViewById(R.id.chapter_list_view) }
             await("the whole book list") { var count = 0; scenario.onActivity { count = list.expandableListAdapter?.groupCount ?: 0 }; count > JOHN }
