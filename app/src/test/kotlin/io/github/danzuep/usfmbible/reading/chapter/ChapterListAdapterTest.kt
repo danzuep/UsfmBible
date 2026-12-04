@@ -18,6 +18,7 @@
 package io.github.danzuep.usfmbible.reading.chapter
 
 import android.content.Context
+import android.graphics.Typeface
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.view.children
@@ -72,10 +73,12 @@ class ChapterListAdapterTest : BaseUnitTest() {
         val binding = ItemBookNameBinding.bind(adapter.getGroupView(1, false, null, FrameLayout(ApplicationProvider.getApplicationContext())))
         assertEquals("Exodus", binding.root.text.toString())
         assertFalse(binding.root.isSelected)
+        assertEquals(Typeface.NORMAL, binding.root.typeface.style)
 
         val currentBook = ItemBookNameBinding.bind(adapter.getGroupView(0, true, binding.root, FrameLayout(ApplicationProvider.getApplicationContext())))
         assertEquals("Genesis", currentBook.root.text.toString())
         assertTrue(currentBook.root.isSelected)
+        assertEquals(Typeface.BOLD, currentBook.root.typeface.style)
     }
 
     @Test

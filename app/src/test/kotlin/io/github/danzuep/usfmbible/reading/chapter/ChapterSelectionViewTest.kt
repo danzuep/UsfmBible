@@ -60,4 +60,25 @@ class ChapterSelectionViewTest : BaseUnitTest() {
         assertFalse(viewBinding.chapterSelectionOldTestament.isSelected)
         assertTrue(viewBinding.chapterSelectionNewTestament.isSelected)
     }
+
+    @Test
+    fun `test showBookNavigation`() {
+        val chapterSelectionView = ChapterSelectionView(ApplicationProvider.getApplicationContext())
+        chapterSelectionView.initialize { fail() }
+        chapterSelectionView.setCurrentChapter(currentBookIndex = 0, currentChapterIndex = 0)
+        chapterSelectionView.setChapterSelectionItems(
+            chapterSelectionItems = MockContents.kjvBookNames.mapIndexed { index, bookName ->
+                ChapterSelectionItem(bookIndex = index, bookName = bookName, chapterCount = Bible.getChapterCount(index))
+            }
+        )
+        chapterSelectionView.expandCurrentBook()
+        chapterSelectionView.showVerses(bookIndex = 0, chapterIndex = 0, verseCount = 31)
+        assertTrue(chapterSelectionView.isShowingVerses())
+
+        chapterSelectionView.showBookNavigation()
+        assertFalse(chapterSelectionView.isShowingVerses())
+
+        val viewBinding: InnerChapterSelectionViewBinding = chapterSelectionView.getProperty("viewBinding")
+        repeat(Bible.BOOK_COUNT) { index -> assertFalse(viewBinding.chapterListView.isGroupExpanded(index)) }
+    }
 }

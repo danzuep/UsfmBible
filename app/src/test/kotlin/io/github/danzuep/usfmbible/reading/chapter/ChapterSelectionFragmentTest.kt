@@ -22,6 +22,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.flowOf
 import io.github.danzuep.usfmbible.R
@@ -57,7 +58,8 @@ class ChapterSelectionFragmentTest : BaseFragmentTest() {
             val chapterListView: ChapterListView = viewBinding.chapterSelectionView.findViewById(R.id.chapter_list_view)
             val adapter: ChapterListAdapter = chapterListView.getProperty("adapter")
             assertEquals(66, adapter.groupCount)
-            repeat(66) { i -> assertEquals(i == 1, chapterListView.isGroupExpanded(i)) }
+            // The book list starts collapsed, so a book has to be picked before its chapters are shown.
+            repeat(66) { i -> assertFalse(chapterListView.isGroupExpanded(i)) }
         }
     }
 

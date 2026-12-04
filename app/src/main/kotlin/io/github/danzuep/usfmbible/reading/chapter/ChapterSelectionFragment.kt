@@ -32,6 +32,8 @@ class ChapterSelectionFragment : BaseFragment<FragmentChapterSelectionBinding, C
 
     override val viewBinding: FragmentChapterSelectionBinding by lazy(LazyThreadSafetyMode.NONE) { FragmentChapterSelectionBinding.inflate(layoutInflater) }
 
+    private var versePickerRequest = 0
+
     override fun initializeView() {
         viewBinding.chapterSelectionView.initialize { viewEvent ->
             when (viewEvent) {
@@ -73,8 +75,6 @@ class ChapterSelectionFragment : BaseFragment<FragmentChapterSelectionBinding, C
             setCurrentChapter(currentBookIndex = viewState.currentBookIndex, currentChapterIndex = viewState.currentChapterIndex)
         }
 
-        expandCurrentBook()
-
         viewState.error?.handle()
     }
 
@@ -90,7 +90,20 @@ class ChapterSelectionFragment : BaseFragment<FragmentChapterSelectionBinding, C
         }
     }
 
-    fun expandCurrentBook() {
-        viewBinding.chapterSelectionView.expandCurrentBook()
+    /** Shows the verses of the chapter being read, as when the reader taps the book and chapter in the toolbar. */
+    fun showVersePicker(bookIndex: Int, chapterIndex: Int) {
+        if (bookIndex < 0 || chapterIndex < 0) return
+        val request = ++versePickerRequest
+        viewLifecycleOwner.lifecycleScope.launch {
+            val verseCount = viewModel.verseCount(bookIndex, chapterIndex)
+            if (request != versePickerRequest) return@launch
+            viewBinding.chapterSelectionView.showVerses(bookIndex, chapterIndex, verseCount)
+        }
+    }
+
+    /** Shows the books with every book collapsed, as when the reader taps the navigation menu. */
+    fun showBookNavigation() {
+        versePickerRequest++
+        viewBinding.chapterSelectionView.showBookNavigation()
     }
 }

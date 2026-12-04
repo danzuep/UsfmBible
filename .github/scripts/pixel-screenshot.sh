@@ -26,6 +26,19 @@ if node:
 PY
 }
 
+# Prints "x y" inside the first node whose verse-picker header is "BOOK chapter:".
+find_verse_header() {
+  BOOK="$1" python3 - << 'PY'
+import os, re
+xml = open("ui.xml", encoding="utf-8").read()
+pattern = r'<node[^>]*text="' + re.escape(os.environ["BOOK"]) + r' [0-9]+:"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"'
+node = re.search(pattern, xml)
+if node:
+    x1, y1, x2, y2 = map(int, node.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+PY
+}
+
 find_chapter() {
   CHAPTER="$1" python3 - << 'PY'
 import os, re, xml.etree.ElementTree as ET
@@ -61,7 +74,7 @@ adb exec-out screencap -p > pixel9-1-reading-landscape.png
 adb shell settings put system user_rotation 0
 sleep 3
 
-# The title opens the left navigation.
+# The title opens the verse picker.
 dump_ui
 xy=$(find_text "John 1" center)
 if [ -n "$xy" ]; then adb shell input tap $xy; else echo "no title found"; fi
@@ -101,11 +114,21 @@ open_john
 dump_ui
 title_xy=$(find_text "John 1" center)
 if [ -z "$title_xy" ]; then
-  echo "FAIL: could not open the chapter picker"
+  echo "FAIL: could not open the verse picker"
   status=1
 else
   adb shell input tap $title_xy
   sleep 2
+fi
+# The title opens the verse picker; its header switches to the chapters of the current book.
+dump_ui
+header_xy=$(find_verse_header "John")
+if [ -n "$header_xy" ]; then
+  adb shell input tap $header_xy
+  sleep 2
+else
+  echo "FAIL: could not open the chapter list"
+  status=1
 fi
 chapter_xy=""
 for _ in 1 2 3 4 5; do

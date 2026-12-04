@@ -347,8 +347,14 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     }
 
     override fun initializeView() = with(viewBinding) {
-        drawerToggle = ActionBarDrawerToggle(this@ReadingActivity, drawerLayout, toolbarFragment.getFragment<ReadingToolbarFragment>().toolbar, 0, 0)
+        val readingToolbar = toolbarFragment.getFragment<ReadingToolbarFragment>().toolbar
+        drawerToggle = ActionBarDrawerToggle(this@ReadingActivity, drawerLayout, readingToolbar, 0, 0)
         drawerLayout.addDrawerListener(drawerToggle)
+        // The navigation icon browses books, while the title opens the verses of the chapter being read.
+        readingToolbar.setNavigationOnClickListener {
+            if (drawerLayout.isDrawerOpen(GravityCompat.START)) drawerLayout.closeDrawer(GravityCompat.START)
+            else openBookNavigation()
+        }
         val insetListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateReaderBottomInset() }
         speechBar.root.addOnLayoutChangeListener(insetListener)
         verseViewPager.addOnLayoutChangeListener(insetListener)
@@ -387,18 +393,18 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         }
         toolbarFragment.getFragment<ReadingToolbarFragment>().onTitleClicked = {
             if (drawerLayout.isDrawerOpen(GravityCompat.START)) drawerLayout.closeDrawer(GravityCompat.START)
-            else drawerLayout.openDrawer(GravityCompat.START)
+            else openVersePicker()
         }
         drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
-            override fun onDrawerClosed(drawerView: View) = viewModel.endMenuBrowsing()
+            override fun onDrawerClosed(drawerView: View) {
+                // A swipe opens on the book list again, rather than on whatever the last visit left showing.
+                runCatching { chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showBookNavigation() }
+                    .onFailure { Logger.withTag(tag).e(it) { "Error occurred while resetting the chapter selection" } }
+                viewModel.endMenuBrowsing()
+            }
 
             override fun onDrawerOpened(drawerView: View) {
                 viewModel.beginMenuBrowsing()
-                try {
-                    chapterSelectionFragment.getFragment<ChapterSelectionFragment>().expandCurrentBook()
-                } catch (e: Exception) {
-                    Logger.withTag(tag).e(e) { "Error occurred while expanding current book" }
-                }
             }
         })
 
@@ -511,6 +517,21 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         if (openNoteWhenCreated) {
             lifecycleScope.launch { showVerseDetail(viewModel.currentVerseIndex(), VerseDetailViewLayout.VERSE_DETAIL_NOTE) }
         }
+    }
+
+    private fun openBookNavigation() {
+        chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showBookNavigation()
+        viewBinding.drawerLayout.openDrawer(GravityCompat.START)
+    }
+
+    private fun openVersePicker() {
+        val verseIndex = currentReadingStatus?.currentVerseIndex
+        if (verseIndex != null && verseIndex.isValid()) {
+            chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showVersePicker(verseIndex.bookIndex, verseIndex.chapterIndex)
+        } else {
+            chapterSelectionFragment.getFragment<ChapterSelectionFragment>().showBookNavigation()
+        }
+        viewBinding.drawerLayout.openDrawer(GravityCompat.START)
     }
 
     private fun selectSpeechSpeed() {

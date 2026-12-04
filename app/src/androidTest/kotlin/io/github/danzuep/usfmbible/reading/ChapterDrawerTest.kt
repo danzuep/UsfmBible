@@ -135,6 +135,27 @@ class ChapterDrawerTest {
             val drawer = activity.findViewById<DrawerLayout>(R.id.drawer_layout)
             if (!drawer.isDrawerOpen(GravityCompat.START)) drawer.openDrawer(GravityCompat.START)
         }
+        await("John in the book list") {
+            var available = false
+            scenario.onActivity { activity ->
+                val adapter = activity.findViewById<ChapterListView>(R.id.chapter_list_view).expandableListAdapter
+                available = adapter != null && (0 until adapter.groupCount).any {
+                    (adapter.getGroup(it) as? ChapterSelectionItem)?.bookIndex == JOHN
+                }
+            }
+            available
+        }
+        scenario.onActivity { activity ->
+            // The book list starts collapsed, so pick John before its chapters are offered.
+            val list = activity.findViewById<ChapterListView>(R.id.chapter_list_view)
+            val adapter = list.expandableListAdapter!!
+            val group = (0 until adapter.groupCount).first {
+                (adapter.getGroup(it) as ChapterSelectionItem).bookIndex == JOHN
+            }
+            val flatPosition = list.getFlatListPosition(ExpandableListView.getPackedPositionForGroup(group))
+            assertTrue(flatPosition >= 0, "John was not in the list")
+            list.performItemClick(list, flatPosition, adapter.getGroupId(group))
+        }
         await("John $chapterNumber in the chapter picker") {
             var available = false
             scenario.onActivity { activity ->

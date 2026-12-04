@@ -19,6 +19,7 @@ package io.github.danzuep.usfmbible.reading.chapter
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import io.github.danzuep.usfmbible.utils.localized
 import android.view.LayoutInflater
 import android.view.View
@@ -93,7 +94,10 @@ class ChapterListAdapter(context: Context, onViewEvent: (ChapterSelectionView.Vi
             ?: ItemBookNameBinding.inflate(inflater, parent, false)
         binding.root.text = getGroup(groupPosition).bookName
         val bookIndex = getGroup(groupPosition).bookIndex
-        binding.root.isSelected = bookIndex == currentBookIndex
+        val isCurrentBook = bookIndex == currentBookIndex
+        binding.root.isSelected = isCurrentBook
+        // With the chapters collapsed the current chapter is out of sight, so the book itself marks it.
+        binding.root.setTypeface(null, if (isCurrentBook) Typeface.BOLD else Typeface.NORMAL)
         // Shade the sections apart; the selected book keeps the selector's own background.
         binding.root.setBackgroundResource(R.drawable.background_chapter_book_name)
         if (!binding.root.isSelected) binding.root.setBackgroundColor(sectionShade(bookIndex))
