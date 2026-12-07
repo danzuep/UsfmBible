@@ -16,12 +16,14 @@
 
 package io.github.danzuep.usfmbible.reading
 
+import android.app.Activity
 import android.app.Application
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
@@ -406,6 +408,8 @@ class ChapterDrawerTest {
         val searchMonitor = instrumentation.addMonitor(SearchActivity::class.java.name, null, false)
         try {
             ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { readerScenario ->
+                lateinit var initialReader: ReadingActivity
+                readerScenario.onActivity { initialReader = it }
                 await("Luke 1 in the reader") {
                     var showingLukeOne = false
                     readerScenario.onActivity { activity ->
@@ -424,7 +428,20 @@ class ChapterDrawerTest {
                 }
                 val searchActivity = instrumentation.waitForMonitorWithTimeout(searchMonitor, TIMEOUT_MS) as? SearchActivity
                     ?: fail("SearchActivity did not open")
-                val readerMonitor = instrumentation.addMonitor(ReadingActivity::class.java.name, null, false)
+                val application = context.applicationContext as Application
+                var openedReader: ReadingActivity? = null
+                val readerLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
+                    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+                    override fun onActivityStarted(activity: Activity) = Unit
+                    override fun onActivityResumed(activity: Activity) {
+                        if (activity is ReadingActivity && activity !== initialReader) openedReader = activity
+                    }
+                    override fun onActivityPaused(activity: Activity) = Unit
+                    override fun onActivityStopped(activity: Activity) = Unit
+                    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+                    override fun onActivityDestroyed(activity: Activity) = Unit
+                }
+                application.registerActivityLifecycleCallbacks(readerLifecycleCallbacks)
                 try {
                     var clickedFirstResult = false
                     val searchDeadline = System.currentTimeMillis() + TIMEOUT_MS
@@ -446,13 +463,19 @@ class ChapterDrawerTest {
                     }
                     if (!clickedFirstResult) fail("The first Luke 2 search result was not clickable")
 
-                    val reader = instrumentation.waitForMonitorWithTimeout(readerMonitor, TIMEOUT_MS) as? ReadingActivity
-                        ?: fail("Selecting the Luke 2 result did not open the reader")
+                    var reader: ReadingActivity? = null
                     val readerDeadline = System.currentTimeMillis() + TIMEOUT_MS
+                    while (reader == null && System.currentTimeMillis() < readerDeadline) {
+                        instrumentation.runOnMainSync { reader = openedReader }
+                        if (reader == null) Thread.sleep(100)
+                    }
+                    val readerActivity = reader ?: fail("Selecting the Luke 2 result did not open the reader")
+
                     var showingLukeTwo = false
-                    while (!showingLukeTwo && System.currentTimeMillis() < readerDeadline) {
+                    val pageDeadline = System.currentTimeMillis() + TIMEOUT_MS
+                    while (!showingLukeTwo && System.currentTimeMillis() < pageDeadline) {
                         instrumentation.runOnMainSync {
-                            showingLukeTwo = reader.findViewById<ViewPager2>(R.id.verse_view_pager).currentItem ==
+                            showingLukeTwo = readerActivity.findViewById<ViewPager2>(R.id.verse_view_pager).currentItem ==
                                 searchResultVerse.toPagePosition()
                         }
                         if (!showingLukeTwo) Thread.sleep(100)
@@ -463,7 +486,7 @@ class ChapterDrawerTest {
                         "The saved reading position should remain at the selected Luke 2 result",
                     )
                 } finally {
-                    instrumentation.removeMonitor(readerMonitor)
+                    application.unregisterActivityLifecycleCallbacks(readerLifecycleCallbacks)
                 }
             }
         } finally {
