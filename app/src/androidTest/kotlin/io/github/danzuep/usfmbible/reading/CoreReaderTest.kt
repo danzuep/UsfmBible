@@ -37,6 +37,7 @@ import io.github.danzuep.usfmbible.core.repository.BibleReadingRepository
 import io.github.danzuep.usfmbible.core.repository.local.LocalReadingStorage
 import io.github.danzuep.usfmbible.core.repository.local.android.AndroidReadingStorage
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
+import io.github.danzuep.usfmbible.reading.verse.toPagePosition
 import io.github.danzuep.usfmbible.testing.CoreReader
 import org.junit.Before
 import org.junit.BeforeClass
@@ -149,6 +150,39 @@ class CoreReaderTest {
                     shown = find(activity.window.decorView, "")?.text?.take(40)?.toString().orEmpty().replace('\n', ' ')
                 }
                 fail("John 1:29 not visible: bound=$bound firstText='$shown' stored=${runBlocking { storage.readCurrentVerseIndex() }}")
+            }
+        }
+    }
+
+    @Test
+    fun openingSearchResultInJohnTwoDoesNotSelectTheInitialPage() {
+        val verseIndex = VerseIndex(JOHN, 1, 0)
+        val translation = runBlocking { storage.readCurrentTranslation() }
+        runBlocking {
+            CoreReader(AppReadingStorage(repository, storage)).toTranslation(translation)
+                .toBook(JOHN).toChapter(1).toVerse(0)
+        }
+
+        val intent = Intent(context, ReadingActivity::class.java)
+            .putExtra(ReadingActivity.KEY_OPEN_VERSE, intArrayOf(verseIndex.bookIndex, verseIndex.chapterIndex, verseIndex.verseIndex))
+            .putExtra(ReadingActivity.KEY_SELECT_VERSE, true)
+        ActivityScenario.launch<ReadingActivity>(intent).use { scenario ->
+            val deadline = System.currentTimeMillis() + TIMEOUT_MS
+            var showingJohnTwo = false
+            while (!showingJohnTwo && System.currentTimeMillis() < deadline) {
+                scenario.onActivity { activity ->
+                    val pager = activity.findViewById<ViewPager2>(R.id.verse_view_pager)
+                    showingJohnTwo = pager.currentItem == verseIndex.toPagePosition()
+                }
+                if (!showingJohnTwo) Thread.sleep(100)
+            }
+            if (!showingJohnTwo) fail("John 2 was not selected")
+
+            Thread.sleep(500)
+            assertEquals(verseIndex, runBlocking { repository.currentVerseIndex.first() })
+            scenario.onActivity { activity ->
+                val pager = activity.findViewById<ViewPager2>(R.id.verse_view_pager)
+                assertEquals(verseIndex.toPagePosition(), pager.currentItem)
             }
         }
     }
