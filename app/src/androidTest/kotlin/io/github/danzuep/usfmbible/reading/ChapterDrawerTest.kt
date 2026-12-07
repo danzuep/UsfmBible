@@ -349,6 +349,26 @@ class ChapterDrawerTest {
     }
 
     @Test
+    fun tappingBookTitlePreparesChapterPickerBeforeDrawerOpens() {
+        prepareJohnAt(chapterIndex = 1)
+
+        ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { scenario ->
+            awaitChapterAtStart(scenario, chapterIndex = 1, firstVerseExcerpt = excerpt(verse(chapterIndex = 1, verseIndex = 0)))
+
+            scenario.onActivity { activity ->
+                assertTrue(activity.findViewById<TextView>(R.id.chapter_title).minEms >= 3)
+                activity.findViewById<TextView>(R.id.book_title).performClick()
+                val list = activity.findViewById<ChapterListView>(R.id.chapter_list_view)
+                val adapter = list.expandableListAdapter!!
+                val group = (0 until adapter.groupCount).first {
+                    (adapter.getGroup(it) as ChapterSelectionItem).bookIndex == JOHN
+                }
+                assertTrue(list.isGroupExpanded(group), "John's chapters should be ready as soon as the drawer starts opening")
+            }
+        }
+    }
+
+    @Test
     fun navigatingToJohnEightThenNineShowsBothSelectedChapters() {
         prepareJohnAt(chapterIndex = 6)
         val johnEightLastVerse = verse(chapterIndex = 7)

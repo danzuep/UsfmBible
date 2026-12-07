@@ -261,7 +261,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     private var pendingReferenceSelection: Pair<VerseIndex, Int>? = null
     // Keep stale scroll reports from overriding an explicit navigation until its target scroll is applied.
     private var pendingVerseJump: VerseIndex? = null
-    // What the drawer shows once it has opened: the books, the current book's chapters, or its verses.
+    // Prepared drawer content; null means an edge swipe should open the book list.
     private var drawerContent: DrawerContent? = null
     private val referenceBackStack = ArrayDeque<VerseIndex>()
 
@@ -409,18 +409,26 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
                 viewModel.endMenuBrowsing()
             }
 
+            override fun onDrawerStateChanged(newState: Int) {
+                if (newState != DrawerLayout.STATE_DRAGGING
+                    || drawerContent != null
+                    || drawerLayout.isDrawerOpen(GravityCompat.START)
+                ) return
+                try {
+                    prepareDrawerContent(DrawerContent.BOOKS)
+                    drawerContent = DrawerContent.BOOKS
+                } catch (e: Exception) {
+                    Logger.withTag(tag).e(e) { "Error occurred while preparing the chapter selection" }
+                }
+            }
+
             override fun onDrawerOpened(drawerView: View) {
                 // An edge swipe browses the books, like the navigation menu.
-                val content = drawerContent ?: DrawerContent.BOOKS
+                if (drawerContent == null) {
+                    runCatching { prepareDrawerContent(DrawerContent.BOOKS) }
+                        .onFailure { Logger.withTag(tag).e(it) { "Error occurred while preparing the chapter selection" } }
+                }
                 drawerContent = null
-                runCatching {
-                    val chapterSelection = chapterSelectionFragment.getFragment<ChapterSelectionFragment>()
-                    when (content) {
-                        DrawerContent.BOOKS -> chapterSelection.showBookNavigation()
-                        DrawerContent.CHAPTERS -> chapterSelection.showChapters()
-                        DrawerContent.VERSES -> Unit
-                    }
-                }.onFailure { Logger.withTag(tag).e(it) { "Error occurred while preparing the chapter selection" } }
                 viewModel.beginMenuBrowsing()
             }
         })
@@ -538,11 +546,13 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     }
 
     private fun openBookNavigation() {
+        prepareDrawerContent(DrawerContent.BOOKS)
         drawerContent = DrawerContent.BOOKS
         viewBinding.drawerLayout.openDrawer(GravityCompat.START)
     }
 
     private fun openChapterNavigation() {
+        prepareDrawerContent(DrawerContent.CHAPTERS)
         drawerContent = DrawerContent.CHAPTERS
         viewBinding.drawerLayout.openDrawer(GravityCompat.START)
     }
@@ -554,9 +564,19 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
             viewBinding.chapterSelectionFragment.getFragment<ChapterSelectionFragment>()
                 .showVersePicker(verseIndex.bookIndex, verseIndex.chapterIndex)
         } else {
+            prepareDrawerContent(DrawerContent.BOOKS)
             drawerContent = DrawerContent.BOOKS
         }
         viewBinding.drawerLayout.openDrawer(GravityCompat.START)
+    }
+
+    private fun prepareDrawerContent(content: DrawerContent) {
+        val chapterSelection = viewBinding.chapterSelectionFragment.getFragment<ChapterSelectionFragment>()
+        when (content) {
+            DrawerContent.BOOKS -> chapterSelection.showBookNavigation()
+            DrawerContent.CHAPTERS -> chapterSelection.showChapters()
+            DrawerContent.VERSES -> Unit
+        }
     }
 
     private fun selectSpeechSpeed() {
