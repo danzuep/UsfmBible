@@ -84,7 +84,9 @@ class VerseIndexUtilsTest : BaseUnitTest() {
         val pendingVerseJump = VerseIndex(41, 1, 0)
 
         assertTrue(shouldHandlePageSelection(pendingVerseJump.toPagePosition(), pendingVerseJump))
+        assertTrue(shouldHandlePageSelection(VerseIndex(41, 1, 24).toPagePosition(), pendingVerseJump))
         assertFalse(shouldHandlePageSelection(VerseIndex(41, 0, 0).toPagePosition(), pendingVerseJump))
+        assertFalse(shouldHandlePageSelection(VerseIndex(42, 0, 0).toPagePosition(), pendingVerseJump))
         assertTrue(shouldHandlePageSelection(0, null))
     }
 

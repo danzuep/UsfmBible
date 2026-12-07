@@ -55,6 +55,7 @@ import kotlin.test.fail
 class CoreReaderTest {
     private companion object {
         const val JOHN = 42
+        const val HEBREWS = 57
         const val TIMEOUT_MS = 20_000L
         const val VERSE_29 = "takes away the sin of the world"
 
@@ -160,7 +161,7 @@ class CoreReaderTest {
         val translation = runBlocking { storage.readCurrentTranslation() }
         runBlocking {
             CoreReader(AppReadingStorage(repository, storage)).toTranslation(translation)
-                .toBook(JOHN).toChapter(1).toVerse(0)
+                .toBook(JOHN).toChapter(0).toVerse(0)
         }
 
         val intent = Intent(context, ReadingActivity::class.java)
@@ -184,6 +185,34 @@ class CoreReaderTest {
                 val pager = activity.findViewById<ViewPager2>(R.id.verse_view_pager)
                 assertEquals(verseIndex.toPagePosition(), pager.currentItem)
             }
+        }
+    }
+
+    @Test
+    fun openingAnotherBookDoesNotKeepThePreviouslySavedPage() {
+        val targetVerse = VerseIndex(HEBREWS, 0, 0)
+        val translation = runBlocking { storage.readCurrentTranslation() }
+        runBlocking {
+            CoreReader(AppReadingStorage(repository, storage)).toTranslation(translation)
+                .toBook(JOHN).toChapter(1).toVerse(0)
+        }
+
+        val intent = Intent(context, ReadingActivity::class.java)
+            .putExtra(ReadingActivity.KEY_OPEN_BOOK, HEBREWS)
+        ActivityScenario.launch<ReadingActivity>(intent).use { scenario ->
+            val deadline = System.currentTimeMillis() + TIMEOUT_MS
+            var showingHebrews = false
+            while (!showingHebrews && System.currentTimeMillis() < deadline) {
+                scenario.onActivity { activity ->
+                    showingHebrews = activity.findViewById<ViewPager2>(R.id.verse_view_pager).currentItem ==
+                        targetVerse.toPagePosition()
+                }
+                if (!showingHebrews) Thread.sleep(100)
+            }
+            if (!showingHebrews) fail("Hebrews 1 was not selected")
+
+            Thread.sleep(500)
+            assertEquals(targetVerse, runBlocking { repository.currentVerseIndex.first() })
         }
     }
 
