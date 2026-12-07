@@ -17,6 +17,7 @@
 package io.github.danzuep.usfmbible.reading
 
 import android.app.Application
+import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
@@ -44,6 +45,9 @@ import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatab
 import io.github.danzuep.usfmbible.reading.chapter.ChapterSelectionItem
 import io.github.danzuep.usfmbible.reading.chapter.ChapterListView
 import io.github.danzuep.usfmbible.reading.verse.toPagePosition
+import io.github.danzuep.usfmbible.search.SearchActivity
+import io.github.danzuep.usfmbible.search.SearchAdapter
+import io.github.danzuep.usfmbible.search.SearchItem
 import io.github.danzuep.usfmbible.translations.TranslationsActivity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -56,6 +60,7 @@ import kotlin.test.fail
 class ChapterDrawerTest {
     private companion object {
         const val JOHN = 42
+        const val LUKE = 41
         const val TRANSLATION = "WEBF"
         const val TIMEOUT_MS = 120_000L
     }
@@ -382,6 +387,86 @@ class ChapterDrawerTest {
                 }
                 assertTrue(list.isGroupExpanded(group), "John's chapters should be ready as soon as the drawer starts opening")
             }
+        }
+    }
+
+    @Test
+    fun selectingFirstLukeTwoSearchResultOpensLukeTwo() {
+        if (TRANSLATION !in installed()) installWholeBible()
+        val startingVerse = VerseIndex(LUKE, 0, 0)
+        val searchResultVerse = VerseIndex(LUKE, 1, 0)
+        runBlocking {
+            repository.currentVerseIndex.first()
+            repository.saveCurrentTranslation(TRANSLATION)
+            repository.saveCurrentVerseIndex(startingVerse)
+        }
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val searchMonitor = instrumentation.addMonitor(SearchActivity::class.java.name, null, false)
+        try {
+            ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { readerScenario ->
+                await("Luke 1 in the reader") {
+                    var showingLukeOne = false
+                    readerScenario.onActivity { activity ->
+                        showingLukeOne = activity.findViewById<ViewPager2>(R.id.verse_view_pager).currentItem ==
+                            startingVerse.toPagePosition()
+                    }
+                    showingLukeOne
+                }
+
+                readerScenario.onActivity { activity ->
+                    activity.startActivity(
+                        Intent(activity, SearchActivity::class.java)
+                            .setAction(Intent.ACTION_SEARCH)
+                            .putExtra(SearchManager.QUERY, "Luke 2")
+                    )
+                }
+                val searchActivity = instrumentation.waitForMonitorWithTimeout(searchMonitor, TIMEOUT_MS) as? SearchActivity
+                    ?: fail("SearchActivity did not open")
+                val readerMonitor = instrumentation.addMonitor(ReadingActivity::class.java.name, null, false)
+                try {
+                    var clickedFirstResult = false
+                    val searchDeadline = System.currentTimeMillis() + TIMEOUT_MS
+                    while (!clickedFirstResult && System.currentTimeMillis() < searchDeadline) {
+                        instrumentation.runOnMainSync {
+                            val results = searchActivity.findViewById<RecyclerView>(R.id.search_result)
+                            val adapter = results.adapter as? SearchAdapter ?: return@runOnMainSync
+                            val firstVersePosition = adapter.currentList.indexOfFirst { it is SearchItem.Verse }
+                            if (firstVersePosition < 0) return@runOnMainSync
+
+                            val firstVerse = adapter.currentList[firstVersePosition] as SearchItem.Verse
+                            assertEquals(searchResultVerse, firstVerse.verseIndex)
+                            val holder = results.findViewHolderForAdapterPosition(firstVersePosition)
+                            if (holder?.itemView?.isShown == true) {
+                                clickedFirstResult = holder.itemView.performClick()
+                            }
+                        }
+                        if (!clickedFirstResult) Thread.sleep(100)
+                    }
+                    if (!clickedFirstResult) fail("The first Luke 2 search result was not clickable")
+
+                    val reader = instrumentation.waitForMonitorWithTimeout(readerMonitor, TIMEOUT_MS) as? ReadingActivity
+                        ?: fail("Selecting the Luke 2 result did not open the reader")
+                    val readerDeadline = System.currentTimeMillis() + TIMEOUT_MS
+                    var showingLukeTwo = false
+                    while (!showingLukeTwo && System.currentTimeMillis() < readerDeadline) {
+                        instrumentation.runOnMainSync {
+                            showingLukeTwo = reader.findViewById<ViewPager2>(R.id.verse_view_pager).currentItem ==
+                                searchResultVerse.toPagePosition()
+                        }
+                        if (!showingLukeTwo) Thread.sleep(100)
+                    }
+                    assertTrue(showingLukeTwo, "Selecting Luke 2 should open Luke 2, not Luke 1")
+                    assertTrue(
+                        runBlocking { repository.currentVerseIndex.first() == searchResultVerse },
+                        "The saved reading position should remain at the selected Luke 2 result",
+                    )
+                } finally {
+                    instrumentation.removeMonitor(readerMonitor)
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(searchMonitor)
         }
     }
 
