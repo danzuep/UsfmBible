@@ -22,6 +22,9 @@ import io.github.danzuep.usfmbible.core.VerseIndex
 
 fun VerseIndex.toPagePosition(): Int = indexToPagePosition(bookIndex, chapterIndex)
 
+fun shouldHandlePageSelection(position: Int, pendingVerseJump: VerseIndex?): Boolean =
+    pendingVerseJump == null || pendingVerseJump.toPagePosition() == position
+
 fun indexToPagePosition(bookIndex: Int, chapterIndex: Int): Int {
     if (bookIndex < 0 || bookIndex >= Bible.BOOK_COUNT) {
         throw IllegalArgumentException("Invalid book index: $bookIndex")

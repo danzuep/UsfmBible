@@ -22,6 +22,8 @@ import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class VerseIndexUtilsTest : BaseUnitTest() {
     @Test
@@ -75,6 +77,15 @@ class VerseIndexUtilsTest : BaseUnitTest() {
         assertEquals(55, VerseIndex(1, 5, 0).toPagePosition())
 
         assertEquals(1188, VerseIndex(65, 21, 0).toPagePosition())
+    }
+
+    @Test
+    fun testPageSelectionDuringVerseJump() {
+        val pendingVerseJump = VerseIndex(41, 1, 0)
+
+        assertTrue(shouldHandlePageSelection(pendingVerseJump.toPagePosition(), pendingVerseJump))
+        assertFalse(shouldHandlePageSelection(VerseIndex(41, 0, 0).toPagePosition(), pendingVerseJump))
+        assertTrue(shouldHandlePageSelection(0, null))
     }
 
     @Test
