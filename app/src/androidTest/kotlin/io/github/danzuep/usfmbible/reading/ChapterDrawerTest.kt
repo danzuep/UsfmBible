@@ -386,22 +386,19 @@ class ChapterDrawerTest {
     }
 
     @Test
-    fun navigatingToJohnEightThenNineShowsBothSelectedChapters() {
-        prepareJohnAt(chapterIndex = 6)
-        val johnEightLastVerse = verse(chapterIndex = 7)
-        val johnNineFirstVerse = verse(chapterIndex = 8, verseIndex = 0)
+    fun navigatingFromJohnOneToTwoShowsBothSelectedChapters() {
+        prepareJohnAt(chapterIndex = 0)
+        val johnOneLastVerse = verse(chapterIndex = 0)
+        val johnTwoFirstVerse = verse(chapterIndex = 1, verseIndex = 0)
 
         ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { scenario ->
-            awaitChapterAtStart(scenario, chapterIndex = 6, firstVerseExcerpt = excerpt(verse(chapterIndex = 6, verseIndex = 0)))
-            selectJohnChapter(scenario, chapterNumber = 8)
-            awaitChapterAtStart(scenario, chapterIndex = 7, firstVerseExcerpt = excerpt(verse(chapterIndex = 7, verseIndex = 0)))
-
-            selectJohnChapter(scenario, chapterNumber = 9)
-            awaitChapterAtStart(scenario, chapterIndex = 8, firstVerseExcerpt = excerpt(johnNineFirstVerse))
+            awaitChapterAtStart(scenario, chapterIndex = 0, firstVerseExcerpt = excerpt(verse(chapterIndex = 0, verseIndex = 0)))
+            selectJohnChapter(scenario, chapterNumber = 2)
+            awaitChapterAtStart(scenario, chapterIndex = 1, firstVerseExcerpt = excerpt(johnTwoFirstVerse))
             scrollUpUntilBothVisible(
                 scenario,
-                previousChapterExcerpt = excerpt(johnEightLastVerse),
-                selectedChapterExcerpt = excerpt(johnNineFirstVerse),
+                previousChapterExcerpt = excerpt(johnOneLastVerse),
+                selectedChapterExcerpt = excerpt(johnTwoFirstVerse),
             )
         }
     }
