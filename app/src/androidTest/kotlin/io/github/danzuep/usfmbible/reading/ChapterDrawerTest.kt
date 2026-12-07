@@ -361,6 +361,16 @@ class ChapterDrawerTest {
                 }
                 selected
             }
+            await("John in the chapter list") {
+                var available = false
+                scenario.onActivity { activity ->
+                    val adapter = activity.findViewById<ChapterListView>(R.id.chapter_list_view).expandableListAdapter
+                    available = adapter != null && (0 until adapter.groupCount).any {
+                        (adapter.getGroup(it) as? ChapterSelectionItem)?.bookIndex == JOHN
+                    }
+                }
+                available
+            }
 
             scenario.onActivity { activity ->
                 assertTrue(activity.findViewById<TextView>(R.id.chapter_title).minEms >= 3)
