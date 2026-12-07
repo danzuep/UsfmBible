@@ -268,13 +268,20 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
 
     private enum class DrawerContent { BOOKS, CHAPTERS, VERSES }
 
+    private fun openBookAtStart(bookIndex: Int) {
+        val firstVerse = VerseIndex(bookIndex, 0, 0)
+        pendingVerseJump = firstVerse
+        viewModel.openBook(bookIndex)
+        if (currentReadingStatus?.currentVerseIndex == firstVerse) scrollToPendingVerseJump(firstVerse)
+    }
+
     // The launcher alias reuses a running reader, so an open-book request arrives here instead of onCreate().
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         if (handleSpeechIntent(intent)) return
-        val openBook = intent.getIntExtra(KEY_OPEN_BOOK, -1)
-        if (openBook in 0 until Bible.BOOK_COUNT) viewModel.openBook(openBook)
+        val requestedBook = intent.getIntExtra(KEY_OPEN_BOOK, -1)
+        if (requestedBook in 0 until Bible.BOOK_COUNT) openBookAtStart(requestedBook)
         openDeepLink(intent)
         selectOpenedVerse(intent)
     }
@@ -323,8 +330,8 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
 
         savedInstanceState?.getIntArray(KEY_SPEECH_VERSE)?.takeIf { it.size == 3 }?.let(::restoreSpeech)
         handleSpeechIntent(intent)
-        val openBook = intent.getIntExtra(KEY_OPEN_BOOK, -1)
-        if (savedInstanceState == null && openBook in 0 until Bible.BOOK_COUNT) viewModel.openBook(openBook)
+        val requestedBook = intent.getIntExtra(KEY_OPEN_BOOK, -1)
+        if (savedInstanceState == null && requestedBook in 0 until Bible.BOOK_COUNT) openBookAtStart(requestedBook)
         if (savedInstanceState == null) openDeepLink(intent)
         if (savedInstanceState == null) selectOpenedVerse(intent)
 
