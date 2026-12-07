@@ -467,6 +467,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
                 lastSelectedPage = position
                 if (redirectingSwipe) return
                 if (currentReadingStatus == null) return
+                if (pendingVerseJump?.toPagePosition()?.let { it != position } == true) return
                 if (userSwipingPager && previousPage >= 0) {
                     // The page may have been scrolled into a neighbouring chapter, so a swipe moves on from the chapter being read.
                     val readingPage = currentReadingStatus?.currentVerseIndex?.takeIf { it.isValid() }?.toPagePosition()
