@@ -349,22 +349,56 @@ class ChapterDrawerTest {
     }
 
     @Test
-    fun navigatingToJohnEightThenNineShowsBothSelectedChapters() {
-        prepareJohnAt(chapterIndex = 6)
-        val johnEightLastVerse = verse(chapterIndex = 7)
-        val johnNineFirstVerse = verse(chapterIndex = 8, verseIndex = 0)
+    fun tappingBookTitlePreparesChapterPickerBeforeDrawerOpens() {
+        prepareJohnAt(chapterIndex = 1)
 
         ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { scenario ->
-            awaitChapterAtStart(scenario, chapterIndex = 6, firstVerseExcerpt = excerpt(verse(chapterIndex = 6, verseIndex = 0)))
-            selectJohnChapter(scenario, chapterNumber = 8)
-            awaitChapterAtStart(scenario, chapterIndex = 7, firstVerseExcerpt = excerpt(verse(chapterIndex = 7, verseIndex = 0)))
+            val johnTwoPage = VerseIndex(JOHN, 1, 0).toPagePosition()
+            await("John 2 selected") {
+                var selected = false
+                scenario.onActivity { activity ->
+                    selected = activity.findViewById<ViewPager2>(R.id.verse_view_pager).currentItem == johnTwoPage
+                }
+                selected
+            }
+            await("John in the chapter list") {
+                var available = false
+                scenario.onActivity { activity ->
+                    val adapter = activity.findViewById<ChapterListView>(R.id.chapter_list_view).expandableListAdapter
+                    available = adapter != null && (0 until adapter.groupCount).any {
+                        (adapter.getGroup(it) as? ChapterSelectionItem)?.bookIndex == JOHN
+                    }
+                }
+                available
+            }
 
-            selectJohnChapter(scenario, chapterNumber = 9)
-            awaitChapterAtStart(scenario, chapterIndex = 8, firstVerseExcerpt = excerpt(johnNineFirstVerse))
+            scenario.onActivity { activity ->
+                assertTrue(activity.findViewById<TextView>(R.id.chapter_title).minEms >= 3)
+                activity.findViewById<TextView>(R.id.book_title).performClick()
+                val list = activity.findViewById<ChapterListView>(R.id.chapter_list_view)
+                val adapter = list.expandableListAdapter!!
+                val group = (0 until adapter.groupCount).first {
+                    (adapter.getGroup(it) as ChapterSelectionItem).bookIndex == JOHN
+                }
+                assertTrue(list.isGroupExpanded(group), "John's chapters should be ready as soon as the drawer starts opening")
+            }
+        }
+    }
+
+    @Test
+    fun navigatingFromJohnOneToTwoShowsBothSelectedChapters() {
+        prepareJohnAt(chapterIndex = 0)
+        val johnOneLastVerse = verse(chapterIndex = 0)
+        val johnTwoFirstVerse = verse(chapterIndex = 1, verseIndex = 0)
+
+        ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { scenario ->
+            awaitChapterAtStart(scenario, chapterIndex = 0, firstVerseExcerpt = excerpt(verse(chapterIndex = 0, verseIndex = 0)))
+            selectJohnChapter(scenario, chapterNumber = 2)
+            awaitChapterAtStart(scenario, chapterIndex = 1, firstVerseExcerpt = excerpt(johnTwoFirstVerse))
             scrollUpUntilBothVisible(
                 scenario,
-                previousChapterExcerpt = excerpt(johnEightLastVerse),
-                selectedChapterExcerpt = excerpt(johnNineFirstVerse),
+                previousChapterExcerpt = excerpt(johnOneLastVerse),
+                selectedChapterExcerpt = excerpt(johnTwoFirstVerse),
             )
         }
     }
