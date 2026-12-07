@@ -248,16 +248,22 @@ private class Page(
     private var currentVerseIndex = VerseIndex.INVALID
     private var hasRendered = false
     private var pendingVerseScroll: VerseIndex? = null
+    private var pendingProgrammaticVerse: VerseIndex? = null
     private var renderedItems = emptyList<BaseItem>()
 
     private val viewBinding = PageVerseBinding.bind(itemView).apply {
         verseList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) onUserScroll()
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    pendingProgrammaticVerse = null
+                    onUserScroll()
+                }
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    firstVisibleVerse(recyclerView)?.let { first ->
-                        updateCurrentVerse(pagePosition, first, middleVisibleVerse(recyclerView) ?: first)
-                    }
+                    val verse = verseIndexAfterScroll(pendingProgrammaticVerse, firstVisibleVerse(recyclerView))
+                        ?: return
+                    val middle = if (pendingProgrammaticVerse != null) verse else middleVisibleVerse(recyclerView) ?: verse
+                    pendingProgrammaticVerse = null
+                    updateCurrentVerse(pagePosition, verse, middle)
                 }
             }
 
@@ -341,6 +347,7 @@ private class Page(
             val target = targetVerse?.let { renderedItems.positionOfVerse(it) }
                 ?: renderedItems.positionOfChapter(pagePosition)
             if (target >= 0) {
+                pendingProgrammaticVerse = targetVerse
                 scrollToPosition(target, 0)
                 pendingVerseScroll = null
                 targetVerse?.let(::alignVerseToTop)
@@ -393,6 +400,7 @@ private class Page(
             pendingVerseScroll = verseIndex
             return false
         }
+        pendingProgrammaticVerse = verseIndex
         scrollToPosition(target, 0)
         pendingVerseScroll = null
         alignVerseToTop(verseIndex)

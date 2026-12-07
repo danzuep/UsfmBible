@@ -83,11 +83,15 @@ class VerseIndexUtilsTest : BaseUnitTest() {
     fun testPageSelectionDuringVerseJump() {
         val pendingVerseJump = VerseIndex(41, 1, 0)
 
-        assertTrue(shouldHandlePageSelection(pendingVerseJump.toPagePosition(), pendingVerseJump))
-        assertTrue(shouldHandlePageSelection(VerseIndex(41, 1, 24).toPagePosition(), pendingVerseJump))
         assertFalse(shouldHandlePageSelection(VerseIndex(41, 0, 0).toPagePosition(), pendingVerseJump))
+        assertFalse(shouldHandlePageSelection(pendingVerseJump.toPagePosition(), pendingVerseJump))
+        assertFalse(shouldHandlePageSelection(VerseIndex(41, 2, 0).toPagePosition(), pendingVerseJump))
         assertFalse(shouldHandlePageSelection(VerseIndex(42, 0, 0).toPagePosition(), pendingVerseJump))
+        assertTrue(shouldHandlePageSelection(VerseIndex(41, 1, 24).toPagePosition(), null))
         assertTrue(shouldHandlePageSelection(0, null))
+        assertTrue(shouldHandlePageSelection(Bible.TOTAL_CHAPTER_COUNT - 1, null))
+        assertFalse(shouldHandlePageSelection(-1, null))
+        assertFalse(shouldHandlePageSelection(Bible.TOTAL_CHAPTER_COUNT, null))
     }
 
     @Test

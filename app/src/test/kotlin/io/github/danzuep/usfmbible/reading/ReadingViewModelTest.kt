@@ -49,6 +49,7 @@ import io.github.danzuep.usfmbible.tests.TestTimeProvider
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -227,9 +228,11 @@ class ReadingViewModelTest : BaseUnitTest() {
         coEvery { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
         coEvery { bibleReadingManager.saveCurrentVerseIndex(any()) } returns Unit
 
-        assertTrue(readingViewModel.openReference("Phil4.13"))
+        val target = assertNotNull(readingViewModel.resolveReference("Phil4.13"))
+        assertEquals(ReadingViewModel.ReferenceTarget(VerseIndex(49, 3, 12), null), target)
+        readingViewModel.openReference(target)
         coVerify { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(49, 3, 12)) }
-        assertFalse(readingViewModel.openReference("not a reference"))
+        assertNull(readingViewModel.resolveReference("not a reference"))
     }
 
     @Test
@@ -242,7 +245,9 @@ class ReadingViewModelTest : BaseUnitTest() {
         coEvery { bibleReadingManager.saveCurrentTranslation(any()) } returns Unit
         coEvery { bibleReadingManager.saveCurrentVerseIndex(any()) } returns Unit
 
-        assertTrue(readingViewModel.openReference("Php4:13", "kjv"))
+        val target = assertNotNull(readingViewModel.resolveReference("Php4:13", "kjv"))
+        assertEquals(ReadingViewModel.ReferenceTarget(VerseIndex(49, 3, 12), MockContents.kjvShortName), target)
+        readingViewModel.openReference(target)
         coVerify { bibleReadingManager.saveCurrentTranslation(MockContents.kjvShortName) }
         coVerify { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(49, 3, 12)) }
     }

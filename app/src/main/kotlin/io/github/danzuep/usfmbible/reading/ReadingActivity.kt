@@ -73,10 +73,13 @@ import io.github.danzuep.usfmbible.reading.speech.chapterSpeechFraction
 import io.github.danzuep.usfmbible.reading.speech.speechPlaybackSpeeds
 import io.github.danzuep.usfmbible.reading.verse.ParagraphItem
 import io.github.danzuep.usfmbible.reading.verse.VersePagerAdapter
+import io.github.danzuep.usfmbible.reading.verse.completePendingVerseJump
+import io.github.danzuep.usfmbible.reading.verse.shouldApplyReadingStatus
+import io.github.danzuep.usfmbible.reading.verse.shouldHandlePageSelection
+import io.github.danzuep.usfmbible.reading.verse.shouldSelectChapterForPage
 import io.github.danzuep.usfmbible.reading.verse.toBookIndex
 import io.github.danzuep.usfmbible.reading.verse.toChapterIndex
 import io.github.danzuep.usfmbible.reading.verse.toPagePosition
-import io.github.danzuep.usfmbible.reading.verse.shouldHandlePageSelection
 import io.github.danzuep.usfmbible.reading.verse.toStringForCopy
 import io.github.danzuep.usfmbible.translations.TranslationsActivity
 import io.github.danzuep.usfmbible.ui.highlightSwatch
@@ -258,6 +261,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     private var userSwipingPager = false
     private var redirectingSwipe = false
     private var lastSelectedPage = -1
+    private var navigationGeneration = 0L
     // Set until the reader has moved to the referenced verse, because moving to another chapter ends the selection.
     private var pendingReferenceSelection: Pair<VerseIndex, Int>? = null
     // Keep stale scroll reports from overriding an explicit navigation until its target scroll is applied.
@@ -268,11 +272,22 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
 
     private enum class DrawerContent { BOOKS, CHAPTERS, VERSES }
 
+    private fun beginVerseJump(verseIndex: VerseIndex) {
+        navigationGeneration++
+        pendingVerseJump = verseIndex
+        lastSelectedPage = verseIndex.toPagePosition()
+        userSwipingPager = false
+        if (currentReadingStatus?.currentVerseIndex == verseIndex) scrollToPendingVerseJump(verseIndex)
+    }
+
+    private fun cancelPendingVerseJump() {
+        navigationGeneration++
+        pendingVerseJump = null
+    }
+
     private fun openBookAtStart(bookIndex: Int) {
-        val firstVerse = VerseIndex(bookIndex, 0, 0)
-        pendingVerseJump = firstVerse
+        beginVerseJump(VerseIndex(bookIndex, 0, 0))
         viewModel.openBook(bookIndex)
-        if (currentReadingStatus?.currentVerseIndex == firstVerse) scrollToPendingVerseJump(firstVerse)
     }
 
     // The launcher alias reuses a running reader, so an open-book request arrives here instead of onCreate().
@@ -280,10 +295,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         super.onNewIntent(intent)
         setIntent(intent)
         if (handleSpeechIntent(intent)) return
-        val requestedBook = intent.getIntExtra(KEY_OPEN_BOOK, -1)
-        if (requestedBook in 0 until Bible.BOOK_COUNT) openBookAtStart(requestedBook)
-        openDeepLink(intent)
-        selectOpenedVerse(intent)
+        openNavigationIntent(intent)
     }
 
     /** Selects the current verse, as when following a cross reference, if the caller asked for it. */
@@ -295,7 +307,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         if (requestedVerse != null) {
             intent.removeExtra(KEY_OPEN_VERSE)
             intent.removeExtra(KEY_SELECT_VERSE)
-            pendingVerseJump = requestedVerse
+            beginVerseJump(requestedVerse)
             pendingReferenceSelection = requestedVerse to requestedVerse.verseIndex
             viewModel.selectVerse(requestedVerse)
             return
@@ -312,15 +324,34 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         }
     }
 
+    private fun openNavigationIntent(intent: Intent) {
+        val requestedVerse = intent.getIntArrayExtra(KEY_OPEN_VERSE)
+            ?.takeIf { it.size == 3 }
+            ?.let { VerseIndex(it[0], it[1], it[2]) }
+            ?.takeIf { it.isValid() }
+        when {
+            requestedVerse != null -> selectOpenedVerse(intent)
+            intent.data?.let { it.scheme == "bible" && it.host == "usfmbible" && !it.pathSegments.isNullOrEmpty() } == true ->
+                openDeepLink(intent)
+            intent.getIntExtra(KEY_OPEN_BOOK, -1) in 0 until Bible.BOOK_COUNT ->
+                openBookAtStart(intent.getIntExtra(KEY_OPEN_BOOK, -1))
+            else -> selectOpenedVerse(intent)
+        }
+    }
+
     /** Opens `bible://usfmbible/[<version>/]<reference>`, falling back to a search if it is not a reference. */
     private fun openDeepLink(intent: Intent) {
         val segments = intent.data?.takeIf { it.scheme == "bible" && it.host == "usfmbible" }?.pathSegments ?: return
         val reference = segments.lastOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: return
         val version = segments.getOrNull(segments.size - 2)
         lifecycleScope.launch {
-            if (!viewModel.openReference(reference, version)) {
+            val target = viewModel.resolveReference(reference, version)
+            if (target == null) {
                 startActivity(Intent(Intent.ACTION_SEARCH).setClass(this@ReadingActivity, SearchActivity::class.java)
                     .putExtra(SearchManager.QUERY, reference))
+            } else {
+                beginVerseJump(target.verseIndex)
+                viewModel.openReference(target)
             }
         }
     }
@@ -330,10 +361,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
 
         savedInstanceState?.getIntArray(KEY_SPEECH_VERSE)?.takeIf { it.size == 3 }?.let(::restoreSpeech)
         handleSpeechIntent(intent)
-        val requestedBook = intent.getIntExtra(KEY_OPEN_BOOK, -1)
-        if (savedInstanceState == null && requestedBook in 0 until Bible.BOOK_COUNT) openBookAtStart(requestedBook)
-        if (savedInstanceState == null) openDeepLink(intent)
-        if (savedInstanceState == null) selectOpenedVerse(intent)
+        if (savedInstanceState == null) openNavigationIntent(intent)
 
         // Handle back navigation using OnBackPressedDispatcher
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -348,7 +376,9 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
                 }
 
                 if (referenceBackStack.isNotEmpty()) {
-                    viewModel.selectVerse(referenceBackStack.removeLast())
+                    val verseIndex = referenceBackStack.removeLast()
+                    beginVerseJump(verseIndex)
+                    viewModel.selectVerse(verseIndex)
                     return
                 }
 
@@ -442,6 +472,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         })
 
         versePagerAdapter = VersePagerAdapter(this@ReadingActivity, viewModel::loadVerses, {
+            cancelPendingVerseJump()
             speechRevealRequest++
             speechRevealPending = false
         }) { pagePosition, verseIndex, middleVerse ->
@@ -461,6 +492,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
             override fun onPageScrollStateChanged(state: Int) {
                 when (state) {
                     ViewPager2.SCROLL_STATE_DRAGGING -> {
+                        cancelPendingVerseJump()
                         userSwipingPager = true
                         speechRevealRequest++
                         speechRevealPending = false
@@ -471,11 +503,12 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
             }
 
             override fun onPageSelected(position: Int) {
-                val previousPage = lastSelectedPage
-                lastSelectedPage = position
                 if (redirectingSwipe) return
                 if (currentReadingStatus == null) return
                 if (!shouldHandlePageSelection(position, pendingVerseJump)) return
+                val previousPage = lastSelectedPage
+                lastSelectedPage = position
+                val selectionGeneration = ++navigationGeneration
                 if (userSwipingPager && previousPage >= 0) {
                     // The page may have been scrolled into a neighbouring chapter, so a swipe moves on from the chapter being read.
                     val readingPage = currentReadingStatus?.currentVerseIndex?.takeIf { it.isValid() }?.toPagePosition()
@@ -509,7 +542,15 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
                 }
                 lifecycleScope.launch {
                     val currentVerseIndex = viewModel.currentVerseIndex()
-                    if (bookIndex != currentVerseIndex.bookIndex || chapterIndex != currentVerseIndex.chapterIndex) {
+                    val shouldSelectChapter = shouldSelectChapterForPage(
+                        bookIndex,
+                        chapterIndex,
+                        currentVerseIndex,
+                        pendingVerseJump,
+                        selectionGeneration,
+                        navigationGeneration,
+                    )
+                    if (shouldSelectChapter) {
                         viewModel.selectChapter(bookIndex, chapterIndex)
                     }
                 }
@@ -517,13 +558,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         })
 
         chapterSelectionFragment.getFragment<ChapterSelectionFragment>().onVerseSelected = { verseIndex ->
-            // Picking the verse already current changes nothing in the status, so it has to be scrolled to here.
-            if (currentReadingStatus?.currentVerseIndex == verseIndex) {
-                pendingVerseJump = verseIndex
-                scrollToPendingVerseJump(verseIndex)
-            } else {
-                pendingVerseJump = verseIndex
-            }
+            beginVerseJump(verseIndex)
         }
         chapterSelectionFragment.getFragment<ChapterSelectionFragment>().onChapterSelected = {
             drawerLayout.closeDrawer(GravityCompat.START)
@@ -540,6 +575,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
                 // Remember where the reference was followed from, so that back returns there.
                 viewBinding.verseDetailView.verseDetail?.verseIndex?.let { referenceBackStack.addLast(it) }
                 hideVerseDetail()
+                beginVerseJump(verseIndex)
                 viewModel.selectVerse(verseIndex)
                 if (currentReadingStatus?.currentVerseIndex == verseIndex) {
                     selectReferencedVerses(verseIndex, endVerse)
@@ -965,6 +1001,9 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         when (viewAction) {
             is ReadingViewModel.ViewAction.ShowVerses -> {
                 versePagerAdapter.setVerses(viewAction.translation, viewAction.bookIndex, viewAction.chapterIndex, viewAction.items)
+                pendingVerseJump
+                    ?.takeIf { it.bookIndex == viewAction.bookIndex && it.chapterIndex == viewAction.chapterIndex }
+                    ?.let { scrollToPendingVerseJump(it) }
                 // A selection made while the chapter was loading has not reached its items.
                 selectedVerses.filter { it.verseIndex.bookIndex == viewAction.bookIndex && it.verseIndex.chapterIndex == viewAction.chapterIndex }
                     .forEach { versePagerAdapter.selectVerse(it.verseIndex) }
@@ -1012,7 +1051,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
     }
 
     private fun applyCurrentReadingStatus(status: ReadingViewModel.ViewState.CurrentReadingStatus) {
-        if (pendingVerseJump != null && status.currentVerseIndex != pendingVerseJump) return
+        if (!shouldApplyReadingStatus(status.currentVerseIndex, pendingVerseJump)) return
 
         val previousVerseIndex = currentReadingStatus?.currentVerseIndex ?: VerseIndex.INVALID
         val previousTranslation = currentReadingStatus?.currentTranslation
@@ -1056,6 +1095,7 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
             val speechFollowing = speech != Speech.OFF && status.currentVerseIndex == spokenVerse
             if (verseJump || (!speechFollowing && !reportedByScroll && (chapterChanged || !versePagerAdapter.containsChapterInCurrentPage(status.currentVerseIndex)))) {
                 val targetPage = status.currentVerseIndex.toPagePosition()
+                if (verseJump) lastSelectedPage = targetPage
                 if (verseViewPager.currentItem != targetPage) verseViewPager.setCurrentItem(targetPage, false)
                 // A cached page is reused without a rebind, so it must be positioned explicitly.
                 val verse = status.currentVerseIndex
@@ -1085,12 +1125,11 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
         viewBinding.verseViewPager.post {
             if (pendingVerseJump != verseIndex) return@post
             if (versePagerAdapter.scrollToVerse(verseIndex)) {
-                pendingVerseJump = null
+                pendingVerseJump = completePendingVerseJump(pendingVerseJump, verseIndex)
             } else if (attemptsRemaining > 0) {
                 viewBinding.verseViewPager.postDelayed({ scrollToPendingVerseJump(verseIndex, attemptsRemaining - 1) }, 50)
             } else {
                 Logger.withTag(tag).e { "Unable to scroll to the selected verse $verseIndex" }
-                pendingVerseJump = null
             }
         }
     }

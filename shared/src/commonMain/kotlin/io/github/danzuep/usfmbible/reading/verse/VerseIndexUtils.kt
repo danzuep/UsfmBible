@@ -23,7 +23,27 @@ import io.github.danzuep.usfmbible.core.VerseIndex
 fun VerseIndex.toPagePosition(): Int = indexToPagePosition(bookIndex, chapterIndex)
 
 fun shouldHandlePageSelection(position: Int, pendingVerseJump: VerseIndex?): Boolean =
-    pendingVerseJump == null || pendingVerseJump.toPagePosition() == position
+    pendingVerseJump == null && position in 0 until Bible.TOTAL_CHAPTER_COUNT
+
+fun shouldApplyReadingStatus(currentVerseIndex: VerseIndex, pendingVerseJump: VerseIndex?): Boolean =
+    pendingVerseJump == null || currentVerseIndex == pendingVerseJump
+
+fun shouldSelectChapterForPage(
+    selectedBookIndex: Int,
+    selectedChapterIndex: Int,
+    currentVerseIndex: VerseIndex,
+    pendingVerseJump: VerseIndex?,
+    selectionGeneration: Long,
+    currentGeneration: Long,
+): Boolean = pendingVerseJump == null &&
+    selectionGeneration == currentGeneration &&
+    (selectedBookIndex != currentVerseIndex.bookIndex || selectedChapterIndex != currentVerseIndex.chapterIndex)
+
+fun completePendingVerseJump(pendingVerseJump: VerseIndex?, completedVerseJump: VerseIndex): VerseIndex? =
+    pendingVerseJump.takeUnless { it == completedVerseJump }
+
+fun verseIndexAfterScroll(pendingProgrammaticVerse: VerseIndex?, firstVisibleVerse: VerseIndex?): VerseIndex? =
+    pendingProgrammaticVerse ?: firstVisibleVerse
 
 fun indexToPagePosition(bookIndex: Int, chapterIndex: Int): Int {
     if (bookIndex < 0 || bookIndex >= Bible.BOOK_COUNT) {
