@@ -39,6 +39,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.viewpager2.widget.ViewPager2
 import io.github.danzuep.usfmbible.ContainerHolder
 import io.github.danzuep.usfmbible.R
+import io.github.danzuep.usfmbible.Screen
+import io.github.danzuep.usfmbible.container
 import io.github.danzuep.usfmbible.core.Verse
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.core.repository.local.android.AndroidReadingStorage
@@ -405,6 +407,7 @@ class ChapterDrawerTest {
         }
 
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val navigator = context.container.navigator
         val searchMonitor = instrumentation.addMonitor(SearchActivity::class.java.name, null, false)
         try {
             ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { readerScenario ->
@@ -419,15 +422,14 @@ class ChapterDrawerTest {
                     showingLukeOne
                 }
 
-                readerScenario.onActivity { activity ->
-                    activity.startActivity(
-                        Intent(activity, SearchActivity::class.java)
-                            .setAction(Intent.ACTION_SEARCH)
-                            .putExtra(SearchManager.QUERY, "Luke 2")
-                    )
-                }
+                readerScenario.onActivity { navigator.navigate(Screen.SEARCH) }
                 val searchActivity = instrumentation.waitForMonitorWithTimeout(searchMonitor, TIMEOUT_MS) as? SearchActivity
                     ?: fail("SearchActivity did not open")
+                searchActivity.startActivity(
+                    Intent(searchActivity, SearchActivity::class.java)
+                        .setAction(Intent.ACTION_SEARCH)
+                        .putExtra(SearchManager.QUERY, "Luke 2")
+                )
                 val application = context.applicationContext as Application
                 var openedReader: ReadingActivity? = null
                 val readerLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
