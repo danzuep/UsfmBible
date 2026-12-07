@@ -353,7 +353,14 @@ class ChapterDrawerTest {
         prepareJohnAt(chapterIndex = 1)
 
         ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { scenario ->
-            awaitChapterAtStart(scenario, chapterIndex = 1, firstVerseExcerpt = excerpt(verse(chapterIndex = 1, verseIndex = 0)))
+            val johnTwoPage = VerseIndex(JOHN, 1, 0).toPagePosition()
+            await("John 2 selected") {
+                var selected = false
+                scenario.onActivity { activity ->
+                    selected = activity.findViewById<ViewPager2>(R.id.verse_view_pager).currentItem == johnTwoPage
+                }
+                selected
+            }
 
             scenario.onActivity { activity ->
                 assertTrue(activity.findViewById<TextView>(R.id.chapter_title).minEms >= 3)
