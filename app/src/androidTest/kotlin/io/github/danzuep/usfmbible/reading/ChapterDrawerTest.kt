@@ -407,7 +407,6 @@ class ChapterDrawerTest {
         }
 
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val navigator = context.container.navigator
         val searchMonitor = instrumentation.addMonitor(SearchActivity::class.java.name, null, false)
         try {
             ActivityScenario.launch<ReadingActivity>(Intent(context, ReadingActivity::class.java)).use { readerScenario ->
@@ -422,7 +421,7 @@ class ChapterDrawerTest {
                     showingLukeOne
                 }
 
-                readerScenario.onActivity { navigator.navigate(Screen.SEARCH) }
+                readerScenario.onActivity { it.container.navigator.navigate(Screen.SEARCH) }
                 val searchActivity = instrumentation.waitForMonitorWithTimeout(searchMonitor, TIMEOUT_MS) as? SearchActivity
                     ?: fail("SearchActivity did not open")
                 searchActivity.startActivity(
