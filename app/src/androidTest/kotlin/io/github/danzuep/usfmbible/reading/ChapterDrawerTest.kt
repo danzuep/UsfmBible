@@ -445,6 +445,7 @@ class ChapterDrawerTest {
                 application.registerActivityLifecycleCallbacks(readerLifecycleCallbacks)
                 try {
                     var clickedFirstResult = false
+                    var searchResultBookShortName: String? = null
                     val searchDeadline = System.currentTimeMillis() + TIMEOUT_MS
                     while (!clickedFirstResult && System.currentTimeMillis() < searchDeadline) {
                         instrumentation.runOnMainSync {
@@ -455,6 +456,7 @@ class ChapterDrawerTest {
 
                             val firstVerse = adapter.currentList[firstVersePosition] as SearchItem.Verse
                             assertEquals(searchResultVerse, firstVerse.verseIndex)
+                            searchResultBookShortName = firstVerse.bookShortName
                             val holder = results.findViewHolderForAdapterPosition(firstVersePosition)
                             if (holder?.itemView?.isShown == true) {
                                 clickedFirstResult = holder.itemView.performClick()
@@ -463,6 +465,7 @@ class ChapterDrawerTest {
                         if (!clickedFirstResult) Thread.sleep(100)
                     }
                     if (!clickedFirstResult) fail("The first Luke 2 search result was not clickable")
+                    val expectedBookName = searchResultBookShortName ?: fail("The first Luke 2 result had no book name")
 
                     var reader: ReadingActivity? = null
                     val readerDeadline = System.currentTimeMillis() + TIMEOUT_MS
@@ -476,8 +479,12 @@ class ChapterDrawerTest {
                     val pageDeadline = System.currentTimeMillis() + TIMEOUT_MS
                     while (!showingLukeTwo && System.currentTimeMillis() < pageDeadline) {
                         instrumentation.runOnMainSync {
-                            showingLukeTwo = readerActivity.findViewById<ViewPager2>(R.id.verse_view_pager).currentItem ==
-                                searchResultVerse.toPagePosition()
+                            showingLukeTwo =
+                                readerActivity.findViewById<ViewPager2>(R.id.verse_view_pager).currentItem ==
+                                    searchResultVerse.toPagePosition() &&
+                                readerActivity.findViewById<TextView>(R.id.book_title).text.toString() == expectedBookName &&
+                                readerActivity.findViewById<TextView>(R.id.chapter_title).text.toString() ==
+                                (searchResultVerse.chapterIndex + 1).toString()
                         }
                         if (!showingLukeTwo) Thread.sleep(100)
                     }
