@@ -68,6 +68,8 @@ class ReadingViewModel(
         error = null,
     )
 ) {
+    data class ReferenceTarget(val verseIndex: VerseIndex, val translationToSelect: String?)
+
     sealed class ViewAction {
         data class ShowVerses(val translation: String, val bookIndex: Int, val chapterIndex: Int, val items: List<Paragraph>) : ViewAction()
         data class ShowVerseDetail(val verseDetail: VerseDetailViewData, val content: Int) : ViewAction()
@@ -187,20 +189,29 @@ class ReadingViewModel(
         }
     }
 
-    suspend fun openReference(reference: String, version: String? = null): Boolean {
+    suspend fun resolveReference(reference: String, version: String? = null): ReferenceTarget? {
         val requested = version?.let { v ->
             translationManager.downloadedTranslations().first().firstOrNull { it.shortName.equals(v, ignoreCase = true) }?.shortName
         }
         val translation = requested ?: bibleReadingManager.currentTranslation().firstNotEmpty()
         val parsed = parseReference(
             reference, bibleReadingManager.readBookNames(translation), bibleReadingManager.readBookShortNames(translation)
-        ) ?: return false
+        ) ?: return null
         val verseIndex = VerseIndex(parsed.bookIndex, parsed.chapterIndex, parsed.verseIndexes?.first ?: 0)
-        if (!verseIndex.isValid()) return false
+        if (!verseIndex.isValid()) return null
         bibleReadingManager.currentVerseIndex().first()
-        if (requested != null) bibleReadingManager.saveCurrentTranslation(requested)
-        selectVerse(verseIndex)
-        return true
+        return ReferenceTarget(verseIndex, requested)
+    }
+
+    suspend fun openReference(target: ReferenceTarget) {
+        try {
+            target.translationToSelect?.let { bibleReadingManager.saveCurrentTranslation(it) }
+            bibleReadingManager.saveCurrentVerseIndex(target.verseIndex)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            showError(ViewState.Error.VerseSelectionError(target.verseIndex), e, "Failed to open reference")
+        }
     }
 
     fun selectChapter(bookIndex: Int, chapterIndex: Int) {
