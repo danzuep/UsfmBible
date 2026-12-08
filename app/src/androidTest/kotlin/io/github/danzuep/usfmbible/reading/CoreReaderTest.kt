@@ -120,7 +120,7 @@ class CoreReaderTest {
     private lateinit var storage: LocalReadingStorage
 
     @Before
-    fun setUp() = runBlocking {
+    fun setUp() = runBlocking<Unit> {
         database = AndroidDatabase(ApplicationProvider.getApplicationContext<Application>())
         storage = AndroidReadingStorage(database)
         CoreReader(AppReadingStorage(repository, storage))
