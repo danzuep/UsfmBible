@@ -36,8 +36,16 @@ import io.github.danzuep.usfmbible.ui.fadeIn
 import io.github.danzuep.usfmbible.ui.fadeOut
 import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
 
-internal fun verseRevealScroll(top: Int, bottom: Int, visibleTop: Int, visibleBottom: Int): Int =
-    if (top < visibleTop || bottom > visibleBottom) top - visibleTop else 0
+internal fun verseRevealScroll(top: Int, bottom: Int, visibleTop: Int, visibleBottom: Int): Int {
+    val verseHeight = bottom - top
+    val visibleHeight = visibleBottom - visibleTop
+    return when {
+        top < visibleTop -> top - visibleTop
+        bottom > visibleBottom && verseHeight <= visibleHeight -> bottom - visibleBottom
+        bottom > visibleBottom -> top - visibleTop
+        else -> 0
+    }
+}
 
 class VersePagerAdapter(
     context: Context,
@@ -350,7 +358,7 @@ private class Page(
                 pendingProgrammaticVerse = targetVerse
                 scrollToPosition(target, 0)
                 pendingVerseScroll = null
-                targetVerse?.let(::alignVerseToTop)
+                targetVerse?.let(::scrollVerseIntoView)
             }
         } else if (anchor != null) {
             val target = renderedItems.positionOfVerse(anchor.verseIndex)
@@ -403,29 +411,16 @@ private class Page(
         pendingProgrammaticVerse = verseIndex
         scrollToPosition(target, 0)
         pendingVerseScroll = null
-        alignVerseToTop(verseIndex)
+        scrollVerseIntoView(verseIndex)
         return true
     }
 
-    /** A verse in the middle of a long paragraph is not at the top, or even on screen, after scrolling to the paragraph. */
-    private fun alignVerseToTop(verseIndex: VerseIndex, attempts: Int = 5) {
-        if (verseIndex.verseIndex <= 0) return
+    private fun scrollVerseIntoView(verseIndex: VerseIndex, attempts: Int = 5) {
         val list = viewBinding.verseList
         list.post {
-            val target = renderedItems.positionOfVerse(verseIndex)
-            val paragraph = renderedItems.getOrNull(target) as? ParagraphItem ?: return@post
-            val view = (list.layoutManager as LinearLayoutManager).findViewByPosition(target)
-            val textView = view?.findViewById<TextView>(R.id.text)
-            val layout = textView?.layout
-            if (view == null || textView == null || layout == null || textView.isLayoutRequested) {
-                if (attempts > 0) alignVerseToTop(verseIndex, attempts - 1)
-                return@post
+            if (!revealVerse(verseIndex) && attempts > 0) {
+                scrollVerseIntoView(verseIndex, attempts - 1)
             }
-            val offset = paragraph.verseStart(verseIndex) ?: return@post
-            val line = layout.getLineForOffset(offset.coerceIn(0, (textView.text.length - 1).coerceAtLeast(0)))
-            val textTop = view.top + (if (view === textView) 0 else textView.top) + textView.totalPaddingTop
-            val delta = textTop + layout.getLineTop(line) - list.paddingTop
-            if (delta > 0) list.scrollBy(0, delta)
         }
     }
 
