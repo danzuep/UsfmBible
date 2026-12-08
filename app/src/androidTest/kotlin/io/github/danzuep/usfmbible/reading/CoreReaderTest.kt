@@ -43,7 +43,6 @@ import io.github.danzuep.usfmbible.core.repository.local.android.AndroidTranslat
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
 import io.github.danzuep.usfmbible.reading.verse.toPagePosition
 import io.github.danzuep.usfmbible.testing.CoreReader
-import org.junit.After
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
@@ -66,6 +65,7 @@ class CoreReaderTest {
         const val TIMEOUT_MS = 20_000L
         const val VERSE_29 = "takes away the sin of the world"
         const val LAST_VERSE_TEXT = "LAST VERSE OF THE TEST BIBLE"
+        private var bundledTranslation = ""
 
         private val context: Context get() = ApplicationProvider.getApplicationContext()
 
@@ -78,6 +78,8 @@ class CoreReaderTest {
         fun importBundledTranslation() {
             val intent = Intent(context, ReadingActivity::class.java).putExtra(ReadingActivity.KEY_OPEN_BOOK, JOHN)
             ActivityScenario.launch<ReadingActivity>(intent).use { awaitParagraph(it, "In the beginning was the Word") }
+            val container = (context.applicationContext as ContainerHolder).container
+            bundledTranslation = runBlocking { container.bibleReadingManager.currentTranslation().first() }
         }
 
         fun awaitParagraph(scenario: ActivityScenario<ReadingActivity>, contains: String) {
@@ -116,20 +118,13 @@ class CoreReaderTest {
 
     private lateinit var database: AndroidDatabase
     private lateinit var storage: LocalReadingStorage
-    private var originalReaderState: Pair<String, VerseIndex>? = null
 
     @Before
-    fun setUp() {
+    fun setUp() = runBlocking {
         database = AndroidDatabase(ApplicationProvider.getApplicationContext<Application>())
         storage = AndroidReadingStorage(database)
-    }
-
-    @After
-    fun restoreReaderState() = runBlocking {
-        val (translation, verse) = originalReaderState ?: return@runBlocking
         CoreReader(AppReadingStorage(repository, storage))
-            .toTranslation(translation).toBook(verse.bookIndex).toChapter(verse.chapterIndex).toVerse(verse.verseIndex)
-        originalReaderState = null
+            .toTranslation(bundledTranslation).toBook(JOHN).toChapter(0).toVerse(0)
     }
 
     @Test
@@ -290,7 +285,6 @@ class CoreReaderTest {
         container.translationManager.reload(forceRefresh = false)
         withTimeout(TIMEOUT_MS) { container.bibleReadingManager.currentTranslation().first { it == shortName } }
 
-        originalReaderState = storage.readCurrentTranslation() to repository.currentVerseIndex.first()
         val lastVerse = VerseIndex(johnIndex, lastChapterIndex, verses.lastIndex)
         CoreReader(AppReadingStorage(repository, storage))
             .toTranslation(shortName).toBook(johnIndex).toChapter(lastChapterIndex).toVerse(0)
