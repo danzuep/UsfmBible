@@ -36,16 +36,31 @@ import io.github.danzuep.usfmbible.ui.fadeIn
 import io.github.danzuep.usfmbible.ui.fadeOut
 import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
 
-internal fun verseRevealScroll(top: Int, bottom: Int, visibleTop: Int, visibleBottom: Int): Int {
+internal fun verseRevealScroll(
+    top: Int,
+    bottom: Int,
+    visibleTop: Int,
+    visibleBottom: Int,
+    contentBottom: Int? = null
+): Int {
     val verseHeight = bottom - top
     val visibleHeight = visibleBottom - visibleTop
-    return when {
+    val verseScroll = when {
         top < visibleTop -> top - visibleTop
         bottom <= visibleBottom -> 0
         verseHeight > visibleHeight -> top - visibleTop
         else -> bottom - visibleBottom
     }
+    if (verseHeight > visibleHeight || contentBottom == null) return verseScroll
+    return maxOf(verseScroll, (contentBottom - visibleBottom).coerceAtLeast(0))
 }
+
+internal fun readerBottomInset(
+    viewTop: Int,
+    viewHeight: Int,
+    visibleBottom: Int,
+    overlayInset: Int = 0
+): Int = maxOf((viewTop + viewHeight - visibleBottom).coerceAtLeast(0), overlayInset)
 
 class VersePagerAdapter(
     context: Context,
@@ -76,7 +91,7 @@ class VersePagerAdapter(
     private var currentTranslation = ""
     private var parallelTranslations = emptyList<String>()
 
-    /** Height at the bottom of the pager covered by a control bar; pages scroll their last verse clear of it. */
+    /** Height at the bottom of the pager unavailable to reader content. */
     var bottomInset = 0
         set(value) {
             if (field == value) return
@@ -452,11 +467,10 @@ private class Page(
         val bottom = textTop + layout.getLineBottom(lastLine)
         val visibleTop = list.paddingTop
         val visibleBottom = list.height - list.paddingBottom
-        val alignVerse = verseRevealScroll(top, bottom, visibleTop, visibleBottom)
-        val isLastVerseInBible = pagePosition == Bible.TOTAL_CHAPTER_COUNT - 1 &&
+        val isLastVerseOfBook = verseIndex.chapterIndex == Bible.getChapterCount(verseIndex.bookIndex) - 1 &&
             target == renderedItems.lastIndex && paragraph.segments.lastOrNull()?.verse?.verseIndex == verseIndex
-        val alignContentEnd = if (isLastVerseInBible) layoutManager.getDecoratedBottom(view) - visibleBottom else 0
-        val scroll = maxOf(alignVerse, alignContentEnd)
+        val contentBottom = if (isLastVerseOfBook) layoutManager.getDecoratedBottom(view) else null
+        val scroll = verseRevealScroll(top, bottom, visibleTop, visibleBottom, contentBottom)
         if (scroll != 0) list.scrollBy(0, scroll)
         return true
     }

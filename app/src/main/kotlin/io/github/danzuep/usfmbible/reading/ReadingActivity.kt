@@ -22,6 +22,7 @@ import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -73,6 +74,7 @@ import io.github.danzuep.usfmbible.reading.speech.chapterSpeechFraction
 import io.github.danzuep.usfmbible.reading.speech.speechPlaybackSpeeds
 import io.github.danzuep.usfmbible.reading.verse.ParagraphItem
 import io.github.danzuep.usfmbible.reading.verse.VersePagerAdapter
+import io.github.danzuep.usfmbible.reading.verse.readerBottomInset
 import io.github.danzuep.usfmbible.reading.verse.completePendingVerseJump
 import io.github.danzuep.usfmbible.reading.verse.shouldApplyReadingStatus
 import io.github.danzuep.usfmbible.reading.verse.shouldHandlePageSelection
@@ -866,12 +868,18 @@ class ReadingActivity : BaseActivity<ActivityReadingBinding, ReadingViewModel.Vi
 
     private fun speechPosition(): Long = (speechChapterDuration * speechFraction()).toLong()
 
-    /** The pager can extend past the speech bar (and the screen, under a collapsing app bar), so pad the lists by the covered height. */
+    /** Pad the lists for the part of the pager covered by the system bars or speech controls. */
     private fun updateReaderBottomInset() {
         if (!::versePagerAdapter.isInitialized) return
         val pager = viewBinding.verseViewPager
         val bar = viewBinding.speechBar.root
-        versePagerAdapter.bottomInset = if (speech == Speech.OFF) 0 else (pager.bottom - bar.top).coerceAtLeast(0)
+        val speechInset = if (speech == Speech.OFF) 0 else (pager.bottom - bar.top).coerceAtLeast(0)
+        val visibleBounds = Rect()
+        versePagerAdapter.bottomInset = if (pager.getGlobalVisibleRect(visibleBounds)) {
+            val location = IntArray(2)
+            pager.getLocationOnScreen(location)
+            readerBottomInset(location[1], pager.height, visibleBounds.bottom, speechInset)
+        } else speechInset
     }
 
     private fun updateSpeechBar() = with(viewBinding.speechBar) {

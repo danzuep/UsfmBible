@@ -80,6 +80,21 @@ class ParagraphItemTest : BaseUnitTest() {
     }
 
     @Test
+    fun `the last verse of a book aligns the content end with the viewport`() {
+        assertEquals(30, verseRevealScroll(170, 190, 20, 200, contentBottom = 230))
+        assertEquals(0, verseRevealScroll(140, 160, 20, 200, contentBottom = 200))
+        assertEquals(80, verseRevealScroll(100, 400, 20, 150, contentBottom = 500))
+    }
+
+    @Test
+    fun `reader bottom inset includes clipped window area and overlays`() {
+        assertEquals(64, readerBottomInset(88, 616, 640))
+        assertEquals(64, readerBottomInset(88, 616, 640, overlayInset = 32))
+        assertEquals(96, readerBottomInset(88, 616, 640, overlayInset = 96))
+        assertEquals(0, readerBottomInset(88, 616, 704))
+    }
+
+    @Test
     fun `test bookmark is added and removed live`() {
         val item = paragraph()
         assertEquals(0, bookmarkCount(item))

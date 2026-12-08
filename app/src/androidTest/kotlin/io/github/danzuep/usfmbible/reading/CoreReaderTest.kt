@@ -259,10 +259,10 @@ class CoreReaderTest {
     }
 
     @Test
-    fun selectingLastVerseOfLastChapterLeavesNoFurtherDownwardScroll() = runBlocking<Unit> {
+    fun selectingLastVerseOfBookLeavesNoFurtherDownwardScroll() = runBlocking<Unit> {
         val shortName = "LASTTEST"
-        val lastBookIndex = Bible.BOOK_COUNT - 1
-        val lastChapterIndex = Bible.getChapterCount(lastBookIndex) - 1
+        val johnIndex = 42 // John ends before Revelation, so this exercises a book end rather than the Bible end.
+        val lastChapterIndex = Bible.getChapterCount(johnIndex) - 1
         val verses = (0 until 40).map { verse ->
             if (verse == 39) LAST_VERSE_TEXT else "Test verse $verse with enough content to fill the page."
         }
@@ -273,16 +273,16 @@ class CoreReaderTest {
             TranslationInfo(shortName, "Last verse test", "en", verses.sumOf(String::length).toLong(), true),
             bookNames,
             shortBookNames,
-            mapOf((lastBookIndex to lastChapterIndex) to verses)
+            mapOf((johnIndex to lastChapterIndex) to verses)
         )
         translationStorage.saveTranslationListRefreshTimestamp(System.currentTimeMillis())
         val container = (context.applicationContext as ContainerHolder).container
         container.translationManager.reload(forceRefresh = false)
         withTimeout(TIMEOUT_MS) { container.bibleReadingManager.currentTranslation().first { it == shortName } }
 
-        val lastVerse = VerseIndex(lastBookIndex, lastChapterIndex, verses.lastIndex)
+        val lastVerse = VerseIndex(johnIndex, lastChapterIndex, verses.lastIndex)
         CoreReader(AppReadingStorage(repository, storage))
-            .toTranslation(shortName).toBook(lastBookIndex).toChapter(lastChapterIndex).toVerse(0)
+            .toTranslation(shortName).toBook(johnIndex).toChapter(lastChapterIndex).toVerse(0)
 
         val intent = Intent(context, ReadingActivity::class.java)
             .putExtra(ReadingActivity.KEY_OPEN_VERSE, intArrayOf(lastVerse.bookIndex, lastVerse.chapterIndex, lastVerse.verseIndex))
