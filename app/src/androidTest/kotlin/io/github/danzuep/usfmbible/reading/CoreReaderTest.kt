@@ -30,6 +30,7 @@ import androidx.viewpager2.widget.ViewPager2
 import io.github.danzuep.usfmbible.ContainerHolder
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.Bible
 import io.github.danzuep.usfmbible.core.TranslationInfo
@@ -267,12 +268,17 @@ class CoreReaderTest {
         }
         val bookNames = List(Bible.BOOK_COUNT) { "Book $it" }
         val shortBookNames = List(Bible.BOOK_COUNT) { "B$it" }
-        AndroidTranslationStorage(database).saveTranslation(
+        val translationStorage = AndroidTranslationStorage(database)
+        translationStorage.saveTranslation(
             TranslationInfo(shortName, "Last verse test", "en", verses.sumOf(String::length).toLong(), true),
             bookNames,
             shortBookNames,
             mapOf((lastBookIndex to lastChapterIndex) to verses)
         )
+        translationStorage.saveTranslationListRefreshTimestamp(System.currentTimeMillis())
+        val container = (context.applicationContext as ContainerHolder).container
+        container.translationManager.reload(forceRefresh = false)
+        withTimeout(TIMEOUT_MS) { container.bibleReadingManager.currentTranslation().first { it == shortName } }
 
         val lastVerse = VerseIndex(lastBookIndex, lastChapterIndex, verses.lastIndex)
         CoreReader(AppReadingStorage(repository, storage))
