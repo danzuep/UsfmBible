@@ -41,9 +41,9 @@ internal fun verseRevealScroll(top: Int, bottom: Int, visibleTop: Int, visibleBo
     val visibleHeight = visibleBottom - visibleTop
     return when {
         top < visibleTop -> top - visibleTop
-        bottom > visibleBottom && verseHeight <= visibleHeight -> bottom - visibleBottom
-        bottom > visibleBottom -> top - visibleTop
-        else -> 0
+        bottom <= visibleBottom -> 0
+        verseHeight > visibleHeight -> top - visibleTop
+        else -> bottom - visibleBottom
     }
 }
 
@@ -451,9 +451,7 @@ private class Page(
         val top = textTop + layout.getLineTop(line)
         val bottom = textTop + layout.getLineBottom(lastLine)
         val visibleTop = list.paddingTop
-        // One spare line keeps the verse clear of the bottom bar; a verse that doesn't fit is brought to the top.
-        val lineHeight = layout.getLineBottom(line) - layout.getLineTop(line)
-        val visibleBottom = list.height - list.paddingBottom - lineHeight
+        val visibleBottom = list.height - list.paddingBottom
         val scroll = verseRevealScroll(top, bottom, visibleTop, visibleBottom)
         if (scroll != 0) list.scrollBy(0, scroll)
         return true
