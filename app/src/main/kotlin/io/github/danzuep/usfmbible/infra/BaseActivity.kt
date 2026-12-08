@@ -82,6 +82,7 @@ abstract class BaseActivity<VB : ViewBinding, ViewAction, ViewState, VM : BaseVi
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsetsCompat.CONSUMED
         }
+        ViewCompat.requestApplyInsets(viewBinding.root)
         initializeView()
 
         viewModel.viewAction().onEach(::onViewActionEmitted).launchIn(lifecycleScope)
