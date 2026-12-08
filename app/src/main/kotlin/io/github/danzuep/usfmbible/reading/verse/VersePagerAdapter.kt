@@ -41,9 +41,9 @@ internal fun verseRevealScroll(top: Int, bottom: Int, visibleTop: Int, visibleBo
     val visibleHeight = visibleBottom - visibleTop
     return when {
         top < visibleTop -> top - visibleTop
-        bottom > visibleBottom && verseHeight <= visibleHeight -> bottom - visibleBottom
-        bottom > visibleBottom -> top - visibleTop
-        else -> 0
+        bottom <= visibleBottom -> 0
+        verseHeight > visibleHeight -> top - visibleTop
+        else -> bottom - visibleBottom
     }
 }
 
@@ -451,10 +451,12 @@ private class Page(
         val top = textTop + layout.getLineTop(line)
         val bottom = textTop + layout.getLineBottom(lastLine)
         val visibleTop = list.paddingTop
-        // One spare line keeps the verse clear of the bottom bar; a verse that doesn't fit is brought to the top.
-        val lineHeight = layout.getLineBottom(line) - layout.getLineTop(line)
-        val visibleBottom = list.height - list.paddingBottom - lineHeight
-        val scroll = verseRevealScroll(top, bottom, visibleTop, visibleBottom)
+        val visibleBottom = list.height - list.paddingBottom
+        val alignVerse = verseRevealScroll(top, bottom, visibleTop, visibleBottom)
+        val isLastVerseInBible = pagePosition == Bible.TOTAL_CHAPTER_COUNT - 1 &&
+            target == renderedItems.lastIndex && paragraph.segments.lastOrNull()?.verse?.verseIndex == verseIndex
+        val alignContentEnd = if (isLastVerseInBible) layoutManager.getDecoratedBottom(view) - visibleBottom else 0
+        val scroll = maxOf(alignVerse, alignContentEnd)
         if (scroll != 0) list.scrollBy(0, scroll)
         return true
     }

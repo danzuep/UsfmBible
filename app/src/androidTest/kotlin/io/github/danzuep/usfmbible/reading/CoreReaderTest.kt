@@ -30,12 +30,16 @@ import androidx.viewpager2.widget.ViewPager2
 import io.github.danzuep.usfmbible.ContainerHolder
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import io.github.danzuep.usfmbible.R
+import io.github.danzuep.usfmbible.core.Bible
+import io.github.danzuep.usfmbible.core.TranslationInfo
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.reading.verse.VersePagerAdapter
 import io.github.danzuep.usfmbible.core.repository.BibleReadingRepository
 import io.github.danzuep.usfmbible.core.repository.local.LocalReadingStorage
 import io.github.danzuep.usfmbible.core.repository.local.android.AndroidReadingStorage
+import io.github.danzuep.usfmbible.core.repository.local.android.AndroidTranslationStorage
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
 import io.github.danzuep.usfmbible.reading.verse.toPagePosition
 import io.github.danzuep.usfmbible.testing.CoreReader
@@ -43,6 +47,8 @@ import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
@@ -58,6 +64,7 @@ class CoreReaderTest {
         const val HEBREWS = 57
         const val TIMEOUT_MS = 20_000L
         const val VERSE_29 = "takes away the sin of the world"
+        const val LAST_VERSE_TEXT = "LAST VERSE OF THE TEST BIBLE"
 
         private val context: Context get() = ApplicationProvider.getApplicationContext()
 
@@ -248,6 +255,94 @@ class CoreReaderTest {
                 if (!visible) Thread.sleep(100)
             }
             if (!visible) fail("John 1:29's text was not scrolled into view")
+        }
+    }
+
+    @Test
+    fun selectingLastVerseOfLastChapterLeavesNoFurtherDownwardScroll() = runBlocking<Unit> {
+        val shortName = "LASTTEST"
+        val lastBookIndex = Bible.BOOK_COUNT - 1
+        val lastChapterIndex = Bible.getChapterCount(lastBookIndex) - 1
+        val verses = (0 until 40).map { verse ->
+            if (verse == 39) LAST_VERSE_TEXT else "Test verse $verse with enough content to fill the page."
+        }
+        val bookNames = List(Bible.BOOK_COUNT) { "Book $it" }
+        val shortBookNames = List(Bible.BOOK_COUNT) { "B$it" }
+        val translationStorage = AndroidTranslationStorage(database)
+        translationStorage.saveTranslation(
+            TranslationInfo(shortName, "Last verse test", "en", verses.sumOf(String::length).toLong(), true),
+            bookNames,
+            shortBookNames,
+            mapOf((lastBookIndex to lastChapterIndex) to verses)
+        )
+        translationStorage.saveTranslationListRefreshTimestamp(System.currentTimeMillis())
+        val container = (context.applicationContext as ContainerHolder).container
+        container.translationManager.reload(forceRefresh = false)
+        withTimeout(TIMEOUT_MS) { container.bibleReadingManager.currentTranslation().first { it == shortName } }
+
+        val lastVerse = VerseIndex(lastBookIndex, lastChapterIndex, verses.lastIndex)
+        CoreReader(AppReadingStorage(repository, storage))
+            .toTranslation(shortName).toBook(lastBookIndex).toChapter(lastChapterIndex).toVerse(0)
+
+        val intent = Intent(context, ReadingActivity::class.java)
+            .putExtra(ReadingActivity.KEY_OPEN_VERSE, intArrayOf(lastVerse.bookIndex, lastVerse.chapterIndex, lastVerse.verseIndex))
+            .putExtra(ReadingActivity.KEY_SELECT_VERSE, true)
+        ActivityScenario.launch<ReadingActivity>(intent).use { scenario ->
+            val deadline = System.currentTimeMillis() + TIMEOUT_MS
+            var readyList: RecyclerView? = null
+            var readyText: TextView? = null
+            var ready = false
+            var currentPage = RecyclerView.NO_POSITION
+            var textBound = false
+            var scrollState = RecyclerView.SCROLL_STATE_IDLE
+            while (!ready && System.currentTimeMillis() < deadline) {
+                scenario.onActivity { activity ->
+                    val pager = activity.findViewById<ViewPager2>(R.id.verse_view_pager)
+                    val pages = pager.getChildAt(0) as RecyclerView
+                    val page = pages.findViewHolderForAdapterPosition(pager.currentItem)?.itemView
+                    val list = page?.findViewById<RecyclerView>(R.id.verse_list)
+                    val text = page?.let { find(it, LAST_VERSE_TEXT) }
+                    currentPage = pager.currentItem
+                    textBound = text?.layout != null
+                    scrollState = list?.scrollState ?: RecyclerView.SCROLL_STATE_IDLE
+                    readyList = list
+                    readyText = text
+                    ready = currentPage == lastVerse.toPagePosition() && textBound &&
+                        scrollState == RecyclerView.SCROLL_STATE_IDLE
+                }
+                if (ready && repository.currentVerseIndex.first() == lastVerse) {
+                    Thread.sleep(500)
+                    scenario.onActivity {
+                        ready = readyList?.scrollState == RecyclerView.SCROLL_STATE_IDLE
+                    }
+                } else {
+                    ready = false
+                }
+                if (!ready) Thread.sleep(100)
+            }
+            if (!ready) {
+                fail(
+                    "Last verse was not selected and bound: page=$currentPage, target=${lastVerse.toPagePosition()}, " +
+                        "textBound=$textBound, scrollState=$scrollState, current=${repository.currentVerseIndex.first()}"
+                )
+            }
+
+            scenario.onActivity {
+                assertFalse(readyList!!.canScrollVertically(1), "The reader can still scroll below the last verse")
+                val text = readyText!!
+                val layout = text.layout!!
+                val offset = text.text.toString().indexOf(LAST_VERSE_TEXT)
+                val line = layout.getLineForOffset(offset)
+                val location = IntArray(2)
+                text.getLocationOnScreen(location)
+                val lineTop = location[1] + text.totalPaddingTop + layout.getLineTop(line)
+                val lineBottom = location[1] + text.totalPaddingTop + layout.getLineBottom(line)
+                val visibleRect = Rect()
+                val listVisible = readyList!!.getGlobalVisibleRect(visibleRect)
+                assertTrue(listVisible && lineTop >= visibleRect.top && lineBottom <= visibleRect.bottom,
+                    "The last verse is not fully visible: line=$lineTop..$lineBottom, viewport=${visibleRect.top}..${visibleRect.bottom}, " +
+                        "list=${readyList!!.height}, paddingBottom=${readyList!!.paddingBottom}")
+            }
         }
     }
 }

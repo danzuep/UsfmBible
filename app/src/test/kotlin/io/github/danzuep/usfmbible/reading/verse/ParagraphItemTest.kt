@@ -67,6 +67,7 @@ class ParagraphItemTest : BaseUnitTest() {
     fun `following a verse scrolls only enough to reveal its full extent`() {
         assertEquals(0, verseRevealScroll(30, 50, 20, 200))
         assertEquals(-10, verseRevealScroll(10, 30, 20, 200))
+        assertEquals(0, verseRevealScroll(150, 200, 20, 200))
         assertEquals(10, verseRevealScroll(190, 210, 20, 200))
         assertEquals(20, verseRevealScroll(150, 220, 20, 200))
     }
