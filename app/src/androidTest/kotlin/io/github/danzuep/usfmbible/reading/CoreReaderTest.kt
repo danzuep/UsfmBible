@@ -47,6 +47,7 @@ import org.junit.BeforeClass
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
@@ -283,7 +284,11 @@ class CoreReaderTest {
         ActivityScenario.launch<ReadingActivity>(intent).use { scenario ->
             val deadline = System.currentTimeMillis() + TIMEOUT_MS
             var readyList: RecyclerView? = null
+            var readyText: TextView? = null
             var ready = false
+            var currentPage = RecyclerView.NO_POSITION
+            var textBound = false
+            var scrollState = RecyclerView.SCROLL_STATE_IDLE
             while (!ready && System.currentTimeMillis() < deadline) {
                 scenario.onActivity { activity ->
                     val pager = activity.findViewById<ViewPager2>(R.id.verse_view_pager)
@@ -291,30 +296,47 @@ class CoreReaderTest {
                     val page = pages.findViewHolderForAdapterPosition(pager.currentItem)?.itemView
                     val list = page?.findViewById<RecyclerView>(R.id.verse_list)
                     val text = page?.let { find(it, LAST_VERSE_TEXT) }
-                    if (pager.currentItem == lastVerse.toPagePosition() &&
-                        list != null && text != null && list.scrollState == RecyclerView.SCROLL_STATE_IDLE
-                    ) {
-                        val layout = text.layout
-                        if (layout != null) {
-                            val offset = text.text.toString().indexOf(LAST_VERSE_TEXT)
-                            val line = layout.getLineForOffset(offset)
-                            val location = IntArray(2)
-                            text.getLocationOnScreen(location)
-                            val lineTop = location[1] + text.totalPaddingTop + layout.getLineTop(line)
-                            val lineBottom = location[1] + text.totalPaddingTop + layout.getLineBottom(line)
-                            val visibleRect = Rect()
-                            ready = list.getGlobalVisibleRect(visibleRect) &&
-                                lineTop >= visibleRect.top && lineBottom <= visibleRect.bottom
-                            if (ready) readyList = list
-                        }
+                    currentPage = pager.currentItem
+                    textBound = text?.layout != null
+                    scrollState = list?.scrollState ?: RecyclerView.SCROLL_STATE_IDLE
+                    readyList = list
+                    readyText = text
+                    ready = currentPage == lastVerse.toPagePosition() && textBound &&
+                        scrollState == RecyclerView.SCROLL_STATE_IDLE
+                }
+                if (ready && repository.currentVerseIndex.first() == lastVerse) {
+                    Thread.sleep(500)
+                    scenario.onActivity {
+                        ready = readyList?.scrollState == RecyclerView.SCROLL_STATE_IDLE
                     }
+                } else {
+                    ready = false
                 }
                 if (!ready) Thread.sleep(100)
             }
-            if (!ready) fail("The last verse of the last chapter was not fully visible")
+            if (!ready) {
+                fail(
+                    "Last verse was not selected and bound: page=$currentPage, target=${lastVerse.toPagePosition()}, " +
+                        "textBound=$textBound, scrollState=$scrollState, current=${repository.currentVerseIndex.first()}"
+                )
+            }
 
             scenario.onActivity {
                 assertFalse(readyList!!.canScrollVertically(1), "The reader can still scroll below the last verse")
+                val text = readyText!!
+                val layout = text.layout!!
+                val offset = text.text.toString().indexOf(LAST_VERSE_TEXT)
+                val line = layout.getLineForOffset(offset)
+                val location = IntArray(2)
+                text.getLocationOnScreen(location)
+                val lineTop = location[1] + text.totalPaddingTop + layout.getLineTop(line)
+                val lineBottom = location[1] + text.totalPaddingTop + layout.getLineBottom(line)
+                val visibleRect = Rect()
+                assertTrue(
+                    readyList!!.getGlobalVisibleRect(visibleRect) &&
+                        lineTop >= visibleRect.top && lineBottom <= visibleRect.bottom,
+                    "The last verse is not fully visible"
+                )
             }
         }
     }
