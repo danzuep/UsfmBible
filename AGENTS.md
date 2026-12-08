@@ -1,55 +1,43 @@
-# Notes for AI agents
+# Agent notes
 
-## Building and testing in the sandbox
+## Project structure
 
-The agent sandbox **cannot run the Gradle build or unit tests locally**:
+- `app/` is the Android UI module; `shared/` holds Android-free managers, repositories, parsing, and view models.
+- Keep platform APIs behind interfaces in `shared` and implement them in `AppContainer`. Dependencies are wired manually.
+- Source namespace and permanent Android application ID: `io.github.danzuep.usfmbible`.
+- Database schema changes require a new migration appended to `AndroidDatabase.MIGRATIONS`; never drop user data.
+- The app version comes from release tags, not `buildSrc/src/main/kotlin/Configurations.kt`. See `docs/RELEASING.md`.
 
-- There is no Android SDK, and `https://dl.google.com` (Android SDK packages and the Google Maven mirror used by AGP) fails DNS/connection with no HTTP response. Gradle therefore fails resolving Google Maven dependencies.
-- Maven Central, `plugins.gradle.org` and `services.gradle.org` are reachable, but that is not enough, because AGP and AndroidX come from Google.
-- The sandbox JDK is 27 and the project targets JDK 25 (Temurin in CI), so a local build would not match CI anyway.
+## Tests and builds
 
-Don't spend time trying to work around this (no installing the SDK, mirrors or offline caches). Use GitHub Actions as the build and test runner instead, with `gh`:
+Run local Gradle checks when the JDK 25 toolchain and Android SDK are available:
 
-| Goal | How |
-|------|-----|
-| Build and unit tests (`./gradlew testDebugUnitTest assembleDebug`, about 4 min) | Push the branch and open a PR (`gh pr create`). `Android CI` runs only when `app/`, `buildSrc/`, Gradle or workflow files change, and on pushes to `main`. It has no `workflow_dispatch`. |
-| Shared module tests (`./gradlew :shared:jvmTest`, about 1 min) | `Shared tests` workflow, runs when `shared/` or Gradle files change. Tests live in `shared/src/commonTest`. The JVM target runs them, so they need no Android SDK. Kotlin-only changes should rely on this job, not `Android CI`. |
-| Emulator smoke test of the release APK (about 4-8 min) | `gh workflow run smoke-test.yml --ref <branch>` |
-| Emulator instrumented tests (`app/src/androidTest`, same workflow as the smoke test, separate `instrumented` job) | `gh workflow run smoke-test.yml --ref <branch>`. They run inside the app, so they can seed data with the shared `CoreVerse` builder and read the rendered views, against the minimal John 1-2 and Hebrews 1-2 translation. Artifact: `instrumented-results`. To position the reader, run `CoreReader` on a storage that saves through the app's singleton `BibleReadingRepository` (read from `(applicationContext as ContainerHolder).container.bibleReadingRepository`, see `CoreReaderTest`), because the repository caches the position in memory and ignores writes made through a separate `AndroidDatabase`. |
-| APK size breakdown (dex per package, R8 `usage.txt`, dependency tree; artifact `apk-size`) | `gh workflow run apk-size.yml --ref <branch>` (once the workflow is on `main`) |
-| Release APKs (plain and with WEB) | `gh workflow run release.yml --ref <branch>`. This is a dry run unless the ref is a `v*` tag. See [docs/RELEASING.md](docs/RELEASING.md). |
+```text
+./gradlew :shared:jvmTest
+./gradlew testDebugUnitTest assembleDebug
+```
 
-A failed Android CI run uploads the `test-reports` artifact (`gh run download <id> -n test-reports`) alongside the log (`gh run view <id> --log-failed`). Check results with `gh run list --repo danzuep/UsfmBible --branch <branch>`, `gh pr checks <n>`, and `gh run view <id> --log-failed`. Smoke-test artifacts (`logcat.txt`, `screen.png`, `ui.xml`) can be fetched with `gh run download <id> -n smoke-results`.
+Shared logic belongs in `shared/src/commonMain` with tests in `shared/src/commonTest`. Keep Android-specific behavior thin and cover it with focused Robolectric or instrumented tests.
 
-Before pushing, review Kotlin changes carefully (unresolved references, imports, scope), because each CI round trip costs minutes. Static checks that work locally: `git diff`, `grep`, and `bash -n` on shell scripts.
+Use GitHub Actions if the local environment lacks the SDK or cannot resolve Android dependencies; do not spend time installing SDKs or configuring mirrors:
 
-## Project map
+- `Shared tests` runs for changes under `shared/`.
+- `Android CI` builds the app and runs unit tests for `app/`, Gradle, or workflow changes.
+- Emulator smoke and instrumented tests: `gh workflow run smoke-test.yml --ref <branch>`. The workflow accepts `test_class` to target instrumented tests; artifacts include `instrumented-results` and `smoke-results`.
+- Check runs with `gh pr checks <number>` or `gh run list --branch <branch>`. Failed Android CI uploads `test-reports`; use `gh run view <id> --log-failed` and `gh run download <id> -n test-reports`.
 
-- The code namespace is `io.github.danzuep.usfmbible`; the Android `applicationId` is the same. Versions up to v0.43 used `com.github.danzuep.usfmbible`; installs of those do not update to the `io.github` app, so keep this id stable from now on (it becomes permanent on Google Play).
-- `app/` is the single Android module (Kotlin, manual DI, Room-less SQLite, coroutines). Source is under `app/src/main/kotlin/io/github/danzuep/usfmbible/`:
-  - `core/` holds managers and repositories (`repository/local` for SQLite, `repository/remote` for downloads and USFM parsing).
-  - Feature packages (`reading`, `search`, `translations`, `settings`, `annotated`, `progress`, `preview`) each have an Activity plus a `ViewModel` with a single `ViewState`, one-shot `ViewAction`s and a typed `Error`, on `infra/BaseViewModel` and `infra/BaseActivity`.
-  - Strong's Numbers, cross references and the old JSON download flow were removed; translations now come from eBible.org USFM zips, with a redistributable catalog in `app/src/main/assets/translations.csv` refreshed monthly by `update-translation-catalog.yml`.
-- Android is a thin shell: platform services sit behind interfaces in `shared` (`Navigator`/`Screen`, `SpeechEngine`/`SpeechPreferences` behind `ChapterSpeaker`, `NetworkPolicy`, `TranslationCatalog`, `TranslationVersions`, `TranslationUpdateScheduler`, `TranslationUpdateChecker`, and the `Local*Storage`/`RemoteTranslationService` storage and download interfaces). Their Android implementations (`AndroidNavigator`, `AndroidSpeech.kt`, `AndroidDownloads.kt`, `Android*Storage`, `HttpTranslationService`) are built only in `AppContainer`. New platform behaviour should get an interface in `shared` first, with its logic tested in `shared/src/commonTest`.
-- Dependency injection is manual, with no library: `AppContainer.kt` lazily builds every dependency and the `ViewModelProvider.Factory`, and `App` owns it. Activities and fragments read `container` (a `Context` extension) and use `by viewModels { container.viewModelFactory }`. Robolectric tests extend `BaseActivityTest`/`BaseFragmentTest` and override `createContainer` to return a `TestContainer` with a mock navigator and/or view models.
-- `buildSrc/src/main/kotlin/Configurations.kt` pins plugin and library versions. The app version comes from the release tag (`-PappVersion`), not from this file.
-- The Android-free core (managers, repositories, USFM parser) lives in `shared/src/commonMain`, with `expect`/`actual` helpers in `utils/Platform*.kt`.
-- `docs/RELEASING.md` covers releases and signing; `.github/scripts/` holds the smoke-test helpers; `shared/src/commonMain/.../testing` has fluent builders (`CoreVerse`, `CoreSettings`) for JVM tests.
+For reader instrumentation, seed and inspect position through the app's singleton `BibleReadingRepository`; a separate `AndroidDatabase` does not update its in-memory cache. See `CoreReaderTest`. The bundled fixture contains John 1-2 and Hebrews 1-2.
 
 ## Testing conventions
 
-- Put logic in the dependency-free `shared` module where possible and unit test all of it in `shared/src/commonTest` (JVM, no Android SDK). Keep Android code thin.
-- View models extend the Android-free `infra/BaseViewModel` in `shared/src/commonMain`; the app wraps them with `viewModelOf()` (`app/.../infra/ViewModels.kt`) and builds them in `AppContainer.createViewModel`. Tests that need mockk go in `shared/src/jvmTest`. View models still in `app/` are being moved over; the item classes must be split from `R.layout`/`DiffUtil` first (the adapter maps item to layout via `viewTypeOf`).
-- Prefer the fluent builders in `shared/src/commonMain/.../testing` (`CoreVerse`, `CoreReader`, `CoreSettings`, `CoreTranslations`) over hand-built fixtures. `CoreReader` can navigate (`toBook`, `toChapter`, `toVerse`), scroll (`scrollToBookEnd`, `scrollChapters`) and `swipe`.
+- Prefer the fluent test builders in `shared/src/commonMain/.../testing` (`CoreVerse`, `CoreReader`, `CoreSettings`, and `CoreTranslations`) over hand-built fixtures.
+- `CoreReader` can navigate books, chapters, and verses, scroll, and swipe.
+- `BaseUnitTest` cancels its shared coroutine scope during teardown; cancel any additional test scopes too.
+- Keep Robolectric at 4.16.1; 4.17 failed CI on JDK 25.
 
-## Repository facts
+## Repository workflow
 
-- Database schema changes need a `Migration` appended to `AndroidDatabase.MIGRATIONS` (the version is `MIGRATIONS.size + 1`), so installs keep bookmarks, notes, progress and translations. Never drop tables to change the schema.
-- `main` is protected. Open PRs; the maintainer merges them.
-- Merging a PR auto-tags the next version from the PR title prefix (`major:`, `minor:`, `patch:`; any other title creates no tag) and starts the release. See `.github/workflows/auto-tag.yml`.
-- Known-bad dependency versions that broke CI on JDK 25: Robolectric 4.17. Keep Robolectric 4.16.1 (`buildSrc/src/main/kotlin/Configurations.kt`).
-- Some unit tests can be flaky because of leftover coroutines. `BaseUnitTest.tearDown` cancels the shared test scope; cancel any view-model scope you create in a test too.
-- The reading screen accepts the launch extra `io.github.danzuep.usfmbible.KEY_OPEN_BOOK` (0-based book index) to open a book directly, which the smoke test uses.
-- Branches opened by other tools can be based on an old `main`, which shows up as unresolved references for code that merged later. Rebase onto `origin/main` before debugging a CI failure.
-- After a rebase, `git push --force-with-lease` is often rejected as "stale info". Use `git push --force-with-lease=<branch>:$(git ls-remote origin refs/heads/<branch> | cut -f1) origin <branch>`.
-- A PR whose base is another PR's branch merges into that branch, not `main`. Check `gh pr view <n> --json baseRefName` before assuming something reached `main`.
+- `main` is protected; push a branch and open a PR. Use `.github/pull_request_template.md`.
+- PR titles prefixed with `major:`, `minor:`, or `patch:` trigger release tagging after merge.
+- Rebase stale branches onto `origin/main` before debugging unresolved references or CI failures.
+- Translation metadata is in `app/src/main/assets/translations.csv`; the monthly catalog workflow refreshes it.
