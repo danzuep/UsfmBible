@@ -338,11 +338,10 @@ class CoreReaderTest {
                 val lineTop = location[1] + text.totalPaddingTop + layout.getLineTop(line)
                 val lineBottom = location[1] + text.totalPaddingTop + layout.getLineBottom(line)
                 val visibleRect = Rect()
-                assertTrue(
-                    readyList!!.getGlobalVisibleRect(visibleRect) &&
-                        lineTop >= visibleRect.top && lineBottom <= visibleRect.bottom,
-                    "The last verse is not fully visible"
-                )
+                val listVisible = readyList!!.getGlobalVisibleRect(visibleRect)
+                assertTrue(listVisible && lineTop >= visibleRect.top && lineBottom <= visibleRect.bottom,
+                    "The last verse is not fully visible: line=$lineTop..$lineBottom, viewport=${visibleRect.top}..${visibleRect.bottom}, " +
+                        "list=${readyList!!.height}, paddingBottom=${readyList!!.paddingBottom}")
             }
         }
     }
