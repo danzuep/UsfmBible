@@ -452,7 +452,11 @@ private class Page(
         val bottom = textTop + layout.getLineBottom(lastLine)
         val visibleTop = list.paddingTop
         val visibleBottom = list.height - list.paddingBottom
-        val scroll = verseRevealScroll(top, bottom, visibleTop, visibleBottom)
+        val alignVerse = verseRevealScroll(top, bottom, visibleTop, visibleBottom)
+        val isLastVerseInBible = pagePosition == Bible.TOTAL_CHAPTER_COUNT - 1 &&
+            target == renderedItems.lastIndex && paragraph.segments.lastOrNull()?.verse?.verseIndex == verseIndex
+        val alignContentEnd = if (isLastVerseInBible) layoutManager.getDecoratedBottom(view) - visibleBottom else 0
+        val scroll = maxOf(alignVerse, alignContentEnd)
         if (scroll != 0) list.scrollBy(0, scroll)
         return true
     }
