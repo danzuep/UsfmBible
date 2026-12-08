@@ -257,7 +257,7 @@ class CoreReaderTest {
     }
 
     @Test
-    fun selectingLastVerseOfLastChapterLeavesNoFurtherDownwardScroll() = runBlocking {
+    fun selectingLastVerseOfLastChapterLeavesNoFurtherDownwardScroll() = runBlocking<Unit> {
         val shortName = "LASTTEST"
         val lastBookIndex = Bible.BOOK_COUNT - 1
         val lastChapterIndex = Bible.getChapterCount(lastBookIndex) - 1
