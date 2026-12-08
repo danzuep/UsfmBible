@@ -43,6 +43,7 @@ import io.github.danzuep.usfmbible.core.repository.local.android.AndroidTranslat
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
 import io.github.danzuep.usfmbible.reading.verse.toPagePosition
 import io.github.danzuep.usfmbible.testing.CoreReader
+import org.junit.After
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
@@ -115,11 +116,20 @@ class CoreReaderTest {
 
     private lateinit var database: AndroidDatabase
     private lateinit var storage: LocalReadingStorage
+    private var originalReaderState: Pair<String, VerseIndex>? = null
 
     @Before
     fun setUp() {
         database = AndroidDatabase(ApplicationProvider.getApplicationContext<Application>())
         storage = AndroidReadingStorage(database)
+    }
+
+    @After
+    fun restoreReaderState() = runBlocking {
+        val (translation, verse) = originalReaderState ?: return@runBlocking
+        CoreReader(AppReadingStorage(repository, storage))
+            .toTranslation(translation).toBook(verse.bookIndex).toChapter(verse.chapterIndex).toVerse(verse.verseIndex)
+        originalReaderState = null
     }
 
     @Test
@@ -280,6 +290,7 @@ class CoreReaderTest {
         container.translationManager.reload(forceRefresh = false)
         withTimeout(TIMEOUT_MS) { container.bibleReadingManager.currentTranslation().first { it == shortName } }
 
+        originalReaderState = storage.readCurrentTranslation() to repository.currentVerseIndex.first()
         val lastVerse = VerseIndex(johnIndex, lastChapterIndex, verses.lastIndex)
         CoreReader(AppReadingStorage(repository, storage))
             .toTranslation(shortName).toBook(johnIndex).toChapter(lastChapterIndex).toVerse(0)
