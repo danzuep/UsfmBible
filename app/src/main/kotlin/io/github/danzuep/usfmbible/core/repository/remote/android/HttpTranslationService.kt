@@ -25,16 +25,15 @@ import kotlinx.coroutines.withContext
 import io.github.danzuep.usfmbible.core.repository.remote.NetworkPolicy
 import io.github.danzuep.usfmbible.core.repository.remote.RemoteTranslation
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalog
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalogFormat
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationSourceConfiguration
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationVersions
-import io.github.danzuep.usfmbible.core.repository.remote.DEFAULT_DOWNLOAD_SITE
 import io.github.danzuep.usfmbible.core.repository.remote.RemoteTranslationInfo
 import io.github.danzuep.usfmbible.core.repository.remote.RemoteTranslationService
 import io.github.danzuep.usfmbible.core.repository.remote.parseTranslationTable
 import io.github.danzuep.usfmbible.core.repository.remote.readUsfmZip
-import io.github.danzuep.usfmbible.core.repository.remote.siteOrigin
 import io.github.danzuep.usfmbible.core.repository.remote.toRemoteTranslation as buildRemoteTranslation
 import io.github.danzuep.usfmbible.core.repository.remote.toRemoteTranslationInfo
-import io.github.danzuep.usfmbible.core.repository.remote.usfmZipUrl
 import io.github.danzuep.usfmbible.ui.saveCopyright
 import java.io.File
 import java.io.FileInputStream
@@ -52,41 +51,39 @@ class HttpTranslationService(
 ) : RemoteTranslationService {
     private val cacheDir: File by lazy { File(context.cacheDir, "translations").apply { mkdirs() } }
 
-    override suspend fun fetchTranslations(sites: List<String>): List<RemoteTranslationInfo> = withContext(Dispatchers.IO) {
-        sites.flatMap { site ->
+    override suspend fun fetchTranslations(): List<RemoteTranslationInfo> = withContext(Dispatchers.IO) {
+        catalog.sources().flatMap { source ->
             try {
-                if (site != DEFAULT_DOWNLOAD_SITE) networkPolicy.check()
-                readTable(site).map { it.toRemoteTranslationInfo() }
+                if (source.catalog == TranslationCatalogFormat.HTML) networkPolicy.check()
+                readTable(source).map { it.toRemoteTranslationInfo() }
             } catch (e: Exception) {
-                Logger.withTag(TAG).w(e) { "Failed to read translations from $site" }
+                Logger.withTag(TAG).w(e) { "Failed to read translations from ${source.pageUrl}" }
                 emptyList()
             }
         }.distinctBy { it.shortName }
     }
 
-    // The default site is read from the bundled CSV, other sites are scraped.
-    private fun readTable(site: String) = if (site == DEFAULT_DOWNLOAD_SITE) {
-        catalog.rows(site)
-    } else {
-        parseTranslationTable(fetchText(site), site)
+    private fun readTable(source: TranslationSourceConfiguration) = when (source.catalog) {
+        TranslationCatalogFormat.CSV -> catalog.rows(source.pageUrl)
+        TranslationCatalogFormat.HTML -> parseTranslationTable(fetchText(source.pageUrl), source.pageUrl)
     }
 
     override suspend fun fetchTranslation(
-            downloadProgress: SendChannel<Int>, translationInfo: RemoteTranslationInfo, sites: List<String>
+            downloadProgress: SendChannel<Int>, translationInfo: RemoteTranslationInfo
     ): RemoteTranslation = withContext(Dispatchers.IO) {
         networkPolicy.check()
         val destination = File(cacheDir, translationInfo.shortName)
         var lastError: Exception? = null
-        for (origin in sites.mapNotNull { siteOrigin(it) }.distinct()) {
+        for (source in catalog.sources()) {
+            val url = source.downloadUrl(translationInfo.shortName)
             try {
-                val url = usfmZipUrl(origin, translationInfo.shortName)
                 // Read before downloading, so a file published in between is reported as an update next time.
                 val version = runCatching { fetchLastModified(url) }.getOrNull()
                 download(downloadProgress, url, translationInfo.size, destination)
                 versions.save(translationInfo.shortName, version)
                 return@withContext FileInputStream(destination).use { toRemoteTranslation(translationInfo, it) }
             } catch (e: Exception) {
-                Logger.withTag(TAG).w(e) { "Failed to download ${translationInfo.shortName} from $origin" }
+                Logger.withTag(TAG).w(e) { "Failed to download ${translationInfo.shortName} from $url" }
                 lastError = e
             }
         }

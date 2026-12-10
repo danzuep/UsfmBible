@@ -31,6 +31,7 @@ import io.github.danzuep.usfmbible.core.TranslationInfo
 import io.github.danzuep.usfmbible.core.TranslationManager
 import io.github.danzuep.usfmbible.core.containsAnyKeyword
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationTableRow
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalogFormat
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalog
 import io.github.danzuep.usfmbible.core.toKeywords
 import io.github.danzuep.usfmbible.ui.TranslationInfoComparator
@@ -109,9 +110,9 @@ class TranslationsViewModel(
     private var pendingDownloadShortName: String? = null
 
     private val translationRows: Map<String, TranslationTableRow> by lazy {
-        runCatching {
-            catalog.rows("https://ebible.org/").associateBy { it.id.replace(Regex("[^A-Za-z0-9]"), "_") }
-        }.getOrDefault(emptyMap())
+        catalog.sources().filter { it.catalog == TranslationCatalogFormat.CSV }
+            .flatMap { source -> runCatching { catalog.rows(source.pageUrl) }.getOrDefault(emptyList()) }
+            .associateBy { it.id.replace(Regex("[^A-Za-z0-9]"), "_") }
     }
 
     /** The vernacular title with the English title in brackets, e.g. `新译本 (Chinese New Version (simplified))`. */
@@ -183,7 +184,8 @@ class TranslationsViewModel(
         viewModelScope.launch {
             val details = runCatching {
                 withContext(coroutineDispatcherProvider.default) {
-                    catalog.rows("https://ebible.org/")
+                    catalog.sources().asSequence().filter { it.catalog == TranslationCatalogFormat.CSV }
+                        .flatMap { catalog.rows(it.pageUrl).asSequence() }.toList()
                         .firstOrNull { it.id == translation.shortName }
                         ?.let { row ->
                             buildList {
@@ -236,21 +238,23 @@ class TranslationsViewModel(
         return items
     }
 
-    /** Reads the download sites and passes them to [onLoaded] on the main thread. */
-    fun readDownloadSites(onLoaded: (List<String>) -> Unit) {
+    /** Reads user-edited supplemental ZIP links, falling back to the bundled list. */
+    fun readDownloadLinks(onLoaded: (List<String>) -> Unit) {
         viewModelScope.launch {
-            val sites = runCatching { withContext(coroutineDispatcherProvider.default) { translationManager.readDownloadSites() } }
-                .onFailure { e -> Logger.withTag(tag).e(e) { "Failed to read download sites" } }
-                .getOrDefault(emptyList())
-            onLoaded(sites)
+            val links = runCatching {
+                withContext(coroutineDispatcherProvider.default) {
+                    translationManager.readDownloadLinks().ifEmpty { catalog.downloadLinks() }
+                }
+            }.onFailure { e -> Logger.withTag(tag).e(e) { "Failed to read supplemental download links" } }
+                .getOrDefault(catalog.downloadLinks())
+            onLoaded(links)
         }
     }
 
-    fun saveDownloadSites(sites: List<String>) {
+    fun saveDownloadLinks(links: List<String>) {
         viewModelScope.launch {
-            runCatching { withContext(coroutineDispatcherProvider.default) { translationManager.saveDownloadSites(sites) } }
-                .onFailure { e -> Logger.withTag(tag).e(e) { "Failed to save download sites" } }
-            loadTranslations(forceRefresh = true)
+            runCatching { withContext(coroutineDispatcherProvider.default) { translationManager.saveDownloadLinks(links) } }
+                .onFailure { e -> Logger.withTag(tag).e(e) { "Failed to save supplemental download links" } }
         }
     }
 

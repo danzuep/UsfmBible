@@ -10,5 +10,4 @@
     <string name="hint_upload_short_name">সংক্ষিপ্ত নাম, যেমন KJV (অক্ষর ও সংখ্যা)</string>
     <string name="hint_upload_language">ভাষার কোড, যেমন en, cmn বা es</string>
     <string name="dialog_message_failed_to_upload">ফাইল থেকে বাইবেল পড়া যায়নি। এটি USFM বইয়ের (.usfm বা .sfm) একটি zip হতে হবে এবং সংক্ষিপ্ত নামটি ইনস্টল করা কোনো অনুবাদে ব্যবহৃত হওয়া চলবে না।</string>
-    <string name="dialog_message_download_sites">প্রতি লাইনে একটি ওয়েব ঠিকানা, যেমন https://ebible.org/download.php। ডিফল্ট ব্যবহার করতে ফাঁকা রাখুন।</string>
 </resources>

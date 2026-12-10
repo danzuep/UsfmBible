@@ -91,8 +91,8 @@ class CoreScenariosTest {
         var translations = emptyList<TranslationInfo>()
         override suspend fun readTranslationListRefreshTimestamp() = 0L
         override suspend fun saveTranslationListRefreshTimestamp(timestamp: Long) {}
-        override suspend fun readDownloadSites() = emptyList<String>()
-        override suspend fun saveDownloadSites(sites: List<String>) {}
+        override suspend fun readDownloadLinks() = emptyList<String>()
+        override suspend fun saveDownloadLinks(links: List<String>) {}
         override suspend fun readTranslations() = translations
         override suspend fun replaceTranslations(translations: List<TranslationInfo>) { this.translations = translations }
         override suspend fun saveTranslation(translationInfo: TranslationInfo, bookNames: List<String>, bookShortNames: List<String>, verses: Map<Pair<Int, Int>, List<String>>) {

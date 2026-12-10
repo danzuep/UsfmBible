@@ -89,7 +89,8 @@
     <string name="speech_speed_500">5x</string>
 
     <string name="dialog_title_no_translation_downloaded">🚫 🌐</string>
-    <string name="action_download_sites">🌐 ⬇</string>
+    <string name="action_download_links">Download resources</string>
+    <string name="action_edit_download_links">Edit links</string>
     <string name="action_upload_translation">⬆</string>
     <string name="dialog_title_upload_translation">⬆ 📖</string>
     <string name="hint_upload_name">Name, e.g. King James Version</string>
@@ -112,8 +113,9 @@
     <string name="translation_detail_language_english">A / 文 (EN)</string>
     <string name="translation_detail_vernacular_title">文 📖</string>
     <string name="translation_detail_english_title">A 📖</string>
-    <string name="dialog_title_download_sites">@string/action_download_sites</string>
-    <string name="dialog_message_download_sites">One web address per line, for example https://ebible.org/download.php. Leave empty to use the default.</string>
+    <string name="dialog_title_download_links">@string/action_download_links</string>
+    <string name="dialog_message_download_links">Select a ZIP URL to download it. Use Edit links to change the list.</string>
+    <string name="dialog_message_edit_download_links">Enter one ZIP URL per line. Leave empty to restore the default links.</string>
     <string name="dialog_technical_details">Technical details</string>
     <string name="dialog_title_error">⚠</string>
     <string name="dialog_title_downloading">⬇ …</string>

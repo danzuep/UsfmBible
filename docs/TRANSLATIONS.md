@@ -1,9 +1,10 @@
 Available Translations
 ======================
-USFM Bible builds its list of translations from a download site's translation table. The default site is
-[eBible.org](https://ebible.org/download.php). Each translation is downloaded as a USFM zip
-(`https://ebible.org/Scriptures/<id>_usfm.zip`) and parsed on the device. The default catalog ships in the app as
-`app/src/main/assets/translations.csv`; the app only offers translations marked redistributable and downloadable.
+USFM Bible builds its list of translations from the sources in
+`app/src/main/assets/translation-sources.yaml`. Each source configures its catalog page, catalog format, filters, and
+the prefix and suffix used to build its USFM ZIP download URLs. The default source is
+[eBible.org](https://ebible.org/download.php); its catalog ships in the app as
+`app/src/main/assets/translations.csv` and filters to redistributable and downloadable translations.
 The "Update translation catalog" workflow downloads the CSV monthly (or on demand) with
 `./gradlew updateTranslationCatalog`.
 
@@ -11,13 +12,11 @@ Most translations are open access: copyrighted with an open licence (typically n
 are public domain, and some of those carry restrictions (for example the WEB trademark). The translation details dialog
 has a copyright (i) icon button linking to the translation's `copr.htm` page on eBible.org.
 
-Adding download sites
----------------------
-On the Translations screen, open the menu and choose **Download sites** to edit the list (one web address per line).
-A custom site is a page with a table of translations laid out like [eBible.org's download page](https://ebible.org/download.php):
-territory, language, English language name, vernacular title and English title, where the title links to
-`details.php?id=<id>`. Translations are fetched from `<site origin>/Scriptures/<id>_usfm.zip`, trying each site in order.
-Check each translation's license before using it.
+Downloading supplemental resources
+-----------------------------------
+On the Translations screen, open the menu and choose **Download resources** to see a list of ZIP links. Select a link to
+download the archive and open the translation upload form. Choose **Edit links** to customize the list (one ZIP URL per
+line); an empty list restores the bundled defaults from `translation-sources.yaml`.
 
 The format of the downloaded files is USFM. Strong's numbers and cross references are not supported, as USFM
 translations from these sites do not include them.

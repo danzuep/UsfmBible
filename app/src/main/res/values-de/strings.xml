@@ -10,5 +10,4 @@
     <string name="hint_upload_short_name">Kürzel, z. B. LUT (Buchstaben und Ziffern)</string>
     <string name="hint_upload_language">Sprachcode, z. B. en, cmn oder es</string>
     <string name="dialog_message_failed_to_upload">Aus der Datei konnte keine Bibel gelesen werden. Sie muss eine ZIP-Datei mit USFM-Büchern (.usfm oder .sfm) sein, und das Kürzel darf nicht bereits von einer installierten Übersetzung verwendet werden.</string>
-    <string name="dialog_message_download_sites">Eine Webadresse pro Zeile, z. B. https://ebible.org/download.php. Leer lassen, um den Standard zu verwenden.</string>
 </resources>

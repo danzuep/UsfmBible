@@ -10,5 +10,4 @@
     <string name="hint_upload_short_name">Abréviation, p. ex. LSG (lettres et chiffres)</string>
     <string name="hint_upload_language">Code de langue, p. ex. en, cmn ou es</string>
     <string name="dialog_message_failed_to_upload">Impossible de lire une Bible dans le fichier. Il doit s\'agir d\'un zip de livres USFM (.usfm ou .sfm) et l\'abréviation ne doit pas être déjà utilisée.</string>
-    <string name="dialog_message_download_sites">Une adresse web par ligne, par exemple https://ebible.org/download.php. Laissez vide pour la valeur par défaut.</string>
 </resources>

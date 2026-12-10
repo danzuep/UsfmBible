@@ -34,7 +34,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.danzuep.usfmbible.Screen
 import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.TranslationInfo
@@ -51,6 +55,11 @@ import io.github.danzuep.usfmbible.ui.showCopyright
 import io.github.danzuep.usfmbible.ui.toast
 import io.github.danzuep.usfmbible.infra.viewModelOf
 import io.github.danzuep.usfmbible.container
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.util.UUID
 
 class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, TranslationsViewModel.ViewAction, TranslationsViewModel.ViewState, TranslationsViewModel>() {
     companion object {
@@ -104,8 +113,8 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
             inflateMenu(R.menu.menu_translations)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    R.id.action_download_sites -> {
-                        showDownloadSitesDialog()
+                    R.id.action_download_links -> {
+                        showDownloadLinksDialog()
                         true
                     }
                     R.id.action_check_for_updates -> {
@@ -211,24 +220,90 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
         }
     }
 
-    private fun showDownloadSitesDialog() {
-        viewModel.readDownloadSites { sites ->
-            val input = EditText(this).apply {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                setHorizontallyScrolling(false)
-                minLines = 3
-                setText(sites.joinToString("\n"))
-            }
+    private fun showDownloadLinksDialog() {
+        viewModel.readDownloadLinks { links ->
             AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_title_download_sites)
-                .setMessage(R.string.dialog_message_download_sites)
-                .setView(input)
-                .setPositiveButton(android.R.string.ok) { _, _ ->
-                    viewModel.saveDownloadSites(input.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct())
-                }
+                .setTitle(R.string.dialog_title_download_links)
+                .setMessage(R.string.dialog_message_download_links)
+                .setItems(links.toTypedArray()) { _, index -> downloadSupplementalFile(links[index]) }
+                .setNeutralButton(R.string.action_edit_download_links) { _, _ -> showEditDownloadLinksDialog(links) }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
+    }
+
+    private fun showEditDownloadLinksDialog(links: List<String>) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setHorizontallyScrolling(false)
+            minLines = 3
+            setText(links.joinToString("\n"))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_title_download_links)
+            .setMessage(R.string.dialog_message_edit_download_links)
+            .setView(input)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                viewModel.saveDownloadLinks(input.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct())
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun downloadSupplementalFile(url: String) {
+        val progress = indeterminateProgressDialog(R.string.dialog_title_downloading)
+        lifecycleScope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) { downloadToCache(url) }
+                val uri = Uri.fromFile(file)
+                viewModel.readUsfmMetadata(uri.toString()) { metadata ->
+                    progress?.dismiss()
+                    if (isDestroyed) deleteCachedDownload(file) else showUploadTranslationDialog(uri, metadata, file)
+                }
+            } catch (e: Exception) {
+                progress?.dismiss()
+                dialog(
+                    cancelable = true,
+                    title = R.string.dialog_title_error,
+                    message = R.string.dialog_message_failed_to_download,
+                    onPositive = { _, _ -> },
+                    error = e,
+                )
+            }
+        }
+    }
+
+    private fun downloadToCache(url: String): File {
+        val uri = URI(url)
+        require(uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true)) {
+            "Download links must use HTTP or HTTPS"
+        }
+        require(!uri.host.isNullOrBlank()) { "Download link must include a host" }
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 30_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+        }
+        val name = uri.path.substringAfterLast('/').takeIf { it.matches(Regex("[A-Za-z0-9._-]+")) } ?: "resource.zip"
+        val directory = File(cacheDir, "supplemental-${UUID.randomUUID()}")
+        check(directory.mkdir()) { "Could not create download cache directory" }
+        val file = File(directory, name)
+        try {
+            val response = connection.responseCode
+            check(response in 200..299) { "HTTP $response while downloading $url" }
+            connection.inputStream.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+            return file
+        } catch (e: Exception) {
+            deleteCachedDownload(file)
+            throw e
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun deleteCachedDownload(file: File) {
+        file.delete()
+        file.parentFile?.delete()
     }
 
     /** Installs the opened file straight away if it names its translation and language, otherwise asks for them. */
@@ -250,7 +325,7 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
         cancelable = true, title = R.string.dialog_title_error, message = R.string.dialog_message_failed_to_upload, onPositive = { _, _ -> }, error = error,
     )
 
-    private fun showUploadTranslationDialog(uri: Uri, metadata: UsfmMetadata? = null) {
+    private fun showUploadTranslationDialog(uri: Uri, metadata: UsfmMetadata? = null, temporaryFile: File? = null) {
         val form = DialogUploadTranslationBinding.inflate(layoutInflater)
         val fileName = displayName(uri).orEmpty().substringBeforeLast('.')
         val guess = metadata ?: parseFileNameMetadata(fileName)
@@ -266,12 +341,14 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
                 viewModel.uploadTranslation(
                     uri.toString(), form.uploadName.text.toString(), form.uploadShortName.text.toString().trim(), form.uploadLanguage.text.toString()
                 ) { successful, error ->
+                    temporaryFile?.let(::deleteCachedDownload)
                     progress?.dismiss()
                     if (successful) toast(R.string.toast_uploaded) else showUploadError(error)
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> temporaryFile?.let(::deleteCachedDownload) }
             .show()
+        uploadDialog.setOnCancelListener { temporaryFile?.let(::deleteCachedDownload) }
 
         form.uploadShortName.doAfterTextChanged { text ->
             val typed = text.toString()

@@ -38,9 +38,13 @@ interface NetworkPolicy {
     }
 }
 
-/** The list of translations that can be downloaded from the default site, read from the platform's bundled catalog. */
+/** The configured translation sources, catalog rows, and user-facing supplemental ZIP links. */
 interface TranslationCatalog {
     fun rows(pageUrl: String): List<TranslationTableRow>
+
+    fun sources(): List<TranslationSourceConfiguration>
+
+    fun downloadLinks(): List<String>
 }
 
 /** The `Last-Modified` header of each downloaded translation's zip, kept to tell the user when the site has a newer one. */
@@ -69,18 +73,19 @@ data class TranslationUpdateCandidate(val translation: TranslationInfo, val unkn
 class TranslationUpdateChecker(
     private val translationManager: TranslationManager,
     private val versions: TranslationVersions,
+    private val sources: List<TranslationSourceConfiguration>,
     private val lastModified: (String) -> String?,
 ) {
-    /** The outdated translations, or null when no download site could be reached. */
+    /** The outdated translations, or null when no configured source could be reached. */
     suspend fun find(): List<TranslationUpdateCandidate>? {
         translationManager.reload(false)
         val installed = translationManager.downloadedTranslations().first()
-        val origins = translationManager.readDownloadSites().mapNotNull { siteOrigin(it) }.distinct()
         var reachable = false
         val candidates = installed.mapNotNull { translation ->
-            val remote = origins.firstNotNullOfOrNull { origin ->
-                runCatching { lastModified(usfmZipUrl(origin, translation.shortName)) }
-                    .onFailure { e -> Logger.withTag("TranslationUpdates").w(e) { "Failed to check ${translation.shortName} at $origin" } }
+            val remote = sources.firstNotNullOfOrNull { source ->
+                val url = source.downloadUrl(translation.shortName)
+                runCatching { lastModified(url) }
+                    .onFailure { e -> Logger.withTag("TranslationUpdates").w(e) { "Failed to check ${translation.shortName} at $url" } }
                     .getOrNull()?.also { reachable = true }
             }
             val status = updateStatus(versions.installed(translation.shortName), remote)

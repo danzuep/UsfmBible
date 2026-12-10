@@ -43,7 +43,7 @@ class MetadataDao(sqliteHelper: SQLiteOpenHelper) {
         const val KEY_RUBY_ON = "rubyOn"
         const val KEY_DATA_POLICY = "dataPolicy"
         const val KEY_TRANSLATION_LIST_REFRESH_TIMESTAMP = "translationListRefreshTimestamp"
-        const val KEY_DOWNLOAD_SITES = "downloadSites"
+        const val KEY_DOWNLOAD_LINKS = "downloadLinks"
         const val KEY_BOOKMARKS_SORT_ORDER = "bookmarksSortOrder"
         const val KEY_HIGHLIGHTS_SORT_ORDER = "highlightsSortOrder"
         const val KEY_NOTES_SORT_ORDER = "notesSortOrder"

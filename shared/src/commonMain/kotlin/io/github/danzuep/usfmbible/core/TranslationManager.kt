@@ -29,10 +29,10 @@ class TranslationManager(private val translationRepository: TranslationRepositor
         translationRepository.reload(forceRefresh)
     }
 
-    suspend fun readDownloadSites(): List<String> = translationRepository.readDownloadSites()
+    suspend fun readDownloadLinks(): List<String> = translationRepository.readDownloadLinks()
 
-    suspend fun saveDownloadSites(sites: List<String>) {
-        translationRepository.saveDownloadSites(sites)
+    suspend fun saveDownloadLinks(links: List<String>) {
+        translationRepository.saveDownloadLinks(links)
     }
 
     fun downloadTranslation(translationToDownload: TranslationInfo): Flow<Int> = translationRepository.downloadTranslation(translationToDownload)

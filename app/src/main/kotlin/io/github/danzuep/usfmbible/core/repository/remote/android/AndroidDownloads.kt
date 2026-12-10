@@ -24,9 +24,12 @@ import android.net.NetworkCapabilities
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.repository.remote.NetworkPolicy
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalog
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalogFormat
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationTableRow
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationUpdateScheduler
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationVersions
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationSourceConfiguration
+import io.github.danzuep.usfmbible.core.repository.remote.parseTranslationConfiguration
 import io.github.danzuep.usfmbible.core.repository.remote.parseTranslationCsv
 import io.github.danzuep.usfmbible.translations.TranslationUpdateJobService
 import java.util.concurrent.ConcurrentHashMap
@@ -43,12 +46,23 @@ class AndroidNetworkPolicy(context: Context, private val settings: suspend () ->
     }
 }
 
-/** The bundled `translations.csv`, parsed once per page URL and kept for the life of the process. */
+/** The bundled translation configuration and CSV catalog, parsed once and kept for the life of the process. */
 class AssetTranslationCatalog(private val context: Context) : TranslationCatalog {
-    override fun rows(pageUrl: String): List<TranslationTableRow> =
-        rowsByPageUrl.getOrPut(pageUrl) {
-            parseTranslationCsv(context.assets.open("translations.csv").use { it.readBytes().toString(Charsets.UTF_8) }, pageUrl)
-        }
+    private val configuration by lazy {
+        parseTranslationConfiguration(context.assets.open("translation-sources.yaml").use { it.readBytes().toString(Charsets.UTF_8) })
+    }
+    private val csv by lazy { context.assets.open("translations.csv").use { it.readBytes().toString(Charsets.UTF_8) } }
+
+    override fun sources(): List<TranslationSourceConfiguration> = configuration.sources
+
+    override fun downloadLinks(): List<String> = configuration.downloadLinks
+
+    override fun rows(pageUrl: String): List<TranslationTableRow> = rowsByPageUrl.getOrPut(pageUrl) {
+        val source = sources().firstOrNull { it.pageUrl == pageUrl }
+            ?: throw IllegalArgumentException("No translation source is configured for $pageUrl")
+        require(source.catalog == TranslationCatalogFormat.CSV) { "The configured catalog at $pageUrl is not a CSV asset" }
+        parseTranslationCsv(csv, pageUrl, source.filterRedistributable, source.filterDownloadable)
+    }
 
     private companion object {
         val rowsByPageUrl = ConcurrentHashMap<String, List<TranslationTableRow>>()

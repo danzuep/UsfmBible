@@ -12,6 +12,7 @@ import io.github.danzuep.usfmbible.ui.TextSizes
 import io.github.danzuep.usfmbible.ui.getPrimaryTextSize
 import io.github.danzuep.usfmbible.ui.getSecondaryTextSize
 import io.github.danzuep.usfmbible.utils.appVersionName
+import java.io.File
 import kotlin.math.roundToInt
 import io.github.danzuep.usfmbible.ui.StringKey
 import io.github.danzuep.usfmbible.ui.StringResolver
@@ -35,7 +36,12 @@ class AndroidStringResolver(private val application: Application) : StringResolv
 
 class AndroidDocumentReader(private val application: Application) : DocumentReader, DocumentWriter {
     override fun readBytes(ref: String, limit: Int): ByteArray {
-        val stream = requireNotNull(application.contentResolver.openInputStream(Uri.parse(ref))) { "Cannot open $ref" }
+        val uri = Uri.parse(ref)
+        val stream = if (uri.scheme == "file") {
+            File(requireNotNull(uri.path) { "Cannot open $ref" }).inputStream()
+        } else {
+            requireNotNull(application.contentResolver.openInputStream(uri)) { "Cannot open $ref" }
+        }
         return stream.use { if (limit == Int.MAX_VALUE) it.readBytes() else it.readNBytes(limit) }
     }
 

@@ -71,7 +71,7 @@ Tap a verse to select it and bring up its actions (highlight, share, bookmark, c
 
 Select a verse and choose Listen to read aloud, following the highlighted verse as playback continues. The speech menu offers speeds up to 5x; actual speed depends on the Android TTS engine and may be limited by it. Media controls can pause or move between chapters. The chapter progress bar and elapsed / total time are estimates, not a seek control.
 
-The other translations can be downloaded in the app from [eBible.org](https://ebible.org/download.php), or from download sites you add yourself. See the [full list](docs/TRANSLATIONS.md). The app interface is available in several languages, see [localization](docs/LOCALIZATION.md). Recent changes are in the [changelog](docs/CHANGELOG.md). Report bugs or request features on the [issue tracker](https://github.com/danzuep/UsfmBible/issues).
+The other translations can be downloaded in the app from [eBible.org](https://ebible.org/download.php). Supplemental USFM resources can be downloaded from editable ZIP links in the Translations menu. See the [full list](docs/TRANSLATIONS.md). The app interface is available in several languages, see [localization](docs/LOCALIZATION.md). Recent changes are in the [changelog](docs/CHANGELOG.md). Report bugs or request features on the [issue tracker](https://github.com/danzuep/UsfmBible/issues).
 
 To study the original texts, see [Macula Scripta](https://danzuep.github.io/MaculaScripta/), which shows the Bible in its original languages (Hebrew, Aramaic and Greek).
 

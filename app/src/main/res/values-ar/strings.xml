@@ -10,5 +10,4 @@
     <string name="hint_upload_short_name">الاختصار، مثل SVD (حروف وأرقام)</string>
     <string name="hint_upload_language">رمز اللغة، مثل en أو cmn أو es</string>
     <string name="dialog_message_failed_to_upload">تعذّرت قراءة كتاب مقدس من الملف. يجب أن يكون ملف zip لأسفار USFM (‏.usfm أو .sfm) وألا يكون الاختصار مستخدمًا.</string>
-    <string name="dialog_message_download_sites">عنوان ويب واحد في كل سطر، مثل https://ebible.org/download.php. اتركه فارغًا لاستخدام الافتراضي.</string>
 </resources>
