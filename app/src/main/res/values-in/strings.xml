@@ -10,5 +10,4 @@
     <string name="hint_upload_short_name">Singkatan, mis. TB (huruf dan angka)</string>
     <string name="hint_upload_language">Kode bahasa, mis. en, cmn atau es</string>
     <string name="dialog_message_failed_to_upload">Tidak dapat membaca Alkitab dari berkas. Berkas harus berupa zip kitab USFM (.usfm atau .sfm), dan singkatannya tidak boleh dipakai oleh terjemahan yang terpasang.</string>
-    <string name="dialog_message_download_sites">Satu alamat web per baris, mis. https://ebible.org/download.php. Kosongkan untuk memakai bawaan.</string>
 </resources>

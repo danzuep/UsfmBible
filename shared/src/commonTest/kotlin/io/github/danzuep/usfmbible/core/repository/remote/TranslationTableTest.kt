@@ -18,7 +18,6 @@ package io.github.danzuep.usfmbible.core.repository.remote
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class TranslationTableTest {
     private val html = """
@@ -60,12 +59,13 @@ class TranslationTableTest {
             "eng,eng-private,English,English,,ebible.org,Private Bible,,False,True,Private Bible,ltr\r\n" +
             "eng,eng-unavailable,English,English,,ebible.org,Unavailable Bible,,True,False,Unavailable Bible,ltr\r\n"
 
-        val rows = parseTranslationCsv(csv, "https://ebible.org/download.php")
+        val rows = parseTranslationCsv(csv, "https://ebible.org/download.php", true, true)
         assertEquals(listOf("eng-web"), rows.map { it.id })
         assertEquals("World English Bible, Expanded", rows[0].vernacularTitle)
         assertEquals("WEB, Expanded", rows[0].englishTitle)
         assertEquals("ltr", rows[0].textDirection)
         assertEquals("https://ebible.org/details.php?id=eng-web", rows[0].detailsHref)
+        assertEquals(3, parseTranslationCsv(csv, "https://ebible.org/download.php", false, false).size)
     }
 
     @Test
@@ -75,7 +75,7 @@ class TranslationTableTest {
             "eng","engbsb","English","English","","ebible.org","Berean Standard Bible","The Holy Bible in English: Berean Standard Bible","True","public domain","2026-10-30","http://ebible.org/engbsb/","39","929","23145","27","260","7941","0","0","0","ENGBSB","True","http://eBible.org/study/?v1=GN1_1&w1=bible&t1=local%3A","engbsb2020eb","","ltr","True","DejaVu Serif","English Berean Standard Bible","","Latin","2026-10-30"
         """.trimIndent()
 
-        val row = parseTranslationCsv(csv, "https://ebible.org/download.php").single()
+        val row = parseTranslationCsv(csv, "https://ebible.org/download.php", true, true).single()
 
         assertEquals(
             TranslationTableRow(
@@ -120,7 +120,7 @@ class TranslationTableTest {
         val rows = parseTranslationCsv(
             "translationId,languageName,languageNameInEnglish,dialect,title,shortTitle,Redistributable\n" +
                 "zzzsbl,\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac,Greek,Ancient,x,SBL Greek NT,True\n",
-            "https://ebible.org/download.php"
+            "https://ebible.org/download.php", true, true
         )
         assertEquals("zzz", rows[0].toRemoteTranslationInfo().language)
     }
@@ -130,7 +130,7 @@ class TranslationTableTest {
         val rows = parseTranslationCsv(
             "translationId,languageCode,Redistributable\n" +
                 "engbsb,cmn,True\n",
-            "https://ebible.org/download.php"
+            "https://ebible.org/download.php", true, true
         )
         assertEquals("cmn", rows[0].toRemoteTranslationInfo().language)
     }
@@ -140,16 +140,74 @@ class TranslationTableTest {
         val rows = parseTranslationCsv(
             "translationId,Redistributable\n" +
                 "123456,True\n",
-            "https://ebible.org/download.php"
+            "https://ebible.org/download.php", true, true
         )
         assertEquals("123456", rows[0].toRemoteTranslationInfo().language)
     }
 
     @Test
-    fun `test siteOrigin() and usfmZipUrl()`() {
-        assertEquals("https://ebible.org", siteOrigin("https://ebible.org/download.php"))
-        assertNull(siteOrigin("not a url"))
-        assertNull(siteOrigin("ftp://example.com/a"))
-        assertEquals("https://ebible.org/Scriptures/eng-web_usfm.zip", usfmZipUrl("https://ebible.org", "eng_web"))
+    fun `test parseTranslationConfiguration`() {
+        val configuration = parseTranslationConfiguration(
+            """
+                sources:
+                  - pageUrl: https://ebible.org/download.php
+                    catalog: csv
+                    filterRedistributable: true
+                    filterDownloadable: false
+                    downloadUrlPrefix: https://ebible.org/Scriptures/
+                    downloadUrlSuffix: _usfm.zip
+                  - pageUrl: https://example.org/translations
+                    catalog: html
+                    filterRedistributable: false
+                    filterDownloadable: true
+                    downloadUrlPrefix: https://example.org/files/
+                    downloadUrlSuffix: .zip
+                downloadLinks:
+                  - https://example.org/bible.zip
+            """.trimIndent()
+        )
+        assertEquals(
+            listOf(
+                TranslationSourceConfiguration(
+                    "https://ebible.org/download.php",
+                    TranslationCatalogFormat.CSV,
+                    true,
+                    false,
+                    "https://ebible.org/Scriptures/",
+                    "_usfm.zip",
+                ),
+                TranslationSourceConfiguration(
+                    "https://example.org/translations",
+                    TranslationCatalogFormat.HTML,
+                    false,
+                    true,
+                    "https://example.org/files/",
+                    ".zip",
+                ),
+            ),
+            configuration.sources,
+        )
+        assertEquals("https://ebible.org/Scriptures/eng-web_usfm.zip", configuration.sources.first().downloadUrl("eng_web"))
+        assertEquals(listOf("https://example.org/bible.zip"), configuration.downloadLinks)
     }
+
+    @Test
+    fun `test parseTranslationConfiguration rejects missing filters`() {
+        val error = kotlin.runCatching {
+            parseTranslationConfiguration(
+                """
+                    sources:
+                      - pageUrl: https://ebible.org/download.php
+                        catalog: csv
+                        filterRedistributable: true
+                        downloadUrlPrefix: https://ebible.org/Scriptures/
+                        downloadUrlSuffix: _usfm.zip
+                    downloadLinks:
+                      - https://example.org/bible.zip
+                """.trimIndent()
+            )
+        }.exceptionOrNull()
+        kotlin.test.assertIs<IllegalArgumentException>(error)
+    }
+
 }

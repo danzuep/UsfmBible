@@ -17,7 +17,6 @@
 
 package io.github.danzuep.usfmbible.core.repository
 
-import io.github.danzuep.usfmbible.core.repository.remote.DEFAULT_DOWNLOAD_SITE
 import java.io.IOException
 import kotlin.test.assertFailsWith
 import io.mockk.coEvery
@@ -54,7 +53,6 @@ class TranslationRepositoryTest : BaseUnitTest() {
         super.setup()
 
         localTranslationStorage = mockk()
-        coEvery { localTranslationStorage.readDownloadSites() } returns emptyList()
         coEvery { localTranslationStorage.readTranslations() } returns emptyList()
         coEvery { localTranslationStorage.installPrebuiltTranslations() } returns false
 
@@ -227,7 +225,7 @@ class TranslationRepositoryTest : BaseUnitTest() {
     fun `test readTranslationsFromBackend()`() = runTest {
         coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
         coEvery { localTranslationStorage.replaceTranslations(any()) } returns Unit
-        coEvery { remoteTranslationService.fetchTranslations(listOf(DEFAULT_DOWNLOAD_SITE)) } returns listOf(
+        coEvery { remoteTranslationService.fetchTranslations() } returns listOf(
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.cuvTranslationInfo)
         )
@@ -241,13 +239,13 @@ class TranslationRepositoryTest : BaseUnitTest() {
             localTranslationStorage.replaceTranslations(listOf(MockContents.kjvDownloadedTranslationInfo, MockContents.cuvTranslationInfo))
             localTranslationStorage.saveTranslationListRefreshTimestamp(12345L)
 
-            remoteTranslationService.fetchTranslations(listOf(DEFAULT_DOWNLOAD_SITE))
+            remoteTranslationService.fetchTranslations()
         }
     }
 
     @Test
     fun `test readTranslationsFromBackend() with empty list`() = runTest {
-        coEvery { remoteTranslationService.fetchTranslations(listOf(DEFAULT_DOWNLOAD_SITE)) } returns emptyList()
+        coEvery { remoteTranslationService.fetchTranslations() } returns emptyList()
 
         val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(currentTimeMillis = 12345L), testScope)
         assertFailsWith<IOException> { translationRepository.readTranslationsFromBackend() }
@@ -262,7 +260,7 @@ class TranslationRepositoryTest : BaseUnitTest() {
         coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
         coEvery { localTranslationStorage.replaceTranslations(any()) } returns Unit
         coEvery { localTranslationStorage.saveTranslationListRefreshTimestamp(any()) } returns Unit
-        coEvery { remoteTranslationService.fetchTranslations(listOf(DEFAULT_DOWNLOAD_SITE)) } returns listOf(
+        coEvery { remoteTranslationService.fetchTranslations() } returns listOf(
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.cuvTranslationInfo)
         )
 
@@ -280,7 +278,7 @@ class TranslationRepositoryTest : BaseUnitTest() {
             localTranslationStorage.replaceTranslations(listOf(MockContents.kjvDownloadedTranslationInfo, MockContents.cuvTranslationInfo))
         } returns Unit
         coEvery { localTranslationStorage.saveTranslationListRefreshTimestamp(12345L) } throws RuntimeException("Random exception")
-        coEvery { remoteTranslationService.fetchTranslations(listOf(DEFAULT_DOWNLOAD_SITE)) } returns listOf(
+        coEvery { remoteTranslationService.fetchTranslations() } returns listOf(
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.cuvTranslationInfo)
         )
@@ -361,7 +359,7 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
         val channel = Channel<Int>()
         coEvery {
-            remoteTranslationService.fetchTranslation(channel, RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo), listOf(DEFAULT_DOWNLOAD_SITE))
+            remoteTranslationService.fetchTranslation(channel, RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo))
         } returns RemoteTranslation(
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
                 MockContents.kjvBookNames, MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap()

@@ -10,5 +10,4 @@
     <string name="hint_upload_short_name">Kısaltma, örn. KKYC (harf ve rakam)</string>
     <string name="hint_upload_language">Dil kodu, örn. en, cmn veya es</string>
     <string name="dialog_message_failed_to_upload">Dosyadan bir Kutsal Kitap okunamadı. USFM kitaplarının (.usfm veya .sfm) zip dosyası olmalı ve kısaltma yüklü bir çeviride kullanılmamalıdır.</string>
-    <string name="dialog_message_download_sites">Her satıra bir web adresi, örn. https://ebible.org/download.php. Varsayılanı kullanmak için boş bırakın.</string>
 </resources>

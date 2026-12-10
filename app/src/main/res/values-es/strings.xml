@@ -10,5 +10,4 @@
     <string name="hint_upload_short_name">Abreviatura, p. ej. RVR (letras y dígitos)</string>
     <string name="hint_upload_language">Código de idioma, p. ej. en, cmn o es</string>
     <string name="dialog_message_failed_to_upload">No se pudo leer una Biblia del archivo. Debe ser un zip de libros USFM (.usfm o .sfm) y la abreviatura no puede estar en uso.</string>
-    <string name="dialog_message_download_sites">Una dirección web por línea, por ejemplo https://ebible.org/download.php. Déjelo vacío para usar el valor predeterminado.</string>
 </resources>

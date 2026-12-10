@@ -150,7 +150,7 @@ class AndroidTranslationStorageTest : BaseSqliteTest() {
         context.deleteDatabase(AndroidDatabase.DATABASE_NAME)
         androidDatabase = AndroidDatabase(context)
         androidTranslationStorage = AndroidTranslationStorage(androidDatabase)
-        androidDatabase.metadataDao.save(MetadataDao.KEY_DOWNLOAD_SITES, "https://example.com")
+        androidDatabase.metadataDao.save(MetadataDao.KEY_DOWNLOAD_LINKS, "https://example.com/resource.zip")
 
         assertTrue(androidTranslationStorage.installPrebuiltTranslations(prebuilt))
         prebuilt.delete()
@@ -160,7 +160,7 @@ class AndroidTranslationStorageTest : BaseSqliteTest() {
         assertEquals(MockContents.kjvVerses, androidDatabase.translationDao.read(
                 MockContents.kjvShortName, MockContents.kjvVerses[0].verseIndex.bookIndex,
                 MockContents.kjvVerses[0].verseIndex.chapterIndex))
-        assertEquals(listOf("https://example.com"), androidTranslationStorage.readDownloadSites())
+        assertEquals(listOf("https://example.com/resource.zip"), androidTranslationStorage.readDownloadLinks())
     }
 
     @Test

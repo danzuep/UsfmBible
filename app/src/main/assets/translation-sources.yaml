@@ -1,0 +1,12 @@
+sources:
+  - pageUrl: https://ebible.org/download.php
+    catalog: csv
+    filterRedistributable: true
+    filterDownloadable: true
+    downloadUrlPrefix: https://ebible.org/Scriptures/
+    downloadUrlSuffix: _usfm.zip
+
+downloadLinks:
+  - https://github.com/danzuep/UsfmBible/releases/download/usfm-ruby-assets/grc_sbl-nt.zip
+  - https://github.com/danzuep/UsfmBible/releases/download/usfm-ruby-assets/hbo_wlc-ot.zip
+  - https://github.com/danzuep/UsfmBible/releases/download/usfm-ruby-assets/cmn_ncvt_zh-HK.zip

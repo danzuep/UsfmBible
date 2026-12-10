@@ -10,5 +10,4 @@
     <string name="hint_upload_short_name">略称（例：JCB、英数字）</string>
     <string name="hint_upload_language">言語コード（例：en、cmn、es）</string>
     <string name="dialog_message_failed_to_upload">ファイルから聖書を読み取れませんでした。USFM の書巻（.usfm または .sfm）の zip である必要があり、略称はインストール済みの訳と重複できません。</string>
-    <string name="dialog_message_download_sites">1 行に 1 つ Web アドレスを入力します（例：https://ebible.org/download.php）。空欄の場合は既定値を使います。</string>
 </resources>

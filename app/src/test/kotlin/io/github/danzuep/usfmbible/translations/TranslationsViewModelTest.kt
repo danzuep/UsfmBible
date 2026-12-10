@@ -19,6 +19,8 @@ package io.github.danzuep.usfmbible.translations
 
 import android.app.Application
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalog
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalogFormat
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationSourceConfiguration
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationTableRow
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -100,6 +102,10 @@ class TranslationsViewModelTest : BaseUnitTest() {
                     shortTitle = MockContents.msgTranslationInfo.name,
                 ),
             )
+            every { sources() } returns listOf(
+                TranslationSourceConfiguration("https://example.org/catalog.csv", TranslationCatalogFormat.CSV, true, true, "https://example.org/", ".zip")
+            )
+            every { downloadLinks() } returns listOf("https://example.org/resource.zip")
         }
 
         application = mockk()

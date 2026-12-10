@@ -26,7 +26,7 @@ class TranslationLanguageTest {
         val rows = parseTranslationCsv(
             "translationId,languageName,languageNameInEnglish,title,shortTitle,Redistributable\n" +
                 "eng-web,English,English,World English Bible,World English Bible & more,True\n",
-            "https://ebible.org/download.php"
+            "https://ebible.org/download.php", true, true
         )
         assertEquals(RemoteTranslationInfo("eng_web", "World English Bible & more", "eng", 0L), rows[0].toRemoteTranslationInfo())
     }

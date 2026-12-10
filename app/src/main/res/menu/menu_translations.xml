@@ -3,8 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
-        android:id="@+id/action_download_sites"
-        android:title="@string/action_download_sites"
+        android:id="@+id/action_download_links"
+        android:title="@string/action_download_links"
         app:showAsAction="never" />
 
     <item

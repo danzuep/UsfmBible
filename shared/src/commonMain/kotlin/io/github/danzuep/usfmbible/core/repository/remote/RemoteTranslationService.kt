@@ -38,10 +38,10 @@ data class RemoteTranslation(
 )
 
 interface RemoteTranslationService {
-    /** Builds the table of available translations from the download pages at [sites]; unreachable sites are skipped. */
-    suspend fun fetchTranslations(sites: List<String>): List<RemoteTranslationInfo>
+    /** Builds the table of available translations from the configured download pages; unreachable pages are skipped. */
+    suspend fun fetchTranslations(): List<RemoteTranslationInfo>
 
-    suspend fun fetchTranslation(downloadProgress: SendChannel<Int>, translationInfo: RemoteTranslationInfo, sites: List<String>): RemoteTranslation
+    suspend fun fetchTranslation(downloadProgress: SendChannel<Int>, translationInfo: RemoteTranslationInfo): RemoteTranslation
 
     /** Reads a translation from [content], the bytes of a USFM book or a zip of them, e.g. one picked by the user. */
     suspend fun readTranslation(translationInfo: RemoteTranslationInfo, content: ByteArray): RemoteTranslation

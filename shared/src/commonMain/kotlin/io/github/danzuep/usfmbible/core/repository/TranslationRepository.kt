@@ -32,7 +32,6 @@ import io.github.danzuep.usfmbible.core.provider.TimeSource
 import io.github.danzuep.usfmbible.core.repository.local.LocalTranslationStorage
 import io.github.danzuep.usfmbible.core.repository.remote.RemoteTranslationInfo
 import io.github.danzuep.usfmbible.core.repository.remote.RemoteTranslationService
-import io.github.danzuep.usfmbible.core.repository.remote.DEFAULT_DOWNLOAD_SITE
 import co.touchlab.kermit.Logger
 import io.github.danzuep.usfmbible.utils.IOException
 import io.github.danzuep.usfmbible.utils.synchronizedBlock
@@ -146,7 +145,7 @@ class TranslationRepository(
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     suspend fun readTranslationsFromBackend(): List<TranslationInfo> {
         Logger.withTag(TAG).i { "Start fetching translation list" }
-        val fetchedTranslations = remoteTranslationService.fetchTranslations(readDownloadSites())
+        val fetchedTranslations = remoteTranslationService.fetchTranslations()
         if (fetchedTranslations.isEmpty()) throw IOException("No translations found on the download sites")
         Logger.withTag(TAG).i { "Translation list downloaded" }
         val localTranslations = readTranslationsFromLocal()
@@ -180,10 +179,9 @@ class TranslationRepository(
         return translations
     }
 
-    suspend fun readDownloadSites(): List<String> =
-        localTranslationStorage.readDownloadSites().ifEmpty { listOf(DEFAULT_DOWNLOAD_SITE) }
+    suspend fun readDownloadLinks(): List<String> = localTranslationStorage.readDownloadLinks()
 
-    suspend fun saveDownloadSites(sites: List<String>) = localTranslationStorage.saveDownloadSites(sites)
+    suspend fun saveDownloadLinks(links: List<String>) = localTranslationStorage.saveDownloadLinks(links)
 
     suspend fun readTranslationsFromLocal(): List<TranslationInfo> = localTranslationStorage.readTranslations()
 
@@ -232,7 +230,7 @@ class TranslationRepository(
     suspend fun downloadTranslation(downloadProgressChannel: SendChannel<Int>, translationInfo: TranslationInfo) {
         Logger.withTag(TAG).i { "Start downloading translation - ${translationInfo.shortName}" }
         val toDownload = RemoteTranslationInfo.fromTranslationInfo(translationInfo)
-        val translation = remoteTranslationService.fetchTranslation(downloadProgressChannel, toDownload, readDownloadSites())
+        val translation = remoteTranslationService.fetchTranslation(downloadProgressChannel, toDownload)
         Logger.withTag(TAG).i { "Translation downloaded" }
         downloadProgressChannel.trySend(100)
 

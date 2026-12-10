@@ -134,7 +134,9 @@ open class AppContainer(protected val application: Application) {
     private val searchManager by lazy { SearchManager(bibleReadingRepository, bookmarkRepository, highlightRepository, noteRepository) }
     val settingsManager by lazy { SettingsManager(settingsRepository) }
     val translationManager by lazy { TranslationManager(translationRepository) }
-    val translationUpdateChecker by lazy { TranslationUpdateChecker(translationManager, translationVersions, ::fetchLastModified) }
+    val translationUpdateChecker by lazy {
+        TranslationUpdateChecker(translationManager, translationVersions, translationCatalog.sources(), ::fetchLastModified)
+    }
 
     /** Builds the view model of a screen; tests override this to hand out test doubles. */
     @Suppress("UNCHECKED_CAST")

@@ -45,12 +45,12 @@ class AndroidTranslationStorage(private val androidDatabase: AndroidDatabase, pr
         androidDatabase.metadataDao.read(MetadataDao.KEY_TRANSLATION_LIST_REFRESH_TIMESTAMP, "0").toLong()
     }
 
-    override suspend fun readDownloadSites(): List<String> = withContext(Dispatchers.IO) {
-        androidDatabase.metadataDao.read(MetadataDao.KEY_DOWNLOAD_SITES, "").lines().map { it.trim() }.filter { it.isNotEmpty() }
+    override suspend fun readDownloadLinks(): List<String> = withContext(Dispatchers.IO) {
+        androidDatabase.metadataDao.read(MetadataDao.KEY_DOWNLOAD_LINKS, "").lines().map { it.trim() }.filter { it.isNotEmpty() }
     }
 
-    override suspend fun saveDownloadSites(sites: List<String>) {
-        withContext(Dispatchers.IO) { androidDatabase.metadataDao.save(MetadataDao.KEY_DOWNLOAD_SITES, sites.joinToString("\n")) }
+    override suspend fun saveDownloadLinks(links: List<String>) {
+        withContext(Dispatchers.IO) { androidDatabase.metadataDao.save(MetadataDao.KEY_DOWNLOAD_LINKS, links.joinToString("\n")) }
     }
 
     override suspend fun saveTranslationListRefreshTimestamp(timestamp: Long) {
