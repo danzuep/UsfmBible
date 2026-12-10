@@ -17,6 +17,8 @@
 
 package io.github.danzuep.usfmbible.translations
 
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import io.mockk.clearMocks
 import io.mockk.every
@@ -56,6 +58,27 @@ class TranslationsActivityTest : BaseActivityTest() {
             onViewEvent(TranslationsAdapter.ViewEvent.SelectTranslation(MockContents.kjvDownloadedTranslationInfo))
 
             verify(exactly = 1) { viewModel.selectTranslation(MockContents.kjvDownloadedTranslationInfo) }
+        }
+    }
+
+    @Test
+    fun `download links dialog displays selectable zip filenames`() {
+        val links = listOf("https://example.org/grc_sbl-nt.zip")
+        every { viewModel.readDownloadLinks(any()) } answers {
+            firstArg<(List<String>) -> Unit>().invoke(links)
+        }
+
+        withActivity<TranslationsActivity> { activity ->
+            val method = TranslationsActivity::class.java.getDeclaredMethod("showDownloadLinksDialog")
+            method.isAccessible = true
+            method.invoke(activity)
+
+            val list = (ShadowDialog.getLatestDialog() as AlertDialog).listView
+            assertEquals(1, list.adapter.count)
+            assertEquals(
+                "grc_sbl-nt.zip",
+                list.adapter.getView(0, null, list).findViewById<TextView>(android.R.id.text1).text.toString(),
+            )
         }
     }
 

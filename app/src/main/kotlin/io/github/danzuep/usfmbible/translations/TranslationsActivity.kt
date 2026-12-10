@@ -25,18 +25,26 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.text.InputType
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.danzuep.usfmbible.Screen
@@ -46,6 +54,7 @@ import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 import io.github.danzuep.usfmbible.databinding.ActivityTranslationsBinding
 import io.github.danzuep.usfmbible.databinding.DialogUploadTranslationBinding
 import io.github.danzuep.usfmbible.infra.BaseActivity
+import io.github.danzuep.usfmbible.core.repository.remote.android.AndroidSupplementalDownloadStorage
 import io.github.danzuep.usfmbible.ui.ProgressDialog
 import io.github.danzuep.usfmbible.ui.dialog
 import io.github.danzuep.usfmbible.ui.fadeIn
@@ -55,11 +64,6 @@ import io.github.danzuep.usfmbible.ui.showCopyright
 import io.github.danzuep.usfmbible.ui.toast
 import io.github.danzuep.usfmbible.infra.viewModelOf
 import io.github.danzuep.usfmbible.container
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URI
-import java.net.URL
-import java.util.UUID
 
 class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, TranslationsViewModel.ViewAction, TranslationsViewModel.ViewState, TranslationsViewModel>() {
     companion object {
@@ -77,6 +81,8 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
 
     private var downloadTranslationDialog: ProgressDialog? = null
     private var removeTranslationDialog: AlertDialog? = null
+    private var supplementalDownloadJob: Job? = null
+    private val supplementalDownloads by lazy { AndroidSupplementalDownloadStorage(applicationContext) }
 
     override val viewModel: TranslationsViewModel by viewModelOf()
 
@@ -222,10 +228,35 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
 
     private fun showDownloadLinksDialog() {
         viewModel.readDownloadLinks { links ->
+            val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, links) {
+                private val primaryTextColor by lazy {
+                    val value = TypedValue()
+                    theme.resolveAttribute(android.R.attr.textColorPrimary, value, true)
+                    if (value.resourceId != 0) {
+                        ContextCompat.getColorStateList(this@TranslationsActivity, value.resourceId)?.defaultColor ?: value.data
+                    } else {
+                        value.data
+                    }
+                }
+
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val row = super.getView(position, convertView, parent)
+                    val label = row.findViewById<TextView>(android.R.id.text1)
+                    val url = getItem(position).orEmpty()
+                    label.text = supplementalDownloads.displayName(url)
+                    label.setTextColor(
+                        if (supplementalDownloads.isDownloaded(url)) {
+                            ContextCompat.getColor(this@TranslationsActivity, android.R.color.darker_gray)
+                        } else {
+                            primaryTextColor
+                        }
+                    )
+                    return row
+                }
+            }
             AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_title_download_links)
-                .setMessage(R.string.dialog_message_download_links)
-                .setItems(links.toTypedArray()) { _, index -> downloadSupplementalFile(links[index]) }
+                .setAdapter(adapter) { _, index -> downloadSupplementalFile(links[index]) }
                 .setNeutralButton(R.string.action_edit_download_links) { _, _ -> showEditDownloadLinksDialog(links) }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
@@ -237,7 +268,7 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             setHorizontallyScrolling(false)
             minLines = 3
-            setText(links.joinToString("\n"))
+            setText(links.joinToString("\n\n"))
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.dialog_title_download_links)
@@ -251,59 +282,49 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
     }
 
     private fun downloadSupplementalFile(url: String) {
-        val progress = indeterminateProgressDialog(R.string.dialog_title_downloading)
-        lifecycleScope.launch {
+        val progress = progressDialog(R.string.dialog_title_downloading, 100) {
+            supplementalDownloadJob?.cancel()
+        } ?: return
+        progress.setIsIndeterminate(true)
+        val job = lifecycleScope.launch {
             try {
-                val file = withContext(Dispatchers.IO) { downloadToCache(url) }
-                val uri = Uri.fromFile(file)
-                viewModel.readUsfmMetadata(uri.toString()) { metadata ->
-                    progress?.dismiss()
-                    if (isDestroyed) deleteCachedDownload(file) else showUploadTranslationDialog(uri, metadata, file)
+                val coroutineContext = currentCoroutineContext()
+                val result = withContext(Dispatchers.IO) {
+                    supplementalDownloads.download(
+                        url = url,
+                        onProgress = { downloaded, total ->
+                            runOnUiThread {
+                                progress.setIsIndeterminate(total <= 0L)
+                                if (total > 0L) progress.setProgress((downloaded * 100 / total).toInt().coerceIn(0, 100))
+                            }
+                        },
+                        ensureActive = { coroutineContext.ensureActive() },
+                    )
                 }
+                progress.setProgress(100)
+                val uri = Uri.fromFile(result.file)
+                viewModel.readUsfmMetadata(uri.toString()) { metadata ->
+                    progress.dismiss()
+                    if (!isDestroyed) showUploadTranslationDialog(uri, metadata)
+                }
+            } catch (_: CancellationException) {
+                progress.dismiss()
             } catch (e: Exception) {
-                progress?.dismiss()
-                dialog(
-                    cancelable = true,
-                    title = R.string.dialog_title_error,
-                    message = R.string.dialog_message_failed_to_download,
-                    onPositive = { _, _ -> },
-                    error = e,
-                )
+                progress.dismiss()
+                if (!isDestroyed) {
+                    dialog(
+                        cancelable = true,
+                        title = R.string.dialog_title_error,
+                        message = R.string.dialog_message_failed_to_download,
+                        onPositive = { _, _ -> },
+                        error = e,
+                    )
+                }
+            } finally {
+                supplementalDownloadJob = null
             }
         }
-    }
-
-    private fun downloadToCache(url: String): File {
-        val uri = URI(url)
-        require(uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true)) {
-            "Download links must use HTTP or HTTPS"
-        }
-        require(!uri.host.isNullOrBlank()) { "Download link must include a host" }
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 30_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-        }
-        val name = uri.path.substringAfterLast('/').takeIf { it.matches(Regex("[A-Za-z0-9._-]+")) } ?: "resource.zip"
-        val directory = File(cacheDir, "supplemental-${UUID.randomUUID()}")
-        check(directory.mkdir()) { "Could not create download cache directory" }
-        val file = File(directory, name)
-        try {
-            val response = connection.responseCode
-            check(response in 200..299) { "HTTP $response while downloading $url" }
-            connection.inputStream.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-            return file
-        } catch (e: Exception) {
-            deleteCachedDownload(file)
-            throw e
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun deleteCachedDownload(file: File) {
-        file.delete()
-        file.parentFile?.delete()
+        supplementalDownloadJob = job
     }
 
     /** Installs the opened file straight away if it names its translation and language, otherwise asks for them. */
@@ -325,7 +346,7 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
         cancelable = true, title = R.string.dialog_title_error, message = R.string.dialog_message_failed_to_upload, onPositive = { _, _ -> }, error = error,
     )
 
-    private fun showUploadTranslationDialog(uri: Uri, metadata: UsfmMetadata? = null, temporaryFile: File? = null) {
+    private fun showUploadTranslationDialog(uri: Uri, metadata: UsfmMetadata? = null) {
         val form = DialogUploadTranslationBinding.inflate(layoutInflater)
         val fileName = displayName(uri).orEmpty().substringBeforeLast('.')
         val guess = metadata ?: parseFileNameMetadata(fileName)
@@ -341,14 +362,12 @@ class TranslationsActivity : BaseActivity<ActivityTranslationsBinding, Translati
                 viewModel.uploadTranslation(
                     uri.toString(), form.uploadName.text.toString(), form.uploadShortName.text.toString().trim(), form.uploadLanguage.text.toString()
                 ) { successful, error ->
-                    temporaryFile?.let(::deleteCachedDownload)
                     progress?.dismiss()
                     if (successful) toast(R.string.toast_uploaded) else showUploadError(error)
                 }
             }
-            .setNegativeButton(android.R.string.cancel) { _, _ -> temporaryFile?.let(::deleteCachedDownload) }
+            .setNegativeButton(android.R.string.cancel, null)
             .show()
-        uploadDialog.setOnCancelListener { temporaryFile?.let(::deleteCachedDownload) }
 
         form.uploadShortName.doAfterTextChanged { text ->
             val typed = text.toString()
