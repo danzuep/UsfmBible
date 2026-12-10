@@ -114,7 +114,6 @@
     <string name="translation_detail_vernacular_title">文 📖</string>
     <string name="translation_detail_english_title">A 📖</string>
     <string name="dialog_title_download_links">@string/action_download_links</string>
-    <string name="dialog_message_download_links">Select a ZIP URL to download it. Use Edit links to change the list.</string>
     <string name="dialog_message_edit_download_links">Enter one ZIP URL per line. Leave empty to restore the default links.</string>
     <string name="dialog_technical_details">Technical details</string>
     <string name="dialog_title_error">⚠</string>

@@ -32,6 +32,9 @@ For reader instrumentation, seed and inspect position through the app's singleto
 
 - Prefer the fluent test builders in `shared/src/commonMain/.../testing` (`CoreVerse`, `CoreReader`, `CoreSettings`, and `CoreTranslations`) over hand-built fixtures.
 - `CoreReader` can navigate books, chapters, and verses, scroll, and swipe.
+- Reader instrumentation tests share the app's singleton repository and translation manager. Reset the expected translation and reading position in each test's setup, especially after registering synthetic translations, so test execution order cannot leak state into later tests.
+- A JUnit `@Before` method using `runBlocking` must explicitly return `Unit` (for example, `runBlocking<Unit>`) or JUnit rejects the test class.
+- For reader visibility regressions, assert the rendered verse is fully inside the list's globally visible viewport as well as checking scrollability; reaching the RecyclerView's content end alone does not prove that content is not clipped by system bars or overlays. Exercise a book-ending verse before the Bible's final book to catch assumptions that only work at the absolute end.
 - `BaseUnitTest` cancels its shared coroutine scope during teardown; cancel any additional test scopes too.
 - Keep Robolectric at 4.16.1; 4.17 failed CI on JDK 25.
 
