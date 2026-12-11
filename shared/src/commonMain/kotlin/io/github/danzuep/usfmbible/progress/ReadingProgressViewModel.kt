@@ -20,11 +20,11 @@ package io.github.danzuep.usfmbible.progress
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import io.github.danzuep.usfmbible.core.Bible
-import io.github.danzuep.usfmbible.core.BibleReadingManager
+import io.github.danzuep.usfmbible.core.BibleReadingOperations
 import io.github.danzuep.usfmbible.core.ReadingProgress
-import io.github.danzuep.usfmbible.core.ReadingProgressManager
+import io.github.danzuep.usfmbible.core.ReadingProgressOperations
 import io.github.danzuep.usfmbible.core.Settings
-import io.github.danzuep.usfmbible.core.SettingsManager
+import io.github.danzuep.usfmbible.core.SettingsOperations
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 import io.github.danzuep.usfmbible.infra.BaseViewModel
@@ -32,9 +32,9 @@ import io.github.danzuep.usfmbible.utils.firstNotEmpty
 import co.touchlab.kermit.Logger
 
 class ReadingProgressViewModel(
-    private val bibleReadingManager: BibleReadingManager,
-    private val readingProgressManager: ReadingProgressManager,
-    private val settingsManager: SettingsManager,
+    private val bibleReadingManager: BibleReadingOperations,
+    private val readingProgressManager: ReadingProgressOperations,
+    private val settingsManager: SettingsOperations,
     private val coroutineDispatcherProvider: CoroutineDispatcherProvider
 ) : BaseViewModel<ReadingProgressViewModel.ViewAction, ReadingProgressViewModel.ViewState>(
     initialViewState = ViewState(
