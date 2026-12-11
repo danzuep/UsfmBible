@@ -17,12 +17,11 @@
 
 package io.github.danzuep.usfmbible.core.repository.remote
 
-import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
-class RemoteTranslationInfoTest : BaseUnitTest() {
+class RemoteTranslationInfoTest {
     @Test
     fun testFromTranslationInfo() {
         val expected = MockContents.kjvRemoteTranslationInfo

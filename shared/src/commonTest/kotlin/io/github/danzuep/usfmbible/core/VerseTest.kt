@@ -17,12 +17,11 @@
 
 package io.github.danzuep.usfmbible.core
 
-import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class VerseTest : BaseUnitTest() {
+class VerseTest {
     @Test
     fun `test valid Verse_Text`() {
         assertTrue(Verse.Text("translationShortName", "").isValid())

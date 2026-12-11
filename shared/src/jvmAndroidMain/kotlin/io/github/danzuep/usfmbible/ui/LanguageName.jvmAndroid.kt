@@ -21,25 +21,17 @@ import java.util.Locale
 
 actual fun languageDisplayName(language: String): String {
     val code = language.split("_")[0]
-    return Locale.forLanguageTag(code).displayLanguage.ifEmpty { code }
+    val fallbackCode = languageNameFallbackCode(code)
+    return Locale.forLanguageTag(fallbackCode).displayLanguage.ifEmpty { fallbackCode }
 }
 
 actual fun languageDisplayNameWithNative(language: String): String {
     val code = language.split("_")[0]
     val english = languageDisplayName(code)
-    val locale = Locale.forLanguageTag(code)
+    val locale = Locale.forLanguageTag(languageNameFallbackCode(code))
     val native = locale.getDisplayLanguage(locale)
     return if (native.isEmpty() || native == english) english else "$english ($native)"
 }
-
-/** Languages that eBible.org lists under a more specific code than the one the system uses (e.g. `zh` for `cmn` or `yue`). */
-private val RELATED_LANGUAGES = mapOf(
-    "zho" to setOf("cmn", "yue", "wuu", "hak", "nan", "gan", "hsn", "cdo"),
-    "ara" to setOf("arb", "arz", "apd", "ary", "acm"),
-    "msa" to setOf("zsm", "ind"),
-    "fas" to setOf("pes", "prs"),
-    "swa" to setOf("swh"),
-)
 
 private fun iso3(code: String): String? = if (code.length == 3) code.lowercase() else runCatching { Locale.forLanguageTag(code).isO3Language }.getOrNull()?.ifEmpty { null }
 
@@ -49,7 +41,7 @@ fun languageMatchesLocale(language: String, locale: Locale = Locale.getDefault()
     val user = iso3(locale.language) ?: return false
     if (code == user) return true
     // The bibliographic and terminological codes differ for some languages, e.g. `zho` and `chi`.
-    return RELATED_LANGUAGES.any { (macro, members) -> (user == macro || user in members) && (code == macro || code in members) }
+    return areRelatedLanguages(user, code)
 }
 
 actual fun languageMatchesUserLocale(language: String): Boolean = languageMatchesLocale(language)
