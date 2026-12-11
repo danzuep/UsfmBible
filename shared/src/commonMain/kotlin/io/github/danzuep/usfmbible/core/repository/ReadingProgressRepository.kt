@@ -20,14 +20,22 @@ package io.github.danzuep.usfmbible.core.repository
 import io.github.danzuep.usfmbible.core.ReadingProgress
 import io.github.danzuep.usfmbible.core.repository.local.LocalReadingProgressStorage
 
-class ReadingProgressRepository(private val localReadingProgressStorage: LocalReadingProgressStorage) {
-    suspend fun trackReadingProgress(bookIndex: Int, chapterIndex: Int, timeSpentInMills: Long, timestamp: Long) {
+interface ReadingProgressRepositoryOperations {
+    suspend fun trackReadingProgress(bookIndex: Int, chapterIndex: Int, timeSpentInMills: Long, timestamp: Long)
+
+    suspend fun read(): ReadingProgress
+
+    suspend fun save(readingProgress: ReadingProgress)
+}
+
+class ReadingProgressRepository(private val localReadingProgressStorage: LocalReadingProgressStorage) : ReadingProgressRepositoryOperations {
+    override suspend fun trackReadingProgress(bookIndex: Int, chapterIndex: Int, timeSpentInMills: Long, timestamp: Long) {
         localReadingProgressStorage.trackReadingProgress(bookIndex, chapterIndex, timeSpentInMills, timestamp)
     }
 
-    suspend fun read(): ReadingProgress = localReadingProgressStorage.read()
+    override suspend fun read(): ReadingProgress = localReadingProgressStorage.read()
 
-    suspend fun save(readingProgress: ReadingProgress) {
+    override suspend fun save(readingProgress: ReadingProgress) {
         localReadingProgressStorage.save(readingProgress)
     }
 }

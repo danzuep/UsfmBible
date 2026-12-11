@@ -14,15 +14,20 @@ Run local Gradle checks when the JDK 25 toolchain and Android SDK are available:
 
 ```text
 ./gradlew :shared:jvmTest
-./gradlew testDebugUnitTest assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew assembleDebug
+./gradlew connectedDebugAndroidTest # with an emulator available
+./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64 # on macOS
 ```
 
-Shared logic belongs in `shared/src/commonMain` with tests in `shared/src/commonTest`. Keep Android-specific behavior thin and cover it with focused Robolectric or instrumented tests.
+Shared logic belongs in `shared/src/commonMain` with tests in `shared/src/commonTest`. Keep Android-specific behavior thin and cover it with focused instrumentation tests.
+Use Mokkery for common-test interface doubles and Turbine for Flow assertions; prefer fakes when the dependency is a concrete platform-independent class.
+App host tests live in `app/src/androidUnitTest` and run through Gradle's `test` source set; keep Robolectric confined to this host-test configuration for tests that directly exercise Android SDK classes. Tests that require real device behavior belong in `app/src/androidTest`.
 
 Use GitHub Actions if the local environment lacks the SDK or cannot resolve Android dependencies; do not spend time installing SDKs or configuring mirrors:
 
 - `Shared tests` runs for changes under `shared/`.
-- `Android CI` builds the app and runs unit tests for `app/`, Gradle, or workflow changes.
+- `Android CI` runs app host tests, builds the app, and runs instrumentation tests for `app/`, Gradle, or workflow changes.
 - Emulator smoke and instrumented tests: `gh workflow run smoke-test.yml --ref <branch>`. The workflow accepts `test_class` to target instrumented tests; artifacts include `instrumented-results` and `smoke-results`.
 - Check runs with `gh pr checks <number>` or `gh run list --branch <branch>`. Failed Android CI uploads `test-reports`; use `gh run view <id> --log-failed` and `gh run download <id> -n test-reports`.
 
@@ -36,7 +41,6 @@ For reader instrumentation, seed and inspect position through the app's singleto
 - A JUnit `@Before` method using `runBlocking` must explicitly return `Unit` (for example, `runBlocking<Unit>`) or JUnit rejects the test class.
 - For reader visibility regressions, assert the rendered verse is fully inside the list's globally visible viewport as well as checking scrollability; reaching the RecyclerView's content end alone does not prove that content is not clipped by system bars or overlays. Exercise a book-ending verse before the Bible's final book to catch assumptions that only work at the absolute end.
 - `BaseUnitTest` cancels its shared coroutine scope during teardown; cancel any additional test scopes too.
-- Keep Robolectric at 4.16.1; 4.17 failed CI on JDK 25.
 
 ## Repository workflow
 

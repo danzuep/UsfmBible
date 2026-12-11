@@ -130,7 +130,7 @@ open class AppContainer(protected val application: Application) {
     private val bookmarkManager by lazy { VerseAnnotationManager(bookmarkRepository) }
     private val highlightManager by lazy { VerseAnnotationManager(highlightRepository) }
     private val noteManager by lazy { VerseAnnotationManager(noteRepository) }
-    val readingProgressManager by lazy { ReadingProgressManager(bibleReadingRepository, readingProgressRepository, timeProvider, appScope) }
+    val readingProgressManager by lazy { ReadingProgressManager(bibleReadingManager, readingProgressRepository, timeProvider, appScope) }
     private val searchManager by lazy { SearchManager(bibleReadingRepository, bookmarkRepository, highlightRepository, noteRepository) }
     val settingsManager by lazy { SettingsManager(settingsRepository) }
     val translationManager by lazy { TranslationManager(translationRepository) }

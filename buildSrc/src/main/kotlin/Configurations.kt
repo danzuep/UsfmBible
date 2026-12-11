@@ -75,13 +75,16 @@ object Versions {
             const val core = "1.5.0"
             const val junit = "1.1.4"
             const val runner = "1.5.2"
+            const val espresso = "3.5.1"
         }
     }
 
     const val kermit = "2.2.0"
     const val materialComponent = "1.12.0"
     const val mockk = "1.14.11"
+    const val mokkery = "3.3.0"
     const val robolectric = "4.16.1"
+    const val turbine = "1.2.1"
 }
 
 object Dependencies {
@@ -97,6 +100,7 @@ object Dependencies {
 
         const val test = "org.jetbrains.kotlin:kotlin-test-junit:${Versions.Kotlin.core}"
         const val coroutinesTest = "org.jetbrains.kotlinx:kotlinx-coroutines-test:${Versions.Kotlin.coroutines}"
+        const val turbine = "app.cash.turbine:turbine:${Versions.turbine}"
 
         object Multiplatform {
             const val plugin = "org.jetbrains.kotlin.multiplatform"
@@ -136,6 +140,8 @@ object Dependencies {
             const val core = "androidx.test:core:${Versions.AndroidX.Test.core}"
             const val junit = "androidx.test.ext:junit:${Versions.AndroidX.Test.junit}"
             const val runner = "androidx.test:runner:${Versions.AndroidX.Test.runner}"
+            const val espresso = "androidx.test.espresso:espresso-core:${Versions.AndroidX.Test.espresso}"
+            const val espressoIntents = "androidx.test.espresso:espresso-intents:${Versions.AndroidX.Test.espresso}"
         }
     }
 
@@ -144,5 +150,6 @@ object Dependencies {
     const val materialComponent = "com.google.android.material:material:${Versions.materialComponent}"
 
     const val mockk = "io.mockk:mockk:${Versions.mockk}"
+    const val mokkery = "dev.mokkery:mokkery-core:${Versions.mokkery}"
     const val robolectric = "org.robolectric:robolectric:${Versions.robolectric}"
 }

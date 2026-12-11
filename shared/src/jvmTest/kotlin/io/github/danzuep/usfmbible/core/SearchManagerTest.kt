@@ -17,55 +17,57 @@
 
 package io.github.danzuep.usfmbible.core
 
-import io.mockk.coEvery
-import io.mockk.every
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import io.github.danzuep.usfmbible.core.repository.BibleReadingRepository
-import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepository
+import io.github.danzuep.usfmbible.core.repository.BibleReadingRepositoryOperations
+import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepositoryOperations
 import io.github.danzuep.usfmbible.core.repository.remote.BOOK_CODES
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
 import kotlin.test.*
 
 class SearchManagerTest : BaseUnitTest() {
-    private lateinit var bibleReadingRepository: BibleReadingRepository
-    private lateinit var bookmarkRepository: VerseAnnotationRepository<Bookmark>
-    private lateinit var highlightRepository: VerseAnnotationRepository<Highlight>
-    private lateinit var noteRepository: VerseAnnotationRepository<Note>
+    private lateinit var bibleReadingRepository: BibleReadingRepositoryOperations
+    private lateinit var bookmarkRepository: VerseAnnotationRepositoryOperations<Bookmark>
+    private lateinit var highlightRepository: VerseAnnotationRepositoryOperations<Highlight>
+    private lateinit var noteRepository: VerseAnnotationRepositoryOperations<Note>
     private lateinit var searchManager: SearchManager
 
     @BeforeTest
     override fun setup() {
         super.setup()
 
-        bibleReadingRepository = mockk()
+        bibleReadingRepository = mock()
         every { bibleReadingRepository.currentTranslation } returns flowOf(MockContents.kjvShortName)
-        coEvery { bibleReadingRepository.readBookNames(any()) } returns MockContents.kjvBookNames
-        coEvery { bibleReadingRepository.readBookShortNames(any()) } returns MockContents.kjvBookShortNames
-        coEvery { bibleReadingRepository.readVerses(any(), any()) } returns emptyMap()
-        coEvery { bibleReadingRepository.search(any()) } returns emptyList()
+        everySuspend { bibleReadingRepository.readBookNames(any()) } returns MockContents.kjvBookNames
+        everySuspend { bibleReadingRepository.readBookShortNames(any()) } returns MockContents.kjvBookShortNames
+        everySuspend { bibleReadingRepository.readVerses(any(), any()) } returns emptyMap()
+        everySuspend { bibleReadingRepository.search(any()) } returns emptyList()
 
-        bookmarkRepository = mockk()
-        coEvery { bookmarkRepository.read(Constants.SORT_BY_BOOK) } returns emptyList()
+        bookmarkRepository = mock()
+        everySuspend { bookmarkRepository.read(Constants.SORT_BY_BOOK) } returns emptyList()
 
-        highlightRepository = mockk()
-        coEvery { highlightRepository.read(Constants.SORT_BY_BOOK) } returns emptyList()
+        highlightRepository = mock()
+        everySuspend { highlightRepository.read(Constants.SORT_BY_BOOK) } returns emptyList()
 
-        noteRepository = mockk()
-        coEvery { noteRepository.search(any()) } returns emptyList()
+        noteRepository = mock()
+        everySuspend { noteRepository.search(any()) } returns emptyList()
 
         searchManager = SearchManager(bibleReadingRepository, bookmarkRepository, highlightRepository, noteRepository)
     }
 
     @Test
     fun `test search() with verses from New Testament only`() = runTest {
-        coEvery {
+        everySuspend {
             bibleReadingRepository.readVerses(MockContents.kjvShortName, listOf(VerseIndex(0, 0, 0), VerseIndex(0, 0, 1)))
         } returns mapOf(Pair(VerseIndex(0, 0, 0), MockContents.kjvVerses[0]))
-        coEvery {
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "query", true, true))
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2])
 
@@ -79,13 +81,13 @@ class SearchManagerTest : BaseUnitTest() {
 
     @Test
     fun `test search() with verses and bookmarks`() = runTest {
-        coEvery {
+        everySuspend {
             bibleReadingRepository.readVerses(MockContents.kjvShortName, listOf(VerseIndex(0, 0, 0), VerseIndex(0, 0, 1)))
         } returns mapOf(Pair(VerseIndex(0, 0, 0), MockContents.kjvVerses[0]))
-        coEvery {
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "God", true, true, true))
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2])
-        coEvery {
+        everySuspend {
             bookmarkRepository.read(Constants.SORT_BY_BOOK)
         } returns listOf(Bookmark(VerseIndex(0, 0, 0), 12345L), Bookmark(VerseIndex(0, 0, 1), 12345L))
 
@@ -99,7 +101,7 @@ class SearchManagerTest : BaseUnitTest() {
     @Test
     fun `test search() truncates to the maximum number of results`() = runTest {
         val matches = List(MAX_SEARCH_RESULTS + 1) { MockContents.kjvVerses[0] }
-        coEvery {
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "God", true, true, true))
         } returns matches
 
@@ -110,13 +112,13 @@ class SearchManagerTest : BaseUnitTest() {
 
     @Test
     fun `test search() with verses excluding bookmarks`() = runTest {
-        coEvery {
+        everySuspend {
             bibleReadingRepository.readVerses(MockContents.kjvShortName, listOf(VerseIndex(0, 0, 0), VerseIndex(0, 0, 1)))
         } returns mapOf(Pair(VerseIndex(0, 0, 0), MockContents.kjvVerses[0]))
-        coEvery {
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "God", true, true))
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2])
-        coEvery {
+        everySuspend {
             bookmarkRepository.read(Constants.SORT_BY_BOOK)
         } returns listOf(Bookmark(VerseIndex(0, 0, 0), 12345L), Bookmark(VerseIndex(0, 0, 1), 12345L))
 
@@ -130,13 +132,13 @@ class SearchManagerTest : BaseUnitTest() {
 
     @Test
     fun `test search() with verses and highlights`() = runTest {
-        coEvery {
+        everySuspend {
             bibleReadingRepository.readVerses(MockContents.kjvShortName, listOf(VerseIndex(0, 0, 0), VerseIndex(0, 0, 1)))
         } returns mapOf(Pair(VerseIndex(0, 0, 0), MockContents.kjvVerses[0]))
-        coEvery {
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "God", true, true, true))
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2])
-        coEvery {
+        everySuspend {
             highlightRepository.read(Constants.SORT_BY_BOOK)
         } returns listOf(Highlight(VerseIndex(0, 0, 0), Highlight.COLOR_PINK, 12345L), Highlight(VerseIndex(0, 0, 1), Highlight.COLOR_BLUE, 12345L))
 
@@ -149,13 +151,13 @@ class SearchManagerTest : BaseUnitTest() {
 
     @Test
     fun `test search() with verses excluding highlights`() = runTest {
-        coEvery {
+        everySuspend {
             bibleReadingRepository.readVerses(MockContents.kjvShortName, listOf(VerseIndex(0, 0, 0), VerseIndex(0, 0, 1)))
         } returns mapOf(Pair(VerseIndex(0, 0, 0), MockContents.kjvVerses[0]))
-        coEvery {
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "God", true, true))
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2])
-        coEvery {
+        everySuspend {
             highlightRepository.read(Constants.SORT_BY_BOOK)
         } returns listOf(Highlight(VerseIndex(0, 0, 0), Highlight.COLOR_PINK, 12345L), Highlight(VerseIndex(0, 0, 1), Highlight.COLOR_BLUE, 12345L))
 
@@ -169,16 +171,16 @@ class SearchManagerTest : BaseUnitTest() {
 
     @Test
     fun `test search() with verses and notes`() = runTest {
-        coEvery {
+        everySuspend {
             bibleReadingRepository.readVerses(
                     MockContents.kjvShortName,
                     listOf(VerseIndex(0, 0, 9), VerseIndex(1, 2, 3))
             )
         } returns mapOf(Pair(VerseIndex(0, 0, 9), MockContents.kjvVerses[9]))
-        coEvery {
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "query", true, true, true))
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2])
-        coEvery { noteRepository.search("query") } returns listOf(
+        everySuspend { noteRepository.search("query") } returns listOf(
                 Note(VerseIndex(0, 0, 9), "a note about query", 12345L),
                 // no verse is available for this note, should be ignored
                 // Upstream issue 153
@@ -194,16 +196,16 @@ class SearchManagerTest : BaseUnitTest() {
 
     @Test
     fun `test search() with verses excluding notes`() = runTest {
-        coEvery {
+        everySuspend {
             bibleReadingRepository.readVerses(
                     MockContents.kjvShortName,
                     listOf(VerseIndex(0, 0, 9), VerseIndex(1, 2, 3))
             )
         } returns mapOf(Pair(VerseIndex(0, 0, 9), MockContents.kjvVerses[9]))
-        coEvery {
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "query", true, true))
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2])
-        coEvery { noteRepository.search("query") } returns listOf(
+        everySuspend { noteRepository.search("query") } returns listOf(
                 Note(VerseIndex(0, 0, 9), "just a note", 12345L),
                 // no verse is available for this note, should be ignored
                 // Upstream issue 153
@@ -220,22 +222,22 @@ class SearchManagerTest : BaseUnitTest() {
 
     @Test
     fun `test search() with verses, bookmarks, highlights, and notes`() = runTest {
-        coEvery {
+        everySuspend {
             bibleReadingRepository.readVerses(MockContents.kjvShortName, listOf(VerseIndex(0, 0, 0), VerseIndex(0, 0, 1)))
         } returns mapOf(Pair(VerseIndex(0, 0, 0), MockContents.kjvVerses[0]))
-        coEvery {
+        everySuspend {
             bibleReadingRepository.readVerses(MockContents.kjvShortName, listOf(VerseIndex(0, 0, 9), VerseIndex(1, 2, 3)))
         } returns mapOf(Pair(VerseIndex(0, 0, 9), MockContents.kjvVerses[9]))
-        coEvery {
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "God", true, true, true))
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2])
-        coEvery {
+        everySuspend {
             bookmarkRepository.read(Constants.SORT_BY_BOOK)
         } returns listOf(Bookmark(VerseIndex(0, 0, 0), 12345L), Bookmark(VerseIndex(0, 0, 1), 12345L))
-        coEvery {
+        everySuspend {
             highlightRepository.read(Constants.SORT_BY_BOOK)
         } returns listOf(Highlight(VerseIndex(0, 0, 0), Highlight.COLOR_PINK, 12345L), Highlight(VerseIndex(0, 0, 1), Highlight.COLOR_BLUE, 12345L))
-        coEvery { noteRepository.search("God") } returns listOf(
+        everySuspend { noteRepository.search("God") } returns listOf(
                 Note(VerseIndex(0, 0, 9), "a note about God", 12345L),
                 // no verse is available for this note, should be ignored
                 // Upstream issue 153
@@ -251,9 +253,9 @@ class SearchManagerTest : BaseUnitTest() {
 
     @Test
     fun `test search() by reference`() = runTest {
-        coEvery { bibleReadingRepository.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
-        coEvery { bibleReadingRepository.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
-        coEvery { bibleReadingRepository.readVerses(MockContents.kjvShortName, 0, 0) } returns MockContents.kjvVerses
+        everySuspend { bibleReadingRepository.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+        everySuspend { bibleReadingRepository.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend { bibleReadingRepository.readVerses(MockContents.kjvShortName, 0, 0) } returns MockContents.kjvVerses
         searchManager.saveConfiguration(SearchConfiguration(true, true, true, true, true, searchByReference = true))
 
         val chapter = searchManager.search("Genesis 1")
@@ -268,9 +270,9 @@ class SearchManagerTest : BaseUnitTest() {
 
     @Test
     fun `test search() by reference falls back to text search`() = runTest {
-        coEvery { bibleReadingRepository.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
-        coEvery { bibleReadingRepository.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
-        coEvery {
+        everySuspend { bibleReadingRepository.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+        everySuspend { bibleReadingRepository.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend {
             bibleReadingRepository.search(VerseSearchQuery(MockContents.kjvShortName, "God created", true, true))
         } returns listOf(MockContents.kjvVerses[0])
         searchManager.saveConfiguration(SearchConfiguration(true, true, true, true, true, searchByReference = true))
@@ -283,7 +285,7 @@ class SearchManagerTest : BaseUnitTest() {
     @Test
     fun `test search() by reference strips verse structure`() = runTest {
         val structured = MockContents.kjvVerses[0].let { it.copy(text = it.text.copy(text = "$PARAGRAPH${it.text.text}")) }
-        coEvery { bibleReadingRepository.readVerses(MockContents.kjvShortName, 0, 0) } returns listOf(structured)
+        everySuspend { bibleReadingRepository.readVerses(MockContents.kjvShortName, 0, 0) } returns listOf(structured)
         searchManager.saveConfiguration(SearchConfiguration(true, true, true, true, true, searchByReference = true))
 
         assertEquals(listOf(MockContents.kjvVerses[0]), searchManager.search("Genesis 1").verses)
@@ -318,7 +320,7 @@ class SearchManagerTest : BaseUnitTest() {
     fun `searching for Psalms 98 9 preserves the selected verse index`() = runTest {
         val verseIndex = VerseIndex(18, 97, 8)
         val verse = Verse(verseIndex, Verse.Text(MockContents.kjvShortName, "Let the rivers clap their hands"), emptyList())
-        coEvery { bibleReadingRepository.readVerses(MockContents.kjvShortName, 18, 97) } returns listOf(verse)
+        everySuspend { bibleReadingRepository.readVerses(MockContents.kjvShortName, 18, 97) } returns listOf(verse)
 
         val result = searchManager.search("Psalms 98:9")
 
