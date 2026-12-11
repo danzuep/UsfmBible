@@ -2,15 +2,24 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "type": "android",
-            "name": "Debug USFM Bible on Android",
+            "type": "java",
             "request": "launch",
-            "appSrcRoot": "${workspaceFolder}/app/src/main",
-            "apkFile": "${workspaceFolder}/app/build/outputs/apk/debug/app-debug.apk",
-            "manifestFile": "${workspaceFolder}/app/src/main/AndroidManifest.xml",
-            "launchActivity": ".LauncherActivity",
-            "staleBuild": "warn",
-            "postLaunchPause": 1000
+            "name": "Run shared JVM tests",
+            "mainClass": "org.gradle.wrapper.GradleWrapperMain",
+            "classPaths": [
+                "${workspaceFolder}/gradle/wrapper/gradle-wrapper.jar"
+            ],
+            "args": [
+                "--no-daemon",
+                "--max-workers=1",
+                "--configuration-cache",
+                "-Dorg.gradle.jvmargs=-Xmx1g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8",
+                "-Pkotlin.compiler.execution.strategy=in-process",
+                ":shared:jvmTest"
+            ],
+            "vmArgs": "-Xmx1g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
         }
     ]
 }

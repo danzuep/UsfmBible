@@ -22,8 +22,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import io.github.danzuep.usfmbible.core.repository.BibleReadingRepository
-import io.github.danzuep.usfmbible.core.repository.TranslationRepository
+import io.github.danzuep.usfmbible.core.repository.BibleReadingRepositoryOperations
+import io.github.danzuep.usfmbible.core.repository.DownloadedTranslationSource
 import co.touchlab.kermit.Logger
 
 interface BibleReadingOperations {
@@ -36,7 +36,9 @@ interface BibleReadingOperations {
 }
 
 class BibleReadingManager(
-        private val bibleReadingRepository: BibleReadingRepository, translationRepository: TranslationRepository, appScope: CoroutineScope
+        private val bibleReadingRepository: BibleReadingRepositoryOperations,
+        translationRepository: DownloadedTranslationSource,
+        appScope: CoroutineScope
 ) : BibleReadingOperations {
     companion object {
         private val TAG = "BibleReadingManager"

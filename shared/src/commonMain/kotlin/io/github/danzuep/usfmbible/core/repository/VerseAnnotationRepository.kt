@@ -28,16 +28,29 @@ import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.core.repository.local.LocalVerseAnnotationStorage
 import co.touchlab.kermit.Logger
 
+interface VerseAnnotationRepositoryOperations<T : VerseAnnotation> {
+    val sortOrder: Flow<Int>
+
+    suspend fun saveSortOrder(sortOrder: Int)
+    suspend fun read(sortOrder: Int): List<T>
+    suspend fun read(bookIndex: Int, chapterIndex: Int): List<T>
+    suspend fun read(verseIndex: VerseIndex): T
+    suspend fun search(query: String): List<T>
+    suspend fun save(verseAnnotation: T)
+    suspend fun save(verseAnnotations: List<T>)
+    suspend fun remove(verseIndex: VerseIndex)
+}
+
 class VerseAnnotationRepository<T : VerseAnnotation>(
         private val localVerseAnnotationStorage: LocalVerseAnnotationStorage<T>,
         appScope: CoroutineScope
-) {
+) : VerseAnnotationRepositoryOperations<T> {
     companion object {
         private val TAG = "VerseAnnotationRepository"
     }
 
     private val _sortOrder = MutableStateFlow<Int?>(null)
-    val sortOrder: Flow<Int> = _sortOrder.filterNotNull()
+    override val sortOrder: Flow<Int> = _sortOrder.filterNotNull()
 
     init {
         appScope.launch {
@@ -50,28 +63,28 @@ class VerseAnnotationRepository<T : VerseAnnotation>(
         }
     }
 
-    suspend fun saveSortOrder(@Constants.SortOrder sortOrder: Int) {
+    override suspend fun saveSortOrder(@Constants.SortOrder sortOrder: Int) {
         localVerseAnnotationStorage.saveSortOrder(sortOrder)
         _sortOrder.value = sortOrder
     }
 
-    suspend fun read(@Constants.SortOrder sortOrder: Int): List<T> = localVerseAnnotationStorage.read(sortOrder)
+    override suspend fun read(@Constants.SortOrder sortOrder: Int): List<T> = localVerseAnnotationStorage.read(sortOrder)
 
-    suspend fun read(bookIndex: Int, chapterIndex: Int): List<T> = localVerseAnnotationStorage.read(bookIndex, chapterIndex)
+    override suspend fun read(bookIndex: Int, chapterIndex: Int): List<T> = localVerseAnnotationStorage.read(bookIndex, chapterIndex)
 
-    suspend fun read(verseIndex: VerseIndex): T = localVerseAnnotationStorage.read(verseIndex)
+    override suspend fun read(verseIndex: VerseIndex): T = localVerseAnnotationStorage.read(verseIndex)
 
-    suspend fun search(query: String): List<T> = localVerseAnnotationStorage.search(query)
+    override suspend fun search(query: String): List<T> = localVerseAnnotationStorage.search(query)
 
-    suspend fun save(verseAnnotation: T) {
+    override suspend fun save(verseAnnotation: T) {
         localVerseAnnotationStorage.save(verseAnnotation)
     }
 
-    suspend fun save(verseAnnotations: List<T>) {
+    override suspend fun save(verseAnnotations: List<T>) {
         localVerseAnnotationStorage.save(verseAnnotations)
     }
 
-    suspend fun remove(verseIndex: VerseIndex) {
+    override suspend fun remove(verseIndex: VerseIndex) {
         localVerseAnnotationStorage.remove(verseIndex)
     }
 }

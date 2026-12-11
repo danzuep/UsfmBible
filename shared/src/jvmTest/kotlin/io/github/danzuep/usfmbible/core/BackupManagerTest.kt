@@ -17,13 +17,17 @@
 
 package io.github.danzuep.usfmbible.core
 
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
-import io.github.danzuep.usfmbible.core.repository.ReadingProgressRepository
-import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepository
+import io.github.danzuep.usfmbible.core.repository.ReadingProgressRepositoryOperations
+import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepositoryOperations
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -32,29 +36,32 @@ import kotlin.test.fail
 
 class BackupManagerTest : BaseUnitTest() {
     private lateinit var serializer: BackupManager.Serializer
-    private lateinit var bookmarkRepository: VerseAnnotationRepository<Bookmark>
-    private lateinit var highlightRepository: VerseAnnotationRepository<Highlight>
-    private lateinit var noteRepository: VerseAnnotationRepository<Note>
-    private lateinit var readingProgressRepository: ReadingProgressRepository
+    private lateinit var bookmarkRepository: VerseAnnotationRepositoryOperations<Bookmark>
+    private lateinit var highlightRepository: VerseAnnotationRepositoryOperations<Highlight>
+    private lateinit var noteRepository: VerseAnnotationRepositoryOperations<Note>
+    private lateinit var readingProgressRepository: ReadingProgressRepositoryOperations
     private lateinit var backupManager: BackupManager
 
     @BeforeTest
     override fun setup() {
         super.setup()
 
-        serializer = mockk()
-        bookmarkRepository = mockk()
-        coEvery { bookmarkRepository.read(Constants.SORT_BY_BOOK) } returns emptyList()
-        coEvery { bookmarkRepository.save(any() as List<Bookmark>) } returns Unit
-        highlightRepository = mockk()
-        coEvery { highlightRepository.read(Constants.SORT_BY_BOOK) } returns emptyList()
-        coEvery { highlightRepository.save(any() as List<Highlight>) } returns Unit
-        noteRepository = mockk()
-        coEvery { noteRepository.read(Constants.SORT_BY_BOOK) } returns emptyList()
-        coEvery { noteRepository.save(any() as List<Note>) } returns Unit
-        readingProgressRepository = mockk()
-        coEvery { readingProgressRepository.read() } returns ReadingProgress(0, 0L, emptyList())
-        coEvery { readingProgressRepository.save(any()) } returns Unit
+        serializer = mock()
+        bookmarkRepository = mock()
+        everySuspend { bookmarkRepository.read(Constants.SORT_BY_BOOK) } returns emptyList<Bookmark>()
+        everySuspend { bookmarkRepository.save(any<Bookmark>()) } returns Unit
+        everySuspend { bookmarkRepository.save(any<List<Bookmark>>()) } returns Unit
+        highlightRepository = mock()
+        everySuspend { highlightRepository.read(Constants.SORT_BY_BOOK) } returns emptyList<Highlight>()
+        everySuspend { highlightRepository.save(any<Highlight>()) } returns Unit
+        everySuspend { highlightRepository.save(any<List<Highlight>>()) } returns Unit
+        noteRepository = mock()
+        everySuspend { noteRepository.read(Constants.SORT_BY_BOOK) } returns emptyList<Note>()
+        everySuspend { noteRepository.save(any<Note>()) } returns Unit
+        everySuspend { noteRepository.save(any<List<Note>>()) } returns Unit
+        readingProgressRepository = mock()
+        everySuspend { readingProgressRepository.read() } returns ReadingProgress(0, 0L, emptyList())
+        everySuspend { readingProgressRepository.save(any()) } returns Unit
 
         backupManager = BackupManager(serializer, bookmarkRepository, highlightRepository, noteRepository, readingProgressRepository)
     }
@@ -75,7 +82,7 @@ class BackupManagerTest : BaseUnitTest() {
 
     @Test(expected = RuntimeException::class)
     fun `test prepareForBackup() with failure in async operations`(): Unit = runTest {
-        coEvery { bookmarkRepository.read(Constants.SORT_BY_BOOK) } throws RuntimeException("Random exception")
+        everySuspend { bookmarkRepository.read(Constants.SORT_BY_BOOK) } throws RuntimeException("Random exception")
 
         backupManager.prepareForBackup()
         fail()
@@ -84,10 +91,10 @@ class BackupManagerTest : BaseUnitTest() {
     @Test
     fun `test restore() with minimum content`() = runTest {
         every { serializer.deserialize("") } returns BackupManager.Data(emptyList(), emptyList(), emptyList(), ReadingProgress(1, 2L, emptyList()))
-        coEvery { readingProgressRepository.save(ReadingProgress(1, 2L, emptyList())) } returns Unit
+        everySuspend { readingProgressRepository.save(ReadingProgress(1, 2L, emptyList())) } returns Unit
 
         backupManager.restore("")
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             bookmarkRepository.save(emptyList())
             highlightRepository.save(emptyList())
             noteRepository.save(emptyList())
@@ -97,7 +104,7 @@ class BackupManagerTest : BaseUnitTest() {
 
     @Test
     fun `test restore() with bookmarks`() = runTest {
-        coEvery { bookmarkRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
+        everySuspend { bookmarkRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
                 Bookmark(VerseIndex(0, 1, 2), 3L),
                 Bookmark(VerseIndex(4, 5, 6), 7L)
         )
@@ -113,7 +120,7 @@ class BackupManagerTest : BaseUnitTest() {
         )
 
         backupManager.restore("")
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             bookmarkRepository.save(listOf(
                     Bookmark(VerseIndex(0, 1, 2), 33L),
                     Bookmark(VerseIndex(0, 1, 3), 456L),
@@ -127,7 +134,7 @@ class BackupManagerTest : BaseUnitTest() {
 
     @Test
     fun `test restore() with highlights`() = runTest {
-        coEvery { highlightRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
+        everySuspend { highlightRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
                 Highlight(VerseIndex(0, 1, 2), Highlight.COLOR_YELLOW, 3L),
                 Highlight(VerseIndex(4, 5, 6), Highlight.COLOR_BLUE, 7L)
         )
@@ -143,7 +150,7 @@ class BackupManagerTest : BaseUnitTest() {
         )
 
         backupManager.restore("")
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             bookmarkRepository.save(emptyList())
             highlightRepository.save(listOf(
                     Highlight(VerseIndex(0, 1, 2), Highlight.COLOR_GREEN, 33L),
@@ -157,7 +164,7 @@ class BackupManagerTest : BaseUnitTest() {
 
     @Test
     fun `test restore() with notes`() = runTest {
-        coEvery { noteRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
+        everySuspend { noteRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
                 Note(VerseIndex(0, 1, 2), "random note", 3L),
                 Note(VerseIndex(4, 5, 6), "random note 2", 7L)
         )
@@ -173,7 +180,7 @@ class BackupManagerTest : BaseUnitTest() {
         )
 
         backupManager.restore("")
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             bookmarkRepository.save(emptyList())
             highlightRepository.save(emptyList())
             noteRepository.save(listOf(
@@ -187,7 +194,7 @@ class BackupManagerTest : BaseUnitTest() {
 
     @Test
     fun `test restore() with reading progress`() = runTest {
-        coEvery { readingProgressRepository.read() } returns ReadingProgress(
+        everySuspend { readingProgressRepository.read() } returns ReadingProgress(
                 continuousReadingDays = 0,
                 lastReadingTimestamp = 0L,
                 chapterReadingStatus = listOf(
@@ -211,7 +218,7 @@ class BackupManagerTest : BaseUnitTest() {
         )
 
         backupManager.restore("")
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             bookmarkRepository.save(emptyList())
             highlightRepository.save(emptyList())
             noteRepository.save(emptyList())
@@ -229,19 +236,19 @@ class BackupManagerTest : BaseUnitTest() {
 
     @Test
     fun `test restore()`() = runTest {
-        coEvery { bookmarkRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
+        everySuspend { bookmarkRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
                 Bookmark(VerseIndex(0, 1, 2), 3L),
                 Bookmark(VerseIndex(4, 5, 6), 7L)
         )
-        coEvery { highlightRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
+        everySuspend { highlightRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
                 Highlight(VerseIndex(0, 1, 2), Highlight.COLOR_YELLOW, 3L),
                 Highlight(VerseIndex(4, 5, 6), Highlight.COLOR_BLUE, 7L)
         )
-        coEvery { noteRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
+        everySuspend { noteRepository.read(Constants.SORT_BY_BOOK) } returns listOf(
                 Note(VerseIndex(0, 1, 2), "random note", 3L),
                 Note(VerseIndex(4, 5, 6), "random note 2", 7L)
         )
-        coEvery { readingProgressRepository.read() } returns ReadingProgress(0, 0L, listOf(
+        everySuspend { readingProgressRepository.read() } returns ReadingProgress(0, 0L, listOf(
                 ReadingProgress.ChapterReadingStatus(0, 1, 2, 3L, 4L),
                 ReadingProgress.ChapterReadingStatus(5, 6, 7, 8L, 9L)
         ))
@@ -273,7 +280,7 @@ class BackupManagerTest : BaseUnitTest() {
         )
 
         backupManager.restore("")
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             bookmarkRepository.save(listOf(
                     Bookmark(VerseIndex(0, 1, 2), 33L),
                     Bookmark(VerseIndex(0, 1, 3), 456L),

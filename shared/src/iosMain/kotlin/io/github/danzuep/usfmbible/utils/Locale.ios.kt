@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package io.github.danzuep.usfmbible.utils
 
 import platform.Foundation.NSLocale
@@ -21,17 +23,18 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSNumberFormatter
 import platform.Foundation.NSNumberFormatterDecimalStyle
 import platform.Foundation.NSLocaleLanguageCode
+import platform.Foundation.currentLocale
 
 actual fun Int.localized(): String {
     val formatter = NSNumberFormatter()
-    formatter.locale = NSLocale.currentLocale()
+    formatter.locale = NSLocale.currentLocale
     formatter.numberStyle = NSNumberFormatterDecimalStyle
     formatter.usesGroupingSeparator = false
     return formatter.stringFromNumber(NSNumber(int = this)) ?: toString()
 }
 
 actual fun userLanguageName(): String {
-    val locale = NSLocale.currentLocale()
+    val locale = NSLocale.currentLocale
     val language = locale.objectForKey(NSLocaleLanguageCode) as? String ?: return "English"
     return locale.displayNameForKey(NSLocaleLanguageCode, language) as? String ?: language
 }

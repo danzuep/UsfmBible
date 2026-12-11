@@ -19,15 +19,15 @@ package io.github.danzuep.usfmbible.core
 
 import io.github.danzuep.usfmbible.utils.VisibleForTesting
 import kotlinx.coroutines.*
-import io.github.danzuep.usfmbible.core.repository.ReadingProgressRepository
-import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepository
+import io.github.danzuep.usfmbible.core.repository.ReadingProgressRepositoryOperations
+import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepositoryOperations
 import io.github.danzuep.usfmbible.utils.mergeSort
 
 class BackupManager(private val serializer: Serializer,
-                    private val bookmarkRepository: VerseAnnotationRepository<Bookmark>,
-                    private val highlightRepository: VerseAnnotationRepository<Highlight>,
-                    private val noteRepository: VerseAnnotationRepository<Note>,
-                    private val readingProgressRepository: ReadingProgressRepository) {
+                    private val bookmarkRepository: VerseAnnotationRepositoryOperations<Bookmark>,
+                    private val highlightRepository: VerseAnnotationRepositoryOperations<Highlight>,
+                    private val noteRepository: VerseAnnotationRepositoryOperations<Note>,
+                    private val readingProgressRepository: ReadingProgressRepositoryOperations) {
     interface Serializer {
         fun serialize(data: Data): String
 
