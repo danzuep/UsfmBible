@@ -35,7 +35,7 @@ class VerseStructureTest {
     }
 
     @Test
-    fun `test extractNotes()`() {
+    fun `test extractNotes`() {
         val text = "God${NOTE_MARK}fa note${NOTE_MARK} made${NOTE_MARK}x1:1 Gen 1:1${NOTE_MARK}"
         assertEquals(
             listOf(false to "a note", true to "1:1 Gen 1:1"),
@@ -45,13 +45,13 @@ class VerseStructureTest {
     }
 
     @Test
-    fun `test hasNotes()`() {
+    fun `test hasNotes`() {
         assertTrue("God${NOTE_MARK}fnote${NOTE_MARK}".hasNotes())
         assertFalse("God made".hasNotes())
     }
 
     @Test
-    fun `test extractHeadings()`() {
+    fun `test extractHeadings`() {
         val text = "${HEADING}Creation${HEADING}${PARAGRAPH}In the beginning${HEADING}${HEADING}God made"
         assertEquals(listOf("Creation"), text.extractHeadings())
         assertEquals(emptyList(), "In the beginning God made".extractHeadings())

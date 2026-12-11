@@ -42,25 +42,25 @@ class CopyrightTest {
     """.trimIndent()
 
     @Test
-    fun `test copyrightHtmlToMarkdown()`() {
+    fun `test copyrightHtmlToMarkdown`() {
         assertEquals(markdown, copyrightHtmlToMarkdown(html))
     }
 
     @Test
-    fun `test copyrightHtmlToMarkdown() drops navigation links and the generator note`() {
+    fun `test copyrightHtmlToMarkdown drops navigation links and the generator note`() {
         val page = """<ul><li><a href="index.htm">^</a></li><li><a href="a.htm">&lt;</a></li><li><a href="b.htm">&gt;</a></li></ul>
             <p>Public domain.</p><p><a href="copr.htm">Local</a></p><p>HTML generated with Haiola by eBible.org 13 Nov 2026 from source files dated 13 Nov 2026</p>"""
         assertEquals("Public domain.\n\nLocal", copyrightHtmlToMarkdown(page))
     }
 
     @Test
-    fun `test copyrightHtmlToMarkdown() drops a linked generator note`() {
+    fun `test copyrightHtmlToMarkdown drops a linked generator note`() {
         val page = "<p>Public domain.</p><p>HTML generated with <a href=\"https://haiola.org\">Haiola</a> by eBible.org 13 Nov 2026</p>"
         assertEquals("Public domain.", copyrightHtmlToMarkdown(page))
     }
 
     @Test
-    fun `test parseCopyrightMarkdown()`() {
+    fun `test parseCopyrightMarkdown`() {
         assertEquals(
             listOf(
                 CopyrightBlock("Copyright & Permissions", heading = true),
@@ -73,7 +73,7 @@ class CopyrightTest {
     }
 
     @Test
-    fun `test parseCopyrightMarkdown() reads heading levels and setext headings`() {
+    fun `test parseCopyrightMarkdown reads heading levels and setext headings`() {
         assertEquals(
             listOf(
                 CopyrightBlock("One", heading = true, level = 1),
@@ -87,7 +87,7 @@ class CopyrightTest {
     }
 
     @Test
-    fun `test parseCopyrightMarkdown() joins paragraph lines and honours hard breaks`() {
+    fun `test parseCopyrightMarkdown joins paragraph lines and honours hard breaks`() {
         assertEquals(
             listOf(CopyrightBlock("one two"), CopyrightBlock("a\nb\nc")),
             parseCopyrightMarkdown("one\ntwo\n\na  \nb\\\nc")
@@ -95,7 +95,7 @@ class CopyrightTest {
     }
 
     @Test
-    fun `test parseCopyrightMarkdown() reads lists, quotes, code and rules`() {
+    fun `test parseCopyrightMarkdown reads lists quotes code and rules`() {
         val markdown = "- a\n  - nested\n* b\n1. first\n2) second\n\n> quoted\n> text\n\n```kotlin\nval x = 1\n\n*not* markdown\n```\n***\n- - -"
         assertEquals(
             listOf(
@@ -114,7 +114,7 @@ class CopyrightTest {
     }
 
     @Test
-    fun `test parseCopyrightMarkdown() splits long paragraphs`() {
+    fun `test parseCopyrightMarkdown splits long paragraphs`() {
         val blocks = parseCopyrightMarkdown("word ".repeat(5000))
         assertTrue(blocks.size > 1)
         assertTrue(blocks.all { it.text.length <= MAX_BLOCK_LENGTH })
