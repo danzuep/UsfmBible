@@ -21,12 +21,17 @@ jobs:
         distribution: 'temurin'
         java-version: '25'
     - uses: gradle/actions/setup-gradle@v6
-    # Robolectric downloads its android-all jars from Maven Central into ~/.m2 at test time; cache them so a Maven outage doesn't fail the build.
-    - uses: actions/cache@v5
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Run instrumentation tests
+      uses: reactivecircus/android-emulator-runner@v2
       with:
-        path: ~/.m2/repository/org/robolectric
-        key: robolectric-${{ runner.os }}-${{ hashFiles('buildSrc/src/main/kotlin/Configurations.kt', 'app/src/test/resources/robolectric.properties') }}
-        restore-keys: robolectric-${{ runner.os }}-
+        api-level: 34
+        arch: x86_64
+        script: ./gradlew connectedDebugAndroidTest
     - name: Restore signing keystore (optional)
       env:
         KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -56,8 +61,6 @@ jobs:
         fi
     - name: Build APK
       run: |
-        # Robolectric's artifact download can fail transiently, so retry the tests once.
-        ./gradlew testDebugUnitTest || ./gradlew testDebugUnitTest
         ./gradlew assembleRelease ${VERSION:+-PappVersion=$VERSION}
         cp app/build/outputs/apk/release/app-release.apk "$NAME.apk"
     - name: Build AAB for Google Play
@@ -70,9 +73,19 @@ jobs:
         curl -fsSL "https://ebible.org/Scriptures/engwebp_usfm.zip" -o bundle-src/translations/engwebp.zip
         printf 'engwebp\tWorld English Bible\teng\n' > bundle-src/list.tsv
     - name: Parse the WEB Bible into a prebuilt database
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        script: |
+          # Writes bundle-src/bundled/bundled.db, so the app does not parse the USFM on first launch.
+          mkdir -p bundle-src/bundled
+          ./gradlew connectedDebugAndroidTest \
+            -PtestAssetsDir="$PWD/bundle-src" \
+            -Pandroid.testInstrumentationRunnerArguments.class=io.github.danzuep.usfmbible.core.repository.local.android.BundledDatabaseGenerator
+          adb pull /sdcard/Android/data/io.github.danzuep.usfmbible.debug/files/bundled "$PWD/bundle-src"
+    - name: Package the prebuilt database
       run: |
-        # Writes bundle-src/bundled/bundled.db, so the app does not parse the USFM on first launch.
-        BUNDLE_DIR="$PWD/bundle-src" ./gradlew cleanTestDebugUnitTest testDebugUnitTest --tests '*BundledDatabaseGenerator'
         mkdir -p bundled-assets/bundled
         # The app unzips this on first run; zip -9 shrinks the SQLite file far more than the APK's default deflate.
         (cd bundle-src/bundled && zip -9 -q "$OLDPWD/bundled-assets/bundled/bundled.db.zip" bundled.db)

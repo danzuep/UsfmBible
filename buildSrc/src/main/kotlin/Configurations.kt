@@ -75,6 +75,7 @@ object Versions {
             const val core = "1.5.0"
             const val junit = "1.1.4"
             const val runner = "1.5.2"
+            const val espresso = "3.5.1"
         }
     }
 
@@ -136,6 +137,8 @@ object Dependencies {
             const val core = "androidx.test:core:${Versions.AndroidX.Test.core}"
             const val junit = "androidx.test.ext:junit:${Versions.AndroidX.Test.junit}"
             const val runner = "androidx.test:runner:${Versions.AndroidX.Test.runner}"
+            const val espresso = "androidx.test.espresso:espresso-core:${Versions.AndroidX.Test.espresso}"
+            const val espressoIntents = "androidx.test.espresso:espresso-intents:${Versions.AndroidX.Test.espresso}"
         }
     }
 

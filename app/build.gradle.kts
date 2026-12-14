@@ -61,7 +61,7 @@ android {
         androidResources.localeFilters.addAll(Configurations.supportedLocales)
         manifestPlaceholders["appName"] = appName
         buildConfigField("int", "DEFAULT_BOOK_INDEX", defaultBookIndex.toString())
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "io.github.danzuep.usfmbible.tests.TestRunner"
     }
 
     // F-Droid forbids the signing-block dependency metadata that AGP embeds by default.
@@ -83,7 +83,10 @@ android {
         }
         getByName("debug") { java.setSrcDirs(setOf("src/debug/kotlin")) }
         getByName("release") { java.setSrcDirs(setOf("src/release/kotlin")) }
-        getByName("test") { java.setSrcDirs(setOf("src/test/kotlin")) }
+        getByName("test") {
+            java.setSrcDirs(setOf("src/androidUnitTest/kotlin"))
+            resources.setSrcDirs(setOf("src/androidUnitTest/resources"))
+        }
         getByName("androidTest") {
             java.setSrcDirs(setOf("src/androidTest/kotlin"))
             // Optional: directory with real USFM books (e.g. HAG.usfm from the full WEB) for the instrumented tests.
@@ -127,16 +130,17 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
-
         unitTests.all { test ->
-            test.maxParallelForks = Runtime.getRuntime().availableProcessors() / 2
+            test.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
             test.jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow", "-Xshare:off")
         }
     }
 
     packaging {
         resources.excludes.add("**/NOTNOTICE")
-        jniLibs.excludes.add("**/libshared.so")
+        jniLibs {
+            excludes.add("**/libshared.so")
+        }
     }
 }
 
@@ -167,11 +171,11 @@ dependencies {
     testImplementation(Dependencies.Kotlin.test)
     testImplementation(Dependencies.Kotlin.coroutinesTest)
     testImplementation(Dependencies.Kotlin.reflect)
-    debugImplementation(Dependencies.AndroidX.Fragment.test)
     testImplementation(Dependencies.AndroidX.Test.core)
     testImplementation(Dependencies.AndroidX.Test.junit)
     testImplementation(Dependencies.mockk)
     testImplementation(Dependencies.robolectric)
+    debugImplementation(Dependencies.AndroidX.Fragment.test)
 
     androidTestImplementation(Dependencies.Kotlin.test)
     androidTestImplementation(Dependencies.AndroidX.Test.core)
