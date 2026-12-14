@@ -18,9 +18,9 @@
 package io.github.danzuep.usfmbible.core
 
 import kotlinx.coroutines.flow.Flow
-import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepository
+import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepositoryOperations
 
-class VerseAnnotationManager<T : VerseAnnotation>(private val verseAnnotationRepository: VerseAnnotationRepository<T>) {
+class VerseAnnotationManager<T : VerseAnnotation>(private val verseAnnotationRepository: VerseAnnotationRepositoryOperations<T>) {
     fun sortOrder(): Flow<Int> = verseAnnotationRepository.sortOrder
 
     suspend fun saveSortOrder(@Constants.SortOrder sortOrder: Int) {

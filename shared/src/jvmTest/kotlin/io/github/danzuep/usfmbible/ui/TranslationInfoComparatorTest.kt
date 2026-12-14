@@ -17,8 +17,6 @@
 
 package io.github.danzuep.usfmbible.ui
 
-import io.mockk.every
-import io.mockk.spyk
 import io.github.danzuep.usfmbible.core.TranslationInfo
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import java.util.*
@@ -45,11 +43,8 @@ class TranslationInfoComparatorTest : BaseUnitTest() {
         defaultLocale = Locale.getDefault()
         Locale.setDefault(Locale.US)
 
-        comparatorLanguageThenName = spyk(TranslationInfoComparator(TranslationInfoComparator.SORT_ORDER_LANGUAGE_THEN_NAME))
-        every { comparatorLanguageThenName.userLanguage() } returns Locale.US.displayLanguage
-
-        comparatorLanguageThenShortName = spyk(TranslationInfoComparator(TranslationInfoComparator.SORT_ORDER_LANGUAGE_THEN_SHORT_NAME))
-        every { comparatorLanguageThenShortName.userLanguage() } returns Locale.US.displayLanguage
+        comparatorLanguageThenName = TranslationInfoComparator(TranslationInfoComparator.SORT_ORDER_LANGUAGE_THEN_NAME)
+        comparatorLanguageThenShortName = TranslationInfoComparator(TranslationInfoComparator.SORT_ORDER_LANGUAGE_THEN_SHORT_NAME)
     }
 
     @AfterTest

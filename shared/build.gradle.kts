@@ -64,10 +64,6 @@ kotlin {
         val jvmAndroidSources = "src/jvmAndroidMain/kotlin"
         jvmMain { kotlin.srcDir(jvmAndroidSources) }
         named("androidMain") { kotlin.srcDir(jvmAndroidSources) }
-        // Existing repository and manager tests still use MockK until they are migrated.
-        jvmTest.dependencies {
-            implementation(Dependencies.mockk)
-        }
     }
 }
 

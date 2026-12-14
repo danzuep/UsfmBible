@@ -14,16 +14,22 @@
  * limitations under the License.
  */
 
+@file:OptIn(kotlinx.cinterop.BetaInteropApi::class, kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package io.github.danzuep.usfmbible.utils
 
 import platform.Foundation.NSLocale
 import platform.Foundation.NSString
+import platform.Foundation.create
+import platform.Foundation.currentLocale
+import platform.Foundation.lowercaseStringWithLocale
+import platform.Foundation.precomposedStringWithCanonicalMapping
 
 actual fun String.lowercaseForUser(): String =
-    NSString(string = this).lowercaseStringWithLocale(NSLocale.currentLocale()) as String
+    NSString.create(string = this).lowercaseStringWithLocale(NSLocale.currentLocale) as String
 
 actual fun String.composeUnicode(): String =
-    NSString(string = this).precomposedStringWithCanonicalMapping as String
+    NSString.create(string = this).precomposedStringWithCanonicalMapping as String
 
 actual fun String.isWordCharacterBefore(index: Int): Boolean =
     index > 0 && this[index - 1].isLetterOrDigit() || index > 0 && this[index - 1] == '_'

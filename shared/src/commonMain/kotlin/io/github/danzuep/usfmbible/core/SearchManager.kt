@@ -22,8 +22,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
-import io.github.danzuep.usfmbible.core.repository.BibleReadingRepository
-import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepository
+import io.github.danzuep.usfmbible.core.repository.BibleReadingRepositoryOperations
+import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepositoryOperations
 import io.github.danzuep.usfmbible.core.repository.remote.BOOK_CODES
 import io.github.danzuep.usfmbible.utils.firstNotEmpty
 import io.github.danzuep.usfmbible.utils.composeUnicode
@@ -32,10 +32,10 @@ import io.github.danzuep.usfmbible.utils.isWordCharacterBefore
 import io.github.danzuep.usfmbible.utils.lowercaseForUser
 
 class SearchManager(
-        private val bibleReadingRepository: BibleReadingRepository,
-        private val bookmarkRepository: VerseAnnotationRepository<Bookmark>,
-        private val highlightRepository: VerseAnnotationRepository<Highlight>,
-        private val noteRepository: VerseAnnotationRepository<Note>
+        private val bibleReadingRepository: BibleReadingRepositoryOperations,
+        private val bookmarkRepository: VerseAnnotationRepositoryOperations<Bookmark>,
+        private val highlightRepository: VerseAnnotationRepositoryOperations<Highlight>,
+        private val noteRepository: VerseAnnotationRepositoryOperations<Note>
 ) {
     private val searchConfiguration: MutableStateFlow<SearchConfiguration> = MutableStateFlow(SearchConfiguration(
             includeOldTestament = true, includeNewTestament = true, includeBookmarks = true, includeHighlights = true, includeNotes = true, wholeWords = true))
@@ -97,7 +97,10 @@ class SearchManager(
     }
 
     private suspend fun <V : VerseAnnotation> searchAnnotations(
-            verseAnnotationRepository: VerseAnnotationRepository<V>, currentTranslation: String, keyword: String, wholeWords: Boolean
+            verseAnnotationRepository: VerseAnnotationRepositoryOperations<V>,
+            currentTranslation: String,
+            keyword: String,
+            wholeWords: Boolean
     ): List<Pair<V, Verse>> =
             verseAnnotationRepository.read(Constants.SORT_BY_BOOK)
                     .takeIf { it.isNotEmpty() }

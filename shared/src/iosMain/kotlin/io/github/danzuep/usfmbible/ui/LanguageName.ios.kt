@@ -14,10 +14,14 @@
  * limitations under the License.
  */
 
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package io.github.danzuep.usfmbible.ui
 
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleLanguageCode
+import platform.Foundation.currentLocale
+import platform.Foundation.languageCode
 
 private fun languageCode(language: String): String = language.substringBefore('_').substringBefore('-')
 
@@ -42,7 +46,7 @@ actual fun languageDisplayNameWithNative(language: String): String {
 
 actual fun languageMatchesUserLocale(language: String): Boolean {
     val requested = localeLanguageCode(languageCode(language))
-    val userCode = NSLocale.currentLocale().languageCode.lowercase()
+    val userCode = NSLocale.currentLocale.languageCode.lowercase()
     if (requested == userCode) return true
     return areRelatedLanguages(userCode, requested)
 }
