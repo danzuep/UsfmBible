@@ -27,7 +27,7 @@ class UsfmTest {
     private fun ruby(base: String, reading: String) = "$RUBY_MARK$base$RUBY_SEPARATOR$reading$RUBY_MARK"
 
     @Test
-    fun `test stripUsfmMarkup()`() {
+    fun `test stripUsfmMarkup`() {
         assertEquals(
             "In the beginning God\u2027f1:1 note\u2027 created",
             stripUsfmMarkup("\\w In|strong=\"H7225\"\\w* the \\add beginning\\add* God\\f + \\fr 1:1 \\ft note\\f* created")
@@ -35,14 +35,14 @@ class UsfmTest {
     }
 
     @Test
-    fun `test stripUsfmMarkup() keeps footnotes and cross-references as notes`() {
+    fun `test stripUsfmMarkup keeps footnotes and cross references as notes`() {
         assertEquals("God\u2027x1:1 Gen 1:1\u2027 created", stripUsfmMarkup("God\\x - \\xo 1:1 \\xt Gen 1:1\\x* created"))
         assertEquals("God\u2027fend\u2027", stripUsfmMarkup("God\\fe + \\ft end\\fe*"))
         assertEquals("God", stripUsfmMarkup("God\\f + \\f*"))
     }
 
     @Test
-    fun `test parseUsfm() keeps footnotes and cross-references`() {
+    fun `test parseUsfm keeps footnotes and cross references`() {
         val book = parseUsfm(
             """
             \id MAT
@@ -55,7 +55,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test parseUsfm()`() {
+    fun `test parseUsfm`() {
         val book = parseUsfm(
             """
             \id GEN
@@ -80,7 +80,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test stripUsfmMarkup() keeps ruby with its reading`() {
+    fun `test stripUsfmMarkup keeps ruby with its reading`() {
         assertEquals("Generic ruby: ${ruby("base", "reading")}.", stripUsfmMarkup("Generic ruby: \\rb base|reading\\rb*."))
         assertEquals("${ruby("神", "かみ")}は${ruby("愛", "あい")}です。", stripUsfmMarkup("\\rb 神|かみ\\rb*は\\rb 愛|あい\\rb*です。"))
         assertEquals("${ruby("起初", "qǐ chū")},${ruby("神", "shén")}创造", stripUsfmMarkup("\\rb 起初|qǐ chū\\rb*,\\rb 神|shén\\rb*创造"))
@@ -90,7 +90,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test stripUsfmMarkup() keeps only the base when there is no reading`() {
+    fun `test stripUsfmMarkup keeps only the base when there is no reading`() {
         assertEquals("אֱלֹהִים and λόγος", stripUsfmMarkup("\\rb אֱלֹהִים|strong=\"H430\"\\rb* and \\rb λόγος|strong=\"G3056\"\\rb*"))
         assertEquals("visible base", stripUsfmMarkup("\\rb visible base|\\rb*"))
         assertEquals("光", stripUsfmMarkup("\\rb 光\\rb*"))
@@ -99,7 +99,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test stripUsfmMarkup() keeps notes next to ruby`() {
+    fun `test stripUsfmMarkup keeps notes next to ruby`() {
         assertEquals("${ruby("言葉", "ことば")}\u2027fnote\u2027 followed", stripUsfmMarkup("\\rb 言葉|ことば\\rb*\\f + \\ft note\\f* followed"))
         assertEquals(
             "${ruby("λόγος", "word")}\u2027x1:1 Gen 1:1\u2027 and ${ruby("φῶς", "light")}",
@@ -109,7 +109,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test parseUsfm() with ruby across a verse`() {
+    fun `test parseUsfm with ruby across a verse`() {
         val book = parseUsfm(
             """
             \id GEN
@@ -133,7 +133,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test parseUsfm() keeps paragraph and poetry layout`() {
+    fun `test parseUsfm keeps paragraph and poetry layout`() {
         val book = parseUsfm(
             """
             \id GEN
@@ -160,7 +160,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test parseUsfm() keeps empty verses`() {
+    fun `test parseUsfm keeps empty verses`() {
         val book = parseUsfm(
             """
             \id GEN
@@ -180,7 +180,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test readUsfmBooks() keeps the deuterocanon after the canon`() {
+    fun `test readUsfmBooks keeps the deuterocanon after the canon`() {
         val entries = sequenceOf(
             "01TOB.usfm" to "\\id TOB\n\\h Tobit\n\\c 1\n\\p\n\\v 1 The book of the words of Tobit.".encodeToByteArray(),
             "99XXA.usfm" to "\\id XXA\n\\c 1\n\\v 1 Not a known book.".encodeToByteArray(),
@@ -195,7 +195,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test readUsfmBook() skips resource forks and unknown books`() {
+    fun `test readUsfmBook skips resource forks and unknown books`() {
         val usfm = "\\id TOB\n\\c 1\n\\v 1 Text.".encodeToByteArray()
         assertEquals("TOB", readUsfmBook("01TOB.usfm", usfm)?.code)
         assertNull(readUsfmBook("__MACOSX/._01TOB.usfm", usfm))
@@ -204,7 +204,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test parseUsfmMetadata()`() {
+    fun `test parseUsfmMetadata`() {
         val full = parseUsfmMetadata("\\id GEN EN_ULT en_English_ltr Mon Jan 1\n\\c 1")
         assertEquals("ULT", full?.shortName)
         assertEquals("ULT", full?.name)
@@ -216,7 +216,7 @@ class UsfmTest {
     }
 
     @Test
-    fun `test parseFileNameMetadata()`() {
+    fun `test parseFileNameMetadata`() {
         for ((name, language, abbreviation) in listOf(
             Triple("cmn_ncvt_zh-HK", "cmn", "NCVT"),
             Triple("cmn-ncvt", "cmn", "NCVT"),

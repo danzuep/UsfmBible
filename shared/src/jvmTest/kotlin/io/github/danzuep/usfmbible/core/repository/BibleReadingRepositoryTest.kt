@@ -17,9 +17,13 @@
 
 package io.github.danzuep.usfmbible.core.repository
 
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import io.github.danzuep.usfmbible.core.VerseIndex
@@ -38,14 +42,14 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
     @BeforeTest
     override fun setup() {
         super.setup()
-        localReadingStorage = mockk()
+        localReadingStorage = mock()
     }
 
     @Test
     fun `test currentVerseIndex from constructor`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         assertEquals(VerseIndex(1, 2, 3), bibleReadingRepository.currentVerseIndex.first())
@@ -53,9 +57,9 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test currentVerseIndex from constructor with exception`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } throws RuntimeException("Random exception")
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } throws RuntimeException("Random exception")
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         assertFalse(bibleReadingRepository.currentVerseIndex.first().isValid())
@@ -63,10 +67,10 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test saveCurrentVerseIndex()`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.saveCurrentVerseIndex(any()) } returns Unit
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.saveCurrentVerseIndex(any()) } returns Unit
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         bibleReadingRepository.saveCurrentVerseIndex(VerseIndex(4, 5, 6))
@@ -75,12 +79,12 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test saveCurrentVerseIndex() adds the verse left behind to the timeline only when changing chapter`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.saveCurrentVerseIndex(any()) } returns Unit
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
-        coEvery { localReadingStorage.readTimeline() } returns emptyList()
-        coEvery { localReadingStorage.saveTimeline(any()) } returns Unit
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.saveCurrentVerseIndex(any()) } returns Unit
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.readTimeline() } returns emptyList()
+        everySuspend { localReadingStorage.saveTimeline(any()) } returns Unit
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         bibleReadingRepository.currentVerseIndex.first()
@@ -93,36 +97,36 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `recording a user selected verse adds it without a chapter change`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
-        coEvery { localReadingStorage.readTimeline() } returns emptyList()
-        coEvery { localReadingStorage.saveTimeline(any()) } returns Unit
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.readTimeline() } returns emptyList()
+        everySuspend { localReadingStorage.saveTimeline(any()) } returns Unit
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         bibleReadingRepository.currentVerseIndex.first()
         bibleReadingRepository.addToTimeline(VerseIndex(1, 2, 4))
 
         assertEquals(listOf(VerseIndex(1, 2, 4)), bibleReadingRepository.readTimeline())
-        coVerify(exactly = 1) { localReadingStorage.saveTimeline(listOf(VerseIndex(1, 2, 4))) }
+        verifySuspend(exactly(1)) { localReadingStorage.saveTimeline(listOf(VerseIndex(1, 2, 4))) }
     }
 
     @Test
     fun `removeTimelineVerses persists the remaining history`() = runTest {
         val history = listOf(VerseIndex(0, 0, 1), VerseIndex(0, 1, 3), VerseIndex(1, 0, 2))
-        coEvery { localReadingStorage.readTimeline() } returns history
-        coEvery { localReadingStorage.saveTimeline(any()) } returns Unit
+        everySuspend { localReadingStorage.readTimeline() } returns history
+        everySuspend { localReadingStorage.saveTimeline(any()) } returns Unit
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         bibleReadingRepository.removeTimelineVerses(setOf(history[0], history[2]))
 
         assertEquals(listOf(history[1]), bibleReadingRepository.readTimeline())
-        coVerify(exactly = 1) { localReadingStorage.saveTimeline(listOf(history[1])) }
+        verifySuspend(exactly(1)) { localReadingStorage.saveTimeline(listOf(history[1])) }
     }
 
     @Test
     fun `legacy timeline limit falls back to the new default`() = runTest {
-        coEvery { localReadingStorage.readTimelineLimit() } returns 10
+        everySuspend { localReadingStorage.readTimelineLimit() } returns 10
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
 
@@ -131,9 +135,9 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test currentTranslation from constructor`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         assertEquals(MockContents.kjvShortName, bibleReadingRepository.currentTranslation.first())
@@ -141,9 +145,9 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test currentTranslation from constructor with exception`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.readCurrentTranslation() } throws RuntimeException("Random exception")
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.readCurrentTranslation() } throws RuntimeException("Random exception")
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         assertTrue(bibleReadingRepository.currentTranslation.first().isEmpty())
@@ -151,10 +155,10 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test saveCurrentTranslation()`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
-        coEvery { localReadingStorage.saveCurrentTranslation(any()) } returns Unit
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.saveCurrentTranslation(any()) } returns Unit
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         bibleReadingRepository.saveCurrentTranslation(MockContents.cuvShortName)
@@ -163,9 +167,9 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test parallelTranslations from constructor`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns listOf(MockContents.cuvShortName)
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns listOf(MockContents.cuvShortName)
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         assertEquals(listOf(MockContents.cuvShortName), bibleReadingRepository.parallelTranslations.first())
@@ -173,9 +177,9 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test parallelTranslations from constructor with exception`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } throws RuntimeException("Random exception")
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } throws RuntimeException("Random exception")
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         assertTrue(bibleReadingRepository.parallelTranslations.first().isEmpty())
@@ -183,23 +187,23 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test requestParallelTranslation() and removeParallelTranslation()`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
-        coEvery { localReadingStorage.saveParallelTranslations(any()) } returns Unit
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.saveParallelTranslations(any()) } returns Unit
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
 
         // adds a parallel
         bibleReadingRepository.requestParallelTranslation(MockContents.kjvShortName)
         assertEquals(listOf(MockContents.kjvShortName), bibleReadingRepository.parallelTranslations.first())
-        coVerify(exactly = 1) { localReadingStorage.saveParallelTranslations(listOf(MockContents.kjvShortName)) }
+        verifySuspend(exactly(1)) { localReadingStorage.saveParallelTranslations(listOf(MockContents.kjvShortName)) }
 
         // adds the same parallel, and also a new one
         bibleReadingRepository.requestParallelTranslation(MockContents.kjvShortName)
         bibleReadingRepository.requestParallelTranslation(MockContents.cuvShortName)
         assertEquals(setOf(MockContents.kjvShortName, MockContents.cuvShortName), bibleReadingRepository.parallelTranslations.first().toSet())
-        coVerify(exactly = 1) { localReadingStorage.saveParallelTranslations(listOf(MockContents.kjvShortName, MockContents.cuvShortName)) }
+        verifySuspend(exactly(1)) { localReadingStorage.saveParallelTranslations(listOf(MockContents.kjvShortName, MockContents.cuvShortName)) }
 
         // removes a non-exist parallel
         bibleReadingRepository.removeParallelTranslation("not_exist")
@@ -208,20 +212,20 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
         // removes a parallel
         bibleReadingRepository.removeParallelTranslation(MockContents.kjvShortName)
         assertEquals(listOf(MockContents.cuvShortName), bibleReadingRepository.parallelTranslations.first())
-        coVerify(exactly = 1) { localReadingStorage.saveParallelTranslations(listOf(MockContents.cuvShortName)) }
+        verifySuspend(exactly(1)) { localReadingStorage.saveParallelTranslations(listOf(MockContents.cuvShortName)) }
 
         // removes another parallel
         bibleReadingRepository.removeParallelTranslation(MockContents.cuvShortName)
         assertTrue(bibleReadingRepository.parallelTranslations.first().isEmpty())
-        coVerify(exactly = 1) { localReadingStorage.saveParallelTranslations(emptyList()) }
+        verifySuspend(exactly(1)) { localReadingStorage.saveParallelTranslations(emptyList()) }
     }
 
     @Test
     fun `test clearParallelTranslation()`() = runTest {
-        coEvery { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
-        coEvery { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
-        coEvery { localReadingStorage.readParallelTranslations() } returns emptyList()
-        coEvery { localReadingStorage.saveParallelTranslations(any()) } returns Unit
+        everySuspend { localReadingStorage.readCurrentVerseIndex() } returns VerseIndex(1, 2, 3)
+        everySuspend { localReadingStorage.readCurrentTranslation() } returns MockContents.kjvShortName
+        everySuspend { localReadingStorage.readParallelTranslations() } returns emptyList()
+        everySuspend { localReadingStorage.saveParallelTranslations(any()) } returns Unit
 
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
         bibleReadingRepository.requestParallelTranslation(MockContents.kjvShortName)
@@ -237,11 +241,11 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
 
         // no cache yet, read from LocalReadingStorage
-        coEvery { localReadingStorage.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+        everySuspend { localReadingStorage.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
         assertEquals(MockContents.kjvBookNames, bibleReadingRepository.readBookNames(MockContents.kjvShortName).take(MockContents.kjvBookNames.size))
 
         // has cache now, read from there
-        coEvery { localReadingStorage.readBookNames(any()) } throws IllegalStateException("Should read from in-memory cache")
+        everySuspend { localReadingStorage.readBookNames(any()) } throws IllegalStateException("Should read from in-memory cache")
         assertEquals(MockContents.kjvBookNames, bibleReadingRepository.readBookNames(MockContents.kjvShortName).take(MockContents.kjvBookNames.size))
     }
 
@@ -250,11 +254,11 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
 
         // no cache yet, read from LocalReadingStorage
-        coEvery { localReadingStorage.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend { localReadingStorage.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
         assertEquals(MockContents.kjvBookShortNames, bibleReadingRepository.readBookShortNames(MockContents.kjvShortName).take(MockContents.kjvBookShortNames.size))
 
         // has cache now, read from there
-        coEvery { localReadingStorage.readBookShortNames(any()) } throws IllegalStateException("Should read from in-memory cache")
+        everySuspend { localReadingStorage.readBookShortNames(any()) } throws IllegalStateException("Should read from in-memory cache")
         assertEquals(MockContents.kjvBookShortNames, bibleReadingRepository.readBookShortNames(MockContents.kjvShortName).take(MockContents.kjvBookShortNames.size))
     }
 
@@ -263,14 +267,14 @@ class BibleReadingRepositoryTest : BaseUnitTest() {
         val bibleReadingRepository = BibleReadingRepository(localReadingStorage, testScope)
 
         // no cache yet, read from LocalReadingStorage
-        coEvery { localReadingStorage.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
-        coEvery { localReadingStorage.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
-        coEvery { localReadingStorage.readVerses(MockContents.kjvShortName, 0, 0) } returns MockContents.kjvVerses
+        everySuspend { localReadingStorage.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+        everySuspend { localReadingStorage.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend { localReadingStorage.readVerses(MockContents.kjvShortName, 0, 0) } returns MockContents.kjvVerses
         assertEquals(MockContents.kjvVerses, bibleReadingRepository.readVerses(MockContents.kjvShortName, 0, 0))
 
         // has cache now, read from there
-        coEvery { localReadingStorage.readBookNames(any()) } throws IllegalStateException("Should read from in-memory cache")
-        coEvery { localReadingStorage.readVerses(any(), any(), any()) } throws IllegalStateException("Should read from in-memory cache")
+        everySuspend { localReadingStorage.readBookNames(any()) } throws IllegalStateException("Should read from in-memory cache")
+        everySuspend { localReadingStorage.readVerses(any(), any(), any()) } throws IllegalStateException("Should read from in-memory cache")
         assertEquals(MockContents.kjvVerses, bibleReadingRepository.readVerses(MockContents.kjvShortName, 0, 0))
     }
 }

@@ -36,12 +36,16 @@ import co.touchlab.kermit.Logger
 import io.github.danzuep.usfmbible.utils.IOException
 import io.github.danzuep.usfmbible.utils.synchronizedBlock
 
+interface DownloadedTranslationSource {
+    val downloadedTranslations: Flow<List<TranslationInfo>>
+}
+
 class TranslationRepository(
     private val localTranslationStorage: LocalTranslationStorage,
     private val remoteTranslationService: RemoteTranslationService,
     private val timeSource: TimeSource,
     appScope: CoroutineScope
-) {
+) : DownloadedTranslationSource {
     companion object {
         private val TAG: String = "TranslationRepository"
 
@@ -53,7 +57,7 @@ class TranslationRepository(
     private val _availableTranslations = MutableStateFlow<List<TranslationInfo>?>(null)
     val availableTranslations: Flow<List<TranslationInfo>> = _availableTranslations.filterNotNull()
     private val _downloadedTranslations = MutableStateFlow<List<TranslationInfo>?>(null)
-    val downloadedTranslations: Flow<List<TranslationInfo>> = _downloadedTranslations.filterNotNull()
+    override val downloadedTranslations: Flow<List<TranslationInfo>> = _downloadedTranslations.filterNotNull()
 
     init {
         appScope.launch {

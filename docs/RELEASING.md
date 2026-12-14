@@ -18,8 +18,7 @@ Debug in a dev container:
 ./gradlew assembleDebug --stacktrace --full-stacktrace --no-daemon --console=plain 2>&1 | tee build/full.log
 ./gradlew clean assembleDebug --stacktrace --full-stacktrace --no-daemon --console=plain 2>&1 | tee build/full.log
 cat build/full.log | awk 'BEGIN{r=0} /KaptBaseError/{k=NR} {a[NR]=$0} END{for(i=k-1;i>=1;i--) if (a[i] ~ /Caused by: /) {start=i; break} if(!start) start=k-200; for(i=start;i<=k+20;i++) if(a[i]) print a[i]}' build/full.log
-./gradlew :app:testDebugUnitTest --tests "*.BibleReadingManagerTest" --tests "*.ChapterListViewTest"
-./gradlew --rerun-tasks test
+./gradlew --rerun-tasks connectedDebugAndroidTest # with an emulator available
 ```
 
 We use [Semantic Versioning](https://semver.org/).
@@ -72,7 +71,7 @@ The app ships no native libraries (SQLite is the platform's, and `libshared.so` 
 ## Automated releases
 
 - Merging a PR into `main` runs the *Auto Tag* workflow, which creates the next `vX.Y.Z` tag from the prefix of the PR title: `major: ...` bumps X, `minor: ...` bumps Y, `patch: ...` bumps Z. Any other title creates no tag and no release. After a tag is created it starts the *Release APK* workflow.
-- The release workflow stamps the tag into the app (`versionName` and `versionCode` via `-PappVersion`) and publishes two APKs: `UsfmBible-vX.Y.Z.apk`, and `UsfmBible-vX.Y.Z-with-WEB.apk`, which has the WEB Bible prepackaged (installed on first launch when no translation is present). The workflow parses the WEB USFM zip during the build with the `BundledDatabaseGenerator` unit test (`BUNDLE_DIR=<dir>` containing `list.tsv` and `translations/<id>.zip`), and builds with `-PbundledAssetsDir=<dir>` containing the resulting `bundled/bundled.db.zip` (zipped with `zip -9`, because SQLite compresses poorly at the APK's default deflate level; a plain `bundled/bundled.db` is still accepted), which the app unzips and copies into its database on first launch. As a fallback the app also accepts `bundled/list.tsv` (id, name and language separated by tabs) and `bundled/translations/<id>.zip` (USFM), which it parses on first launch.
+- The release workflow stamps the tag into the app (`versionName` and `versionCode` via `-PappVersion`) and publishes two APKs: `UsfmBible-vX.Y.Z.apk`, and `UsfmBible-vX.Y.Z-with-WEB.apk`, which has the WEB Bible prepackaged (installed on first launch when no translation is present). The workflow parses the WEB USFM zip on an emulator with the `BundledDatabaseGenerator` instrumentation test, supplying `list.tsv` and `translations/<id>.zip` as test assets, then builds with `-PbundledAssetsDir=<dir>` containing the resulting `bundled/bundled.db.zip` (zipped with `zip -9`, because SQLite compresses poorly at the APK's default deflate level; a plain `bundled/bundled.db` is still accepted), which the app unzips and copies into its database on first launch. As a fallback the app also accepts `bundled/list.tsv` (id, name and language separated by tabs) and `bundled/translations/<id>.zip` (USFM), which it parses on first launch.
 
 
 F-Droid

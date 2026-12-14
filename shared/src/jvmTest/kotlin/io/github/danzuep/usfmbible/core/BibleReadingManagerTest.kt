@@ -17,43 +17,46 @@
 
 package io.github.danzuep.usfmbible.core
 
-import io.mockk.coEvery
-import io.mockk.coVerifySequence
-import io.mockk.every
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exhaustiveOrder
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import io.github.danzuep.usfmbible.core.repository.BibleReadingRepository
-import io.github.danzuep.usfmbible.core.repository.TranslationRepository
+import io.github.danzuep.usfmbible.core.repository.BibleReadingRepositoryOperations
+import io.github.danzuep.usfmbible.core.repository.DownloadedTranslationSource
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
 import kotlin.test.*
 
 class BibleReadingManagerTest : BaseUnitTest() {
-    private lateinit var bibleReadingRepository: BibleReadingRepository
-    private lateinit var translationRepository: TranslationRepository
+    private lateinit var bibleReadingRepository: BibleReadingRepositoryOperations
+    private lateinit var translationRepository: DownloadedTranslationSource
 
     @BeforeTest
     override fun setup() {
         super.setup()
 
-        bibleReadingRepository = mockk()
+        bibleReadingRepository = mock()
 
-        translationRepository = mockk()
+        translationRepository = mock()
         every { translationRepository.downloadedTranslations } returns emptyFlow()
-        coEvery { bibleReadingRepository.readBookIndicesWithVerses(any()) } returns setOf(0)
+        everySuspend { bibleReadingRepository.readBookIndicesWithVerses(any()) } returns setOf(0)
         every { bibleReadingRepository.currentVerseIndex } returns flowOf(VerseIndex(0, 0, 0))
     }
 
     @Test
     fun `test updateDownloadedTranslations() with no translations downloaded`() = runTest {
-        coEvery { bibleReadingRepository.saveCurrentTranslation("") } returns Unit
-        coEvery { bibleReadingRepository.clearParallelTranslation() } returns Unit
+        everySuspend { bibleReadingRepository.saveCurrentTranslation("") } returns Unit
+        everySuspend { bibleReadingRepository.clearParallelTranslation() } returns Unit
 
         val bibleReadingManager = BibleReadingManager(bibleReadingRepository, translationRepository, testScope)
         bibleReadingManager.updateDownloadedTranslations(emptyList())
-        coVerifySequence {
+        verifySuspend(exhaustiveOrder) {
             bibleReadingRepository.saveCurrentTranslation("")
             bibleReadingRepository.clearParallelTranslation()
         }
@@ -61,13 +64,13 @@ class BibleReadingManagerTest : BaseUnitTest() {
 
     @Test
     fun `test updateDownloadedTranslations() for first downloaded translation`() = runTest {
-        coEvery { bibleReadingRepository.saveCurrentTranslation(MockContents.cuvShortName) } returns Unit
-        coEvery { bibleReadingRepository.currentTranslation } returns flowOf("")
-        coEvery { bibleReadingRepository.parallelTranslations } returns flowOf(emptyList())
+        everySuspend { bibleReadingRepository.saveCurrentTranslation(MockContents.cuvShortName) } returns Unit
+        every { bibleReadingRepository.currentTranslation } returns flowOf("")
+        every { bibleReadingRepository.parallelTranslations } returns flowOf(emptyList())
 
         val bibleReadingManager = BibleReadingManager(bibleReadingRepository, translationRepository, testScope)
         bibleReadingManager.updateDownloadedTranslations(listOf(MockContents.cuvTranslationInfo))
-        coVerifySequence {
+        verifySuspend(exhaustiveOrder) {
             bibleReadingRepository.currentTranslation
             bibleReadingRepository.saveCurrentTranslation(MockContents.cuvShortName)
             bibleReadingRepository.readBookIndicesWithVerses(MockContents.cuvShortName)
@@ -78,12 +81,12 @@ class BibleReadingManagerTest : BaseUnitTest() {
 
     @Test
     fun `test updateDownloadedTranslations() with translations already downloaded`() = runTest {
-        coEvery { bibleReadingRepository.currentTranslation } returns flowOf(MockContents.kjvShortName)
-        coEvery { bibleReadingRepository.parallelTranslations } returns flowOf(emptyList())
+        every { bibleReadingRepository.currentTranslation } returns flowOf(MockContents.kjvShortName)
+        every { bibleReadingRepository.parallelTranslations } returns flowOf(emptyList())
 
         val bibleReadingManager = BibleReadingManager(bibleReadingRepository, translationRepository, testScope)
         bibleReadingManager.updateDownloadedTranslations(listOf(MockContents.cuvDownloadedTranslationInfo, MockContents.kjvDownloadedTranslationInfo))
-        coVerifySequence {
+        verifySuspend(exhaustiveOrder) {
             bibleReadingRepository.currentTranslation
             bibleReadingRepository.parallelTranslations
         }
@@ -91,13 +94,13 @@ class BibleReadingManagerTest : BaseUnitTest() {
 
     @Test
     fun `test reorderTranslations()`() = runTest {
-        coEvery { bibleReadingRepository.saveCurrentTranslation(any()) } returns Unit
-        coEvery { bibleReadingRepository.saveParallelTranslations(any()) } returns Unit
+        everySuspend { bibleReadingRepository.saveCurrentTranslation(any()) } returns Unit
+        everySuspend { bibleReadingRepository.saveParallelTranslations(any()) } returns Unit
 
         val bibleReadingManager = BibleReadingManager(bibleReadingRepository, translationRepository, testScope)
         bibleReadingManager.reorderTranslations(listOf(MockContents.cuvShortName, MockContents.kjvShortName, MockContents.cuvShortName))
 
-        coVerifySequence {
+        verifySuspend(exhaustiveOrder) {
             bibleReadingRepository.saveCurrentTranslation(MockContents.cuvShortName)
             bibleReadingRepository.readBookIndicesWithVerses(MockContents.cuvShortName)
             bibleReadingRepository.currentVerseIndex
@@ -107,10 +110,10 @@ class BibleReadingManagerTest : BaseUnitTest() {
 
     @Test
     fun `test updateDownloadedTranslations() with parallel translations`() = runTest {
-        coEvery { bibleReadingRepository.currentTranslation } returns flowOf(MockContents.kjvShortName)
-        coEvery { bibleReadingRepository.parallelTranslations } returns flowOf(listOf(MockContents.cuvShortName))
-        coEvery { bibleReadingRepository.saveParallelTranslations(any()) } returns Unit
-        coEvery { bibleReadingRepository.saveCurrentTranslation(any()) } returns Unit
+        every { bibleReadingRepository.currentTranslation } returns flowOf(MockContents.kjvShortName)
+        every { bibleReadingRepository.parallelTranslations } returns flowOf(listOf(MockContents.cuvShortName))
+        everySuspend { bibleReadingRepository.saveParallelTranslations(any()) } returns Unit
+        everySuspend { bibleReadingRepository.saveCurrentTranslation(any()) } returns Unit
 
         val bibleReadingManager = BibleReadingManager(bibleReadingRepository, translationRepository, testScope)
         bibleReadingManager.updateDownloadedTranslations(listOf(
@@ -131,13 +134,13 @@ class BibleReadingManagerTest : BaseUnitTest() {
         bibleReadingManager.updateDownloadedTranslations(listOf(
                 MockContents.kjvDownloadedTranslationInfo, MockContents.bbeDownloadedTranslationInfo
         ))
-        coEvery { bibleReadingRepository.parallelTranslations } returns flowOf(emptyList())
+        every { bibleReadingRepository.parallelTranslations } returns flowOf(emptyList())
         // One more translation installed, and current translation removed. Should update the current.
         bibleReadingManager.updateDownloadedTranslations(listOf(
                 MockContents.bbeDownloadedTranslationInfo, MockContents.msgDownloadedTranslationInfo
         ))
 
-        coVerifySequence {
+        verifySuspend(exhaustiveOrder) {
             // Two translations are downloaded.
             bibleReadingRepository.currentTranslation
             bibleReadingRepository.parallelTranslations

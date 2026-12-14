@@ -19,10 +19,14 @@ package io.github.danzuep.usfmbible.core.repository
 
 import java.io.IOException
 import kotlin.test.assertFailsWith
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.mockk
-import io.mockk.spyk
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.sequentiallyReturns
+import dev.mokkery.answering.throws
+import dev.mokkery.everySuspend
+import dev.mokkery.verifySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,12 +56,14 @@ class TranslationRepositoryTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        localTranslationStorage = mockk()
-        coEvery { localTranslationStorage.readTranslations() } returns emptyList()
-        coEvery { localTranslationStorage.installPrebuiltTranslations() } returns false
+        localTranslationStorage = mock()
+        everySuspend { localTranslationStorage.readTranslations() } returns emptyList()
+        everySuspend { localTranslationStorage.installPrebuiltTranslations() } returns false
+        everySuspend { localTranslationStorage.replaceTranslations(any()) } returns Unit
+        everySuspend { localTranslationStorage.saveTranslationListRefreshTimestamp(any()) } returns Unit
 
-        remoteTranslationService = mockk()
-        coEvery { remoteTranslationService.fetchBundledTranslations() } returns emptyList()
+        remoteTranslationService = mock()
+        everySuspend { remoteTranslationService.fetchBundledTranslations() } returns emptyList()
     }
 
     @Test
@@ -66,14 +72,14 @@ class TranslationRepositoryTest : BaseUnitTest() {
             RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
             MockContents.kjvBookNames, MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap()
         )
-        coEvery { remoteTranslationService.fetchBundledTranslations() } returns listOf(bundled)
-        coEvery { localTranslationStorage.saveTranslation(any(), any(), any(), any()) } returns Unit
-        coEvery { localTranslationStorage.readTranslations() } returnsMany listOf(emptyList(), listOf(MockContents.kjvDownloadedTranslationInfo))
+        everySuspend { remoteTranslationService.fetchBundledTranslations() } returns listOf(bundled)
+        everySuspend { localTranslationStorage.saveTranslation(any(), any(), any(), any()) } returns Unit
+        everySuspend { localTranslationStorage.readTranslations() } sequentiallyReturns listOf(emptyList(), listOf(MockContents.kjvDownloadedTranslationInfo))
 
         val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
 
         assertEquals(listOf(MockContents.kjvDownloadedTranslationInfo), translationRepository.downloadedTranslations.first())
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             localTranslationStorage.saveTranslation(
                 MockContents.kjvDownloadedTranslationInfo, MockContents.kjvBookNames, MockContents.kjvBookShortNames, any()
             )
@@ -82,7 +88,7 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test loading translations by constructor`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(
                 MockContents.kjvDownloadedTranslationInfo, MockContents.cuvTranslationInfo
         )
         val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
@@ -93,7 +99,7 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test loading translations by constructor with exception`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } throws RuntimeException("Random exception")
+        everySuspend { localTranslationStorage.readTranslations() } throws RuntimeException("Random exception")
         val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
 
         assertTrue(translationRepository.downloadedTranslations.first().isEmpty())
@@ -118,21 +124,22 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test reload() with force refresh`() = runTest {
-        val translationRepository = spyk(TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope))
-        coEvery { translationRepository.readTranslationsFromBackend() } returns listOf(MockContents.kjvTranslationInfo)
+        everySuspend { remoteTranslationService.fetchTranslations() } returns listOf(
+            RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo)
+        )
+        val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
 
         translationRepository.reload(true)
         assertTrue(translationRepository.downloadedTranslations.first().isEmpty())
         assertEquals(listOf(MockContents.kjvTranslationInfo), translationRepository.availableTranslations.first())
 
-        coVerify(exactly = 1) { translationRepository.readTranslationsFromBackend() }
-        coVerify(exactly = 0) { translationRepository.readTranslationsFromLocal() }
+        verifySuspend(exactly(1)) { remoteTranslationService.fetchTranslations() }
     }
 
     @Test
     fun `test reload() with force refresh with empty translations list`(): Unit = runTest {
-        val translationRepository = spyk(TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope))
-        coEvery { translationRepository.readTranslationsFromBackend() } returns emptyList()
+        everySuspend { remoteTranslationService.fetchTranslations() } returns emptyList()
+        val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
 
         translationRepository.reload(true)
         assertTrue(translationRepository.downloadedTranslations.first().isEmpty())
@@ -141,70 +148,76 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test reload() with too old translations list`() = runTest {
-        val translationRepository = spyk(TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope))
-        coEvery { translationRepository.translationListTooOld() } returns true
-        coEvery { translationRepository.readTranslationsFromBackend() } returns listOf(MockContents.kjvTranslationInfo)
+        everySuspend { localTranslationStorage.readTranslationListRefreshTimestamp() } returns 0L
+        everySuspend { remoteTranslationService.fetchTranslations() } returns listOf(
+            RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo)
+        )
+        val timeProvider = TestTimeProvider(currentTimeMillis = TranslationRepository.TRANSLATION_LIST_REFRESH_INTERVAL_IN_MILLIS + 1L)
+        val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, timeProvider, testScope)
 
         translationRepository.reload(false)
         assertTrue(translationRepository.downloadedTranslations.first().isEmpty())
         assertEquals(listOf(MockContents.kjvTranslationInfo), translationRepository.availableTranslations.first())
 
-        coVerify(exactly = 1) { translationRepository.readTranslationsFromBackend() }
-        coVerify(exactly = 0) { translationRepository.readTranslationsFromLocal() }
+        verifySuspend(exactly(1)) { remoteTranslationService.fetchTranslations() }
     }
 
     @Test
     fun `test reload() with empty translations list and error from backend`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
-
-        val translationRepository = spyk(TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope))
-        coEvery { translationRepository.translationListTooOld() } returns true
-        coEvery { translationRepository.readTranslationsFromBackend() } throws RuntimeException("Random exception")
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
+        everySuspend { localTranslationStorage.readTranslationListRefreshTimestamp() } returns 0L
+        everySuspend { remoteTranslationService.fetchTranslations() } throws RuntimeException("Random exception")
+        val timeProvider = TestTimeProvider(currentTimeMillis = TranslationRepository.TRANSLATION_LIST_REFRESH_INTERVAL_IN_MILLIS + 1L)
+        val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, timeProvider, testScope)
 
         translationRepository.reload(false)
         assertEquals(listOf(MockContents.kjvDownloadedTranslationInfo), translationRepository.downloadedTranslations.first())
         assertTrue(translationRepository.availableTranslations.first().isEmpty())
 
-        coVerify(exactly = 1) {
-            translationRepository.readTranslationsFromBackend()
-            translationRepository.readTranslationsFromLocal()
-        }
+        verifySuspend(exactly(1)) { remoteTranslationService.fetchTranslations() }
     }
 
     @Test
     fun `test reload() with refresh local translations list`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvTranslationInfo)
-
-        val translationRepository = spyk(TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope))
-        coEvery { translationRepository.translationListTooOld() } returns false
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvTranslationInfo)
+        everySuspend { localTranslationStorage.readTranslationListRefreshTimestamp() } returns 12345L
+        val translationRepository = TranslationRepository(
+            localTranslationStorage,
+            remoteTranslationService,
+            TestTimeProvider(currentTimeMillis = 12345L),
+            testScope
+        )
 
         translationRepository.reload(false)
         assertTrue(translationRepository.downloadedTranslations.first().isEmpty())
         assertEquals(listOf(MockContents.kjvTranslationInfo), translationRepository.availableTranslations.first())
 
-        coVerify(exactly = 0) { translationRepository.readTranslationsFromBackend() }
-        coVerify(exactly = 1) { translationRepository.readTranslationsFromLocal() }
+        verifySuspend(exactly(0)) { remoteTranslationService.fetchTranslations() }
     }
 
     @Test
     fun `test reload() with refresh but empty translations list`() = runTest {
-        val translationRepository = spyk(TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope))
-        coEvery { translationRepository.translationListTooOld() } returns false
-        coEvery { translationRepository.readTranslationsFromBackend() } returns listOf(MockContents.kjvTranslationInfo)
+        everySuspend { localTranslationStorage.readTranslationListRefreshTimestamp() } returns 12345L
+        everySuspend { remoteTranslationService.fetchTranslations() } returns listOf(
+            RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo)
+        )
+        val translationRepository = TranslationRepository(
+            localTranslationStorage,
+            remoteTranslationService,
+            TestTimeProvider(currentTimeMillis = 12345L),
+            testScope
+        )
 
         translationRepository.reload(false)
         assertTrue(translationRepository.downloadedTranslations.first().isEmpty())
         assertEquals(listOf(MockContents.kjvTranslationInfo), translationRepository.availableTranslations.first())
 
-        coVerify(exactly = 1) {
-            translationRepository.readTranslationsFromBackend()
-            translationRepository.readTranslationsFromLocal()
-        }
+        verifySuspend(exactly(1)) { remoteTranslationService.fetchTranslations() }
     }
 
     @Test
     fun `test translationListTooOld()`() = runTest {
-        coEvery { localTranslationStorage.readTranslationListRefreshTimestamp() } returns 0L
+        everySuspend { localTranslationStorage.readTranslationListRefreshTimestamp() } returns 0L
         val testTimeProvider = TestTimeProvider(currentTimeMillis = 0L)
 
         val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, testTimeProvider, testScope)
@@ -223,9 +236,9 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test readTranslationsFromBackend()`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
-        coEvery { localTranslationStorage.replaceTranslations(any()) } returns Unit
-        coEvery { remoteTranslationService.fetchTranslations() } returns listOf(
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
+        everySuspend { localTranslationStorage.replaceTranslations(any()) } returns Unit
+        everySuspend { remoteTranslationService.fetchTranslations() } returns listOf(
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.cuvTranslationInfo)
         )
@@ -235,7 +248,7 @@ class TranslationRepositoryTest : BaseUnitTest() {
                 listOf(MockContents.kjvDownloadedTranslationInfo, MockContents.cuvTranslationInfo),
                 translationRepository.readTranslationsFromBackend()
         )
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             localTranslationStorage.replaceTranslations(listOf(MockContents.kjvDownloadedTranslationInfo, MockContents.cuvTranslationInfo))
             localTranslationStorage.saveTranslationListRefreshTimestamp(12345L)
 
@@ -245,11 +258,11 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test readTranslationsFromBackend() with empty list`() = runTest {
-        coEvery { remoteTranslationService.fetchTranslations() } returns emptyList()
+        everySuspend { remoteTranslationService.fetchTranslations() } returns emptyList()
 
         val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(currentTimeMillis = 12345L), testScope)
         assertFailsWith<IOException> { translationRepository.readTranslationsFromBackend() }
-        coVerify(exactly = 0) {
+        verifySuspend(exactly(0)) {
             localTranslationStorage.replaceTranslations(any())
             localTranslationStorage.saveTranslationListRefreshTimestamp(any())
         }
@@ -257,10 +270,10 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test readTranslationsFromBackend() keeps installed translations that are no longer listed`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
-        coEvery { localTranslationStorage.replaceTranslations(any()) } returns Unit
-        coEvery { localTranslationStorage.saveTranslationListRefreshTimestamp(any()) } returns Unit
-        coEvery { remoteTranslationService.fetchTranslations() } returns listOf(
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
+        everySuspend { localTranslationStorage.replaceTranslations(any()) } returns Unit
+        everySuspend { localTranslationStorage.saveTranslationListRefreshTimestamp(any()) } returns Unit
+        everySuspend { remoteTranslationService.fetchTranslations() } returns listOf(
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.cuvTranslationInfo)
         )
 
@@ -273,12 +286,12 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test readTranslationsFromBackend() and failed to save refresh timestamp`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
-        coEvery {
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
+        everySuspend {
             localTranslationStorage.replaceTranslations(listOf(MockContents.kjvDownloadedTranslationInfo, MockContents.cuvTranslationInfo))
         } returns Unit
-        coEvery { localTranslationStorage.saveTranslationListRefreshTimestamp(12345L) } throws RuntimeException("Random exception")
-        coEvery { remoteTranslationService.fetchTranslations() } returns listOf(
+        everySuspend { localTranslationStorage.saveTranslationListRefreshTimestamp(12345L) } throws RuntimeException("Random exception")
+        everySuspend { remoteTranslationService.fetchTranslations() } returns listOf(
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.cuvTranslationInfo)
         )
@@ -288,7 +301,7 @@ class TranslationRepositoryTest : BaseUnitTest() {
                 listOf(MockContents.kjvDownloadedTranslationInfo, MockContents.cuvTranslationInfo),
                 translationRepository.readTranslationsFromBackend()
         )
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             localTranslationStorage.replaceTranslations(listOf(MockContents.kjvDownloadedTranslationInfo, MockContents.cuvTranslationInfo))
             localTranslationStorage.saveTranslationListRefreshTimestamp(12345L)
         }
@@ -296,10 +309,19 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test downloadTranslation()`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.cuvTranslationInfo, MockContents.kjvTranslationInfo)
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(MockContents.cuvTranslationInfo, MockContents.kjvTranslationInfo)
+        everySuspend {
+            remoteTranslationService.fetchTranslation(any(), RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo))
+        } returns RemoteTranslation(
+            RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
+            MockContents.kjvBookNames,
+            MockContents.kjvBookShortNames,
+            MockContents.kjvVerses.toMap()
+        )
+        everySuspend { localTranslationStorage.saveTranslation(any(), any(), any(), any()) } returns Unit
+        everySuspend { remoteTranslationService.removeTranslationCache(any()) } returns Unit
 
-        val translationRepository = spyk(TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope))
-        coEvery { translationRepository.downloadTranslation(any(), MockContents.kjvTranslationInfo) } returns Unit
+        val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
 
         assertTrue(translationRepository.downloadedTranslations.first().isEmpty())
         assertEquals(
@@ -307,38 +329,49 @@ class TranslationRepositoryTest : BaseUnitTest() {
                 translationRepository.availableTranslations.first().toSet()
         )
 
-        assertTrue(translationRepository.downloadTranslation(MockContents.kjvTranslationInfo).toList().isEmpty())
+        translationRepository.downloadTranslation(MockContents.kjvTranslationInfo).toList()
         assertEquals(listOf(MockContents.cuvTranslationInfo), translationRepository.availableTranslations.first())
         assertEquals(listOf(MockContents.kjvDownloadedTranslationInfo), translationRepository.downloadedTranslations.first())
-        coVerify(exactly = 1) { translationRepository.downloadTranslation(any(), MockContents.kjvTranslationInfo) }
+        verifySuspend(exactly(1)) {
+            remoteTranslationService.fetchTranslation(any(), RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo))
+        }
     }
 
     @Test
     fun `test downloadTranslation() does not duplicate an already downloaded translation`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
+        everySuspend {
+            remoteTranslationService.fetchTranslation(any(), RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo))
+        } returns RemoteTranslation(
+            RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
+            MockContents.kjvBookNames,
+            MockContents.kjvBookShortNames,
+            MockContents.kjvVerses.toMap()
+        )
+        everySuspend { localTranslationStorage.saveTranslation(any(), any(), any(), any()) } returns Unit
+        everySuspend { remoteTranslationService.removeTranslationCache(any()) } returns Unit
 
-        val translationRepository = spyk(TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope))
-        coEvery { translationRepository.downloadTranslation(any(), MockContents.kjvTranslationInfo) } returns Unit
+        val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
         translationRepository.updateTranslations(listOf(MockContents.kjvDownloadedTranslationInfo))
 
-        assertTrue(translationRepository.downloadTranslation(MockContents.kjvTranslationInfo).toList().isEmpty())
+        translationRepository.downloadTranslation(MockContents.kjvTranslationInfo).toList()
         assertEquals(listOf(MockContents.kjvDownloadedTranslationInfo), translationRepository.downloadedTranslations.first())
     }
 
     @Test
     fun `test importTranslation()`() = runTest {
         val content = byteArrayOf(1, 2, 3)
-        coEvery { remoteTranslationService.readTranslation(RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo), content) } returns RemoteTranslation(
+        everySuspend { remoteTranslationService.readTranslation(RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo), content) } returns RemoteTranslation(
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
                 MockContents.kjvBookNames, MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap()
         )
-        coEvery { localTranslationStorage.saveTranslation(any(), any(), any(), any()) } returns Unit
+        everySuspend { localTranslationStorage.saveTranslation(any(), any(), any(), any()) } returns Unit
 
         val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
         translationRepository.importTranslation(MockContents.kjvTranslationInfo, content)
 
         assertEquals(listOf(MockContents.kjvDownloadedTranslationInfo), translationRepository.downloadedTranslations.first())
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             localTranslationStorage.saveTranslation(
                     MockContents.kjvDownloadedTranslationInfo, MockContents.kjvBookNames,
                     MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap()
@@ -348,17 +381,17 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test downloadTranslation() internal`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
-        coEvery {
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(MockContents.kjvDownloadedTranslationInfo)
+        everySuspend {
             localTranslationStorage.saveTranslation(
                     MockContents.kjvDownloadedTranslationInfo, MockContents.kjvBookNames,
                     MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap()
             )
         } returns Unit
-        coEvery { remoteTranslationService.removeTranslationCache(any()) } returns Unit
+        everySuspend { remoteTranslationService.removeTranslationCache(any()) } returns Unit
 
         val channel = Channel<Int>()
-        coEvery {
+        everySuspend {
             remoteTranslationService.fetchTranslation(channel, RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo))
         } returns RemoteTranslation(
                 RemoteTranslationInfo.fromTranslationInfo(MockContents.kjvTranslationInfo),
@@ -375,7 +408,7 @@ class TranslationRepositoryTest : BaseUnitTest() {
         var called = false
         channel.consumeEach { if (it == 100) called = true }
         assertTrue(called)
-        coVerify(exactly = 1) {
+        verifySuspend(exactly(1)) {
             localTranslationStorage.saveTranslation(
                     MockContents.kjvDownloadedTranslationInfo, MockContents.kjvBookNames,
                     MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap()
@@ -385,8 +418,8 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test removeTranslation() that does not exist`() = runTest {
-        coEvery { localTranslationStorage.removeTranslation(any()) } returns Unit
-        coEvery { remoteTranslationService.removeTranslationCache(any()) } returns Unit
+        everySuspend { localTranslationStorage.removeTranslation(any()) } returns Unit
+        everySuspend { remoteTranslationService.removeTranslationCache(any()) } returns Unit
         val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
 
         assertTrue(translationRepository.downloadedTranslations.first().isEmpty())
@@ -399,9 +432,9 @@ class TranslationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test removeTranslation()`() = runTest {
-        coEvery { localTranslationStorage.readTranslations() } returns listOf(MockContents.cuvTranslationInfo, MockContents.kjvDownloadedTranslationInfo)
-        coEvery { localTranslationStorage.removeTranslation(MockContents.kjvDownloadedTranslationInfo) } returns Unit
-        coEvery { remoteTranslationService.removeTranslationCache(any()) } returns Unit
+        everySuspend { localTranslationStorage.readTranslations() } returns listOf(MockContents.cuvTranslationInfo, MockContents.kjvDownloadedTranslationInfo)
+        everySuspend { localTranslationStorage.removeTranslation(MockContents.kjvDownloadedTranslationInfo) } returns Unit
+        everySuspend { remoteTranslationService.removeTranslationCache(any()) } returns Unit
 
         val translationRepository = TranslationRepository(localTranslationStorage, remoteTranslationService, TestTimeProvider(), testScope)
         assertEquals(listOf(MockContents.cuvTranslationInfo), translationRepository.availableTranslations.first())

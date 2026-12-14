@@ -16,6 +16,7 @@
 
 plugins {
     id(Dependencies.Kotlin.Multiplatform.plugin)
+    id("dev.mokkery") version Versions.mokkery
     id("com.android.kotlin.multiplatform.library")
 }
 
@@ -37,6 +38,13 @@ kotlin {
         }
     }
 
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "UsfmBibleShared"
+            isStatic = true
+        }
+    }
+
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
@@ -49,15 +57,13 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(Dependencies.Kotlin.coroutinesTest)
+            implementation(Dependencies.Kotlin.turbine)
+            implementation(Dependencies.mokkery)
         }
         // The JVM and Android targets share the java.util based actuals, so they are written once.
         val jvmAndroidSources = "src/jvmAndroidMain/kotlin"
         jvmMain { kotlin.srcDir(jvmAndroidSources) }
         named("androidMain") { kotlin.srcDir(jvmAndroidSources) }
-        // View model tests mock the managers, which only works on the JVM.
-        jvmTest.dependencies {
-            implementation(Dependencies.mockk)
-        }
     }
 }
 

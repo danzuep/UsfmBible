@@ -19,6 +19,7 @@ package io.github.danzuep.usfmbible
 import android.app.Activity
 import android.app.Application
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -38,7 +39,10 @@ import io.github.danzuep.usfmbible.ui.toast
 import java.lang.ref.WeakReference
 
 /** Shows each [Screen] as an activity, started from the activity that is currently on screen. */
-class AndroidNavigator(private val application: Application) : Navigator {
+class AndroidNavigator(
+    private val application: Application,
+    private val startActivity: (Context, Intent) -> Unit = { context, intent -> context.startActivity(intent) },
+) : Navigator {
     companion object {
         /** The home page, also the store listing's website and support link. */
         const val HOME_PAGE_URL = "https://danzuep.github.io/UsfmBible/"
@@ -86,7 +90,7 @@ class AndroidNavigator(private val application: Application) : Navigator {
         // Without an activity on screen, the intent has to start a task of its own.
         if (activity == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
-            context.startActivity(intent)
+            startActivity(context, intent)
         } catch (e: ActivityNotFoundException) {
             // Web links need a browser, which not every device has.
             application.toast(R.string.toast_no_browser)

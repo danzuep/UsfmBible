@@ -22,13 +22,13 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import io.github.danzuep.usfmbible.core.Bible
-import io.github.danzuep.usfmbible.core.BibleReadingManager
+import io.github.danzuep.usfmbible.core.BibleReadingOperations
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.infra.BaseViewModel
 import co.touchlab.kermit.Logger
 
 class ChapterSelectionViewModel(
-    private val bibleReadingManager: BibleReadingManager,
+    private val bibleReadingManager: BibleReadingOperations,
 ) : BaseViewModel<ChapterSelectionViewModel.ViewAction, ChapterSelectionViewModel.ViewState>(
     initialViewState = ViewState(
         currentBookIndex = -1,

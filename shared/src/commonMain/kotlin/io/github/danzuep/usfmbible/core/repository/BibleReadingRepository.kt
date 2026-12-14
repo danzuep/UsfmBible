@@ -38,7 +38,42 @@ import co.touchlab.kermit.Logger
 private fun List<String>.withAllBooks(): List<String> =
         if (isEmpty() || size >= BOOK_CODES.size) this else this + BOOK_CODES.drop(size)
 
-class BibleReadingRepository(private val localReadingStorage: LocalReadingStorage, appScope: CoroutineScope) {
+interface BibleReadingRepositoryOperations {
+    val currentVerseIndex: Flow<VerseIndex>
+    val currentTranslation: Flow<String>
+    val parallelTranslations: Flow<List<String>>
+
+    fun beginBrowsing()
+    suspend fun endBrowsing()
+    suspend fun saveCurrentVerseIndex(verseIndex: VerseIndex)
+    suspend fun addToTimeline(verseIndex: VerseIndex)
+    suspend fun readTimeline(): List<VerseIndex>
+    suspend fun removeTimelineVerses(verses: Set<VerseIndex>)
+    suspend fun readTimelineLimit(): Int
+    suspend fun saveTimelineLimit(limit: Int)
+    suspend fun saveCurrentTranslation(translationShortName: String)
+    suspend fun requestParallelTranslation(translationShortName: String)
+    suspend fun removeParallelTranslation(translationShortName: String)
+    suspend fun clearParallelTranslation()
+    suspend fun saveParallelTranslations(parallelTranslations: List<String>)
+    suspend fun readBookNames(translationShortName: String): List<String>
+    suspend fun readBookShortNames(translationShortName: String): List<String>
+    suspend fun readBookIndicesWithVerses(translationShortName: String): Set<Int>
+    suspend fun readVerses(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse>
+    suspend fun readVerses(
+        translationShortName: String,
+        parallelTranslations: List<String>,
+        bookIndex: Int,
+        chapterIndex: Int
+    ): List<Verse>
+    suspend fun readVerses(translationShortName: String, verseIndexes: List<VerseIndex>): Map<VerseIndex, Verse>
+    suspend fun search(query: VerseSearchQuery): List<Verse>
+}
+
+class BibleReadingRepository(
+    private val localReadingStorage: LocalReadingStorage,
+    appScope: CoroutineScope
+) : BibleReadingRepositoryOperations {
     companion object {
         private val TAG = "BibleReadingRepository"
     }
@@ -46,13 +81,13 @@ class BibleReadingRepository(private val localReadingStorage: LocalReadingStorag
     private val cache: BibleReadingCache = BibleReadingCache()
 
     private val _currentVerseIndex = MutableStateFlow<VerseIndex?>(null)
-    val currentVerseIndex: Flow<VerseIndex> = _currentVerseIndex.filterNotNull()
+    override val currentVerseIndex: Flow<VerseIndex> = _currentVerseIndex.filterNotNull()
 
     private val _currentTranslation = MutableStateFlow<String?>(null)
-    val currentTranslation: Flow<String> = _currentTranslation.filterNotNull()
+    override val currentTranslation: Flow<String> = _currentTranslation.filterNotNull()
 
     private val _parallelTranslations = MutableStateFlow<List<String>?>(null)
-    val parallelTranslations: Flow<List<String>> = _parallelTranslations.filterNotNull()
+    override val parallelTranslations: Flow<List<String>> = _parallelTranslations.filterNotNull()
 
     init {
         appScope.launch {
@@ -84,7 +119,7 @@ class BibleReadingRepository(private val localReadingStorage: LocalReadingStorag
     private var browsing = false
 
     /** While the navigation menu is open every pick is a step towards the final one, so none of them go to the timeline. */
-    fun beginBrowsing() {
+    override fun beginBrowsing() {
         if (browsing) return
         browsing = true
         browsingFrom = _currentVerseIndex.value
@@ -94,7 +129,7 @@ class BibleReadingRepository(private val localReadingStorage: LocalReadingStorag
      * Once the reader is back in focus, records the place the menu was opened from (if the chapter changed) and then what the
      * reader now shows, so only the start and the final selection are kept. Nothing is recorded if the menu left it where it was.
      */
-    suspend fun endBrowsing() {
+    override suspend fun endBrowsing() {
         if (!browsing) return
         browsing = false
         val selected = _currentVerseIndex.value
@@ -106,7 +141,7 @@ class BibleReadingRepository(private val localReadingStorage: LocalReadingStorag
         browsingFrom = null
     }
 
-    suspend fun saveCurrentVerseIndex(verseIndex: VerseIndex) {
+    override suspend fun saveCurrentVerseIndex(verseIndex: VerseIndex) {
         val previous = _currentVerseIndex.value
         _currentVerseIndex.value = verseIndex
         localReadingStorage.saveCurrentVerseIndex(verseIndex)
@@ -114,7 +149,7 @@ class BibleReadingRepository(private val localReadingStorage: LocalReadingStorag
     }
 
     // The timeline is a convenience, so it must never stop the reader from navigating.
-    suspend fun addToTimeline(verseIndex: VerseIndex) {
+    override suspend fun addToTimeline(verseIndex: VerseIndex) {
         if (!verseIndex.isValid()) return
         try {
             timelineMutex.withLock {
@@ -127,11 +162,11 @@ class BibleReadingRepository(private val localReadingStorage: LocalReadingStorag
         }
     }
 
-    suspend fun readTimeline(): List<VerseIndex> = timelineMutex.withLock {
+    override suspend fun readTimeline(): List<VerseIndex> = timelineMutex.withLock {
         timeline ?: localReadingStorage.readTimeline().also { timeline = it }
     }
 
-    suspend fun removeTimelineVerses(verses: Set<VerseIndex>) {
+    override suspend fun removeTimelineVerses(verses: Set<VerseIndex>) {
         if (verses.isEmpty()) return
         timelineMutex.withLock {
             val updated = (timeline ?: localReadingStorage.readTimeline()).filterNot { it in verses }
@@ -140,57 +175,57 @@ class BibleReadingRepository(private val localReadingStorage: LocalReadingStorag
         }
     }
 
-    suspend fun readTimelineLimit(): Int =
+    override suspend fun readTimelineLimit(): Int =
         localReadingStorage.readTimelineLimit().takeIf { it in ReadingTimeline.LIMIT_OPTIONS } ?: ReadingTimeline.DEFAULT_LIMIT
 
-    suspend fun saveTimelineLimit(limit: Int) {
+    override suspend fun saveTimelineLimit(limit: Int) {
         localReadingStorage.saveTimelineLimit(limit.coerceIn(ReadingTimeline.MIN_LIMIT, ReadingTimeline.MAX_LIMIT))
     }
 
-    suspend fun saveCurrentTranslation(translationShortName: String) {
+    override suspend fun saveCurrentTranslation(translationShortName: String) {
         _currentTranslation.value = translationShortName
         localReadingStorage.saveCurrentTranslation(translationShortName)
     }
 
-    suspend fun requestParallelTranslation(translationShortName: String) {
+    override suspend fun requestParallelTranslation(translationShortName: String) {
         (_parallelTranslations.value?.toMutableSet() ?: mutableSetOf()).run {
             if (add(translationShortName)) saveParallelTranslations(toList())
         }
     }
 
-    suspend fun removeParallelTranslation(translationShortName: String) {
+    override suspend fun removeParallelTranslation(translationShortName: String) {
         (_parallelTranslations.value?.toMutableSet() ?: mutableSetOf()).run {
             if (remove(translationShortName)) saveParallelTranslations(toList())
         }
     }
 
-    suspend fun clearParallelTranslation() {
+    override suspend fun clearParallelTranslation() {
         saveParallelTranslations(emptyList())
     }
 
-    suspend fun saveParallelTranslations(parallelTranslations: List<String>) {
+    override suspend fun saveParallelTranslations(parallelTranslations: List<String>) {
         _parallelTranslations.value = parallelTranslations
         localReadingStorage.saveParallelTranslations(parallelTranslations)
     }
 
-    suspend fun readBookNames(translationShortName: String): List<String> {
+    override suspend fun readBookNames(translationShortName: String): List<String> {
         return cache.getBookNames(translationShortName)
                 ?: localReadingStorage.readBookNames(translationShortName).withAllBooks().also {
                     if (it.isNotEmpty()) cache.putBookNames(translationShortName, it)
                 }
     }
 
-    suspend fun readBookShortNames(translationShortName: String): List<String> {
+    override suspend fun readBookShortNames(translationShortName: String): List<String> {
         return cache.getBookShortNames(translationShortName)
                 ?: localReadingStorage.readBookShortNames(translationShortName).withAllBooks().also {
                     if (it.isNotEmpty()) cache.putBookShortNames(translationShortName, it)
                 }
     }
 
-    suspend fun readBookIndicesWithVerses(translationShortName: String): Set<Int> =
+    override suspend fun readBookIndicesWithVerses(translationShortName: String): Set<Int> =
             localReadingStorage.readBookIndicesWithVerses(translationShortName)
 
-    suspend fun readVerses(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse> {
+    override suspend fun readVerses(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse> {
         val key = "$translationShortName-$bookIndex-$chapterIndex"
         return cache.getVerses(key)
                 ?: localReadingStorage.readVerses(translationShortName, bookIndex, chapterIndex).also {
@@ -199,14 +234,21 @@ class BibleReadingRepository(private val localReadingStorage: LocalReadingStorag
                 }
     }
 
-    suspend fun readVerses(translationShortName: String, parallelTranslations: List<String>,
-                           bookIndex: Int, chapterIndex: Int): List<Verse> =
+    override suspend fun readVerses(
+        translationShortName: String,
+        parallelTranslations: List<String>,
+        bookIndex: Int,
+        chapterIndex: Int
+    ): List<Verse> =
             localReadingStorage.readVerses(translationShortName, parallelTranslations, bookIndex, chapterIndex)
 
-    suspend fun readVerses(translationShortName: String, verseIndexes: List<VerseIndex>): Map<VerseIndex, Verse> =
+    override suspend fun readVerses(
+        translationShortName: String,
+        verseIndexes: List<VerseIndex>
+    ): Map<VerseIndex, Verse> =
             localReadingStorage.readVerses(translationShortName, verseIndexes)
 
-    suspend fun search(query: VerseSearchQuery): List<Verse> = localReadingStorage.search(query)
+    override suspend fun search(query: VerseSearchQuery): List<Verse> = localReadingStorage.search(query)
 
     /** Drops cached verses and book names, e.g. when the system is low on memory. */
     fun clearCache() = cache.clear()

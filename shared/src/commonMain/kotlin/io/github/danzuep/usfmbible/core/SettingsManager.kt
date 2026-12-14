@@ -20,8 +20,12 @@ package io.github.danzuep.usfmbible.core
 import kotlinx.coroutines.flow.Flow
 import io.github.danzuep.usfmbible.core.repository.SettingsRepository
 
-class SettingsManager(private val settingsRepository: SettingsRepository) {
-    fun settings(): Flow<Settings> = settingsRepository.settings
+interface SettingsOperations {
+    fun settings(): Flow<Settings>
+}
+
+class SettingsManager(private val settingsRepository: SettingsRepository) : SettingsOperations {
+    override fun settings(): Flow<Settings> = settingsRepository.settings
 
     suspend fun saveSettings(settings: Settings) {
         settingsRepository.saveSettings(settings)

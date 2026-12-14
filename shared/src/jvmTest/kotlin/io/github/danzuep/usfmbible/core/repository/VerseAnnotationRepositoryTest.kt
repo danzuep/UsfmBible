@@ -17,9 +17,12 @@
 
 package io.github.danzuep.usfmbible.core.repository
 
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import io.github.danzuep.usfmbible.core.Bookmark
@@ -37,12 +40,12 @@ class VerseAnnotationRepositoryTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        localVerseAnnotationStorage = mockk()
+        localVerseAnnotationStorage = mock()
     }
 
     @Test
     fun `test sortOrder from constructor`() = runTest {
-        coEvery { localVerseAnnotationStorage.readSortOrder() } returns Constants.SORT_BY_BOOK
+        everySuspend { localVerseAnnotationStorage.readSortOrder() } returns Constants.SORT_BY_BOOK
 
         val verseAnnotationRepository = VerseAnnotationRepository(localVerseAnnotationStorage, testScope)
         assertEquals(Constants.SORT_BY_BOOK, verseAnnotationRepository.sortOrder.first())
@@ -50,7 +53,7 @@ class VerseAnnotationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test sortOrder from constructor with exception`() = runTest {
-        coEvery { localVerseAnnotationStorage.readSortOrder() } throws RuntimeException("Random exception")
+        everySuspend { localVerseAnnotationStorage.readSortOrder() } throws RuntimeException("Random exception")
 
         val verseAnnotationRepository = VerseAnnotationRepository(localVerseAnnotationStorage, testScope)
         assertEquals(Constants.DEFAULT_SORT_ORDER, verseAnnotationRepository.sortOrder.first())
@@ -58,14 +61,14 @@ class VerseAnnotationRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `test saveSortOrder()`() = runTest {
-        coEvery { localVerseAnnotationStorage.readSortOrder() } returns Constants.DEFAULT_SORT_ORDER
-        coEvery { localVerseAnnotationStorage.saveSortOrder(Constants.SORT_BY_BOOK) } returns Unit
+        everySuspend { localVerseAnnotationStorage.readSortOrder() } returns Constants.DEFAULT_SORT_ORDER
+        everySuspend { localVerseAnnotationStorage.saveSortOrder(Constants.SORT_BY_BOOK) } returns Unit
 
         val verseAnnotationRepository = VerseAnnotationRepository(localVerseAnnotationStorage, testScope)
         assertEquals(Constants.DEFAULT_SORT_ORDER, verseAnnotationRepository.sortOrder.first())
 
         verseAnnotationRepository.saveSortOrder(Constants.SORT_BY_BOOK)
-        coVerify(exactly = 1) { localVerseAnnotationStorage.saveSortOrder(Constants.SORT_BY_BOOK) }
+        verifySuspend(exactly(1)) { localVerseAnnotationStorage.saveSortOrder(Constants.SORT_BY_BOOK) }
         assertEquals(Constants.SORT_BY_BOOK, verseAnnotationRepository.sortOrder.first())
     }
 }
