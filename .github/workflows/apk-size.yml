@@ -19,7 +19,7 @@ jobs:
         java-version: '25'
     - uses: gradle/actions/setup-gradle@v6
     - name: Build release APK
-      run: ./gradlew assembleRelease
+      run: bash .github/scripts/gradle-with-retry.sh ./gradlew assembleRelease
     - name: Analyze
       run: |
         mkdir -p report
@@ -37,7 +37,7 @@ jobs:
         done
         # Per-file compressed size, largest first.
         unzip -v "$apk" | sort -k3 -n -r | head -60 > report/largest-files.txt
-        ./gradlew :app:dependencies --configuration releaseRuntimeClasspath > report/dependencies.txt
+        bash .github/scripts/gradle-with-retry.sh ./gradlew :app:dependencies --configuration releaseRuntimeClasspath > report/dependencies.txt
         {
           echo '## APK size'; cat report/apk-size.txt
           echo '## Largest files'; echo '```'; cat report/largest-files.txt; echo '```'

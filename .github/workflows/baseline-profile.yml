@@ -24,7 +24,7 @@ jobs:
         api-level: 33
         target: google_apis
         arch: x86_64
-        script: ./gradlew :app:generateReleaseBaselineProfile -PbundledAssetsDir="$PWD/bundled-assets"
+        script: bash .github/scripts/gradle-with-retry.sh ./gradlew :app:generateReleaseBaselineProfile -PbundledAssetsDir="$PWD/bundled-assets"
     - uses: actions/upload-artifact@v7
       if: always()
       with:

@@ -62,11 +62,11 @@ jobs:
         fi
     - name: Build APK
       run: |
-        ./gradlew assembleRelease ${VERSION:+-PappVersion=$VERSION}
+        bash .github/scripts/gradle-with-retry.sh ./gradlew assembleRelease ${VERSION:+-PappVersion=$VERSION}
         cp app/build/outputs/apk/release/app-release.apk "$NAME.apk"
     - name: Build AAB for Google Play
       run: |
-        ./gradlew bundleRelease ${VERSION:+-PappVersion=$VERSION}
+        bash .github/scripts/gradle-with-retry.sh ./gradlew bundleRelease ${VERSION:+-PappVersion=$VERSION}
         cp app/build/outputs/bundle/release/app-release.aab "$NAME.aab"
     - name: Prepare the WEB Bible to prepackage
       run: |
@@ -82,7 +82,7 @@ jobs:
           set -o pipefail
           # Writes bundle-src/bundled/bundled.db, so the app does not parse the USFM on first launch.
           mkdir -p bundle-src/bundled
-          ./gradlew connectedDebugAndroidTest -PtestAssetsDir="$PWD/bundle-src" -Pandroid.testInstrumentationRunnerArguments.class=io.github.danzuep.usfmbible.core.repository.local.android.BundledDatabaseGenerator
+          bash .github/scripts/gradle-with-retry.sh ./gradlew connectedDebugAndroidTest -PtestAssetsDir="$PWD/bundle-src" -Pandroid.testInstrumentationRunnerArguments.class=io.github.danzuep.usfmbible.core.repository.local.android.BundledDatabaseGenerator
           adb exec-out run-as io.github.danzuep.usfmbible.debug tar -C files -cf - bundled | tar -xf - -C "$PWD/bundle-src"
     - name: Package the prebuilt database
       run: |
@@ -93,7 +93,7 @@ jobs:
         ls -l bundle-src/bundled/bundled.db bundled-assets/bundled/bundled.db.zip
     - name: Build APK with the WEB Bible prepackaged
       run: |
-        ./gradlew assembleRelease -PbundledAssetsDir="$PWD/bundled-assets" -PdefaultBookIndex=42 ${VERSION:+-PappVersion=$VERSION}
+        bash .github/scripts/gradle-with-retry.sh ./gradlew assembleRelease -PbundledAssetsDir="$PWD/bundled-assets" -PdefaultBookIndex=42 ${VERSION:+-PappVersion=$VERSION}
         cp app/build/outputs/apk/release/app-release.apk "$NAME-with-WEB.apk"
     - name: Report artifact sizes
       run: |
