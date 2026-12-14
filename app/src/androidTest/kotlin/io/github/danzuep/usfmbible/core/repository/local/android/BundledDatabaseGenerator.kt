@@ -16,6 +16,9 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android
 
+import android.content.ContentValues
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import io.github.danzuep.usfmbible.core.repository.remote.RemoteTranslationInfo
@@ -31,8 +34,8 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * The release workflow supplies the translation as test assets and exports the generated bundle from
- * the app's private files directory.
+ * The release workflow supplies the translation as test assets and retrieves the generated bundle
+ * from shared Downloads, where it survives Gradle uninstalling the test app.
  */
 @RunWith(AndroidJUnit4::class)
 class BundledDatabaseGenerator {
@@ -71,8 +74,19 @@ class BundledDatabaseGenerator {
         File(context.filesDir, "copyright").listFiles()?.forEach {
             it.copyTo(File(outputDirectory, "${AndroidTranslationStorage.PREBUILT_COPYRIGHT_DIR.substringAfterLast('/')}/${it.name}").apply { parentFile!!.mkdirs() }, overwrite = true)
         }
-        val archive = File(context.filesDir, "bundled-export.zip")
-        ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+
+        val exportUri = context.contentResolver.insert(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "usfmbible-bundled-export.zip")
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        ) ?: error("Unable to create the bundled database export")
+        val exportStream = context.contentResolver.openOutputStream(exportUri)
+            ?: error("Unable to open the bundled database export")
+        ZipOutputStream(exportStream).use { zip ->
             outputDirectory.walkTopDown()
                 .filter { it.isFile }
                 .forEach { file ->
@@ -82,7 +96,12 @@ class BundledDatabaseGenerator {
                     zip.closeEntry()
                 }
         }
-        assertTrue(archive.length() > 0)
-        println("Bundle archive: ${archive.absolutePath} (${archive.length()} bytes)")
+        val published = context.contentResolver.update(
+            exportUri,
+            ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+            null,
+            null
+        )
+        assertTrue(published == 1)
     }
 }
