@@ -17,12 +17,11 @@
 
 package io.github.danzuep.usfmbible.core
 
-import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class ReadingProgressTest : BaseUnitTest() {
+class ReadingProgressTest {
     @Test
     fun `test valid ChapterReadingStatus`() {
         for (bookIndex in 0 until Bible.BOOK_COUNT) {

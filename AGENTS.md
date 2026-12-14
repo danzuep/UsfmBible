@@ -17,6 +17,7 @@ Run local Gradle checks when the JDK 25 toolchain and Android SDK are available:
 ./gradlew :app:testDebugUnitTest
 ./gradlew assembleDebug
 ./gradlew connectedDebugAndroidTest # with an emulator available
+./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64 # on macOS
 ```
 
 Shared logic belongs in `shared/src/commonMain` with tests in `shared/src/commonTest`. Keep Android-specific behavior thin and cover it with focused instrumentation tests.

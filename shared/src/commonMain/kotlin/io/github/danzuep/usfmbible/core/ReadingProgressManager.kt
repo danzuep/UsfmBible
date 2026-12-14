@@ -24,8 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import io.github.danzuep.usfmbible.core.provider.TimeProvider
-import io.github.danzuep.usfmbible.core.repository.BibleReadingRepository
-import io.github.danzuep.usfmbible.core.repository.ReadingProgressRepository
+import io.github.danzuep.usfmbible.core.repository.ReadingProgressRepositoryOperations
 import io.github.danzuep.usfmbible.utils.filterIsValid
 import co.touchlab.kermit.Logger
 
@@ -34,8 +33,8 @@ interface ReadingProgressOperations {
 }
 
 class ReadingProgressManager(
-        private val bibleReadingRepository: BibleReadingRepository,
-        private val readingProgressRepository: ReadingProgressRepository,
+        private val bibleReadingManager: BibleReadingOperations,
+        private val readingProgressRepository: ReadingProgressRepositoryOperations,
         private val timeProvider: TimeProvider,
         private val appScope: CoroutineScope,
 ) : ReadingProgressOperations {
@@ -57,7 +56,7 @@ class ReadingProgressManager(
         }
 
         lastTimestamp = timeProvider.elapsedRealtime
-        currentVerseIndexObserver = bibleReadingRepository.currentVerseIndex
+        currentVerseIndexObserver = bibleReadingManager.currentVerseIndex()
         appScope.launch(Dispatchers.Main) {
             currentVerseIndexObserver?.filterIsValid()
                     ?.collect {
@@ -73,7 +72,7 @@ class ReadingProgressManager(
             val verseIndex = currentVerseIndex
             if (!verseIndex.isValid()
                     || lastTimestamp == 0L
-                    || bibleReadingRepository.currentTranslation.first().isEmpty()) {
+                    || bibleReadingManager.currentTranslation().first().isEmpty()) {
                 return
             }
 

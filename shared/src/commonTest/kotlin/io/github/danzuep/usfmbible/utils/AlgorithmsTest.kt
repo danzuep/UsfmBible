@@ -17,11 +17,10 @@
 
 package io.github.danzuep.usfmbible.utils
 
-import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class AlgorithmsTest : BaseUnitTest() {
+class AlgorithmsTest {
     @Test
     fun testMergeSort() {
         assertEquals(listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
