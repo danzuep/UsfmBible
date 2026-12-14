@@ -24,7 +24,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
       with:
-        ref: ${{ github.head_ref || github.ref_name }}
+        ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref_name }}
     - uses: actions/setup-java@v6
       with:
         distribution: 'temurin'
