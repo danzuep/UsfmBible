@@ -27,7 +27,7 @@ jobs:
       with:
         languages: ${{ matrix.language }}
 
-    - run: ./gradlew assembleDebug
+    - run: bash .github/scripts/gradle-with-retry.sh ./gradlew assembleDebug
 
     - name: Perform CodeQL Analysis
       uses: github/codeql-action/analyze@v4

@@ -62,11 +62,11 @@ jobs:
         fi
     - name: Build APK
       run: |
-        ./gradlew assembleRelease ${VERSION:+-PappVersion=$VERSION}
+        bash .github/scripts/gradle-with-retry.sh ./gradlew assembleRelease ${VERSION:+-PappVersion=$VERSION}
         cp app/build/outputs/apk/release/app-release.apk "$NAME.apk"
     - name: Build AAB for Google Play
       run: |
-        ./gradlew bundleRelease ${VERSION:+-PappVersion=$VERSION}
+        bash .github/scripts/gradle-with-retry.sh ./gradlew bundleRelease ${VERSION:+-PappVersion=$VERSION}
         cp app/build/outputs/bundle/release/app-release.aab "$NAME.aab"
     - name: Prepare the WEB Bible to prepackage
       run: |
@@ -79,10 +79,14 @@ jobs:
         api-level: 34
         arch: x86_64
         script: |
+          set -euo pipefail
           # Writes bundle-src/bundled/bundled.db, so the app does not parse the USFM on first launch.
           mkdir -p bundle-src/bundled
-          ./gradlew connectedDebugAndroidTest -PtestAssetsDir="$PWD/bundle-src" -Pandroid.testInstrumentationRunnerArguments.class=io.github.danzuep.usfmbible.core.repository.local.android.BundledDatabaseGenerator
-          adb pull /sdcard/Android/data/io.github.danzuep.usfmbible.debug/files/bundled "$PWD/bundle-src"
+          bash .github/scripts/gradle-with-retry.sh ./gradlew connectedDebugAndroidTest -PtestAssetsDir="$PWD/bundle-src" -Pandroid.testInstrumentationRunnerArguments.class=io.github.danzuep.usfmbible.core.repository.local.android.BundledDatabaseGenerator
+          adb pull /sdcard/Download/usfmbible-bundled-export.zip "$PWD/bundled-export.zip"
+          test -s "$PWD/bundled-export.zip"
+          unzip -tq "$PWD/bundled-export.zip"
+          unzip -o -q "$PWD/bundled-export.zip" -d "$PWD/bundle-src"
     - name: Package the prebuilt database
       run: |
         mkdir -p bundled-assets/bundled
@@ -92,7 +96,7 @@ jobs:
         ls -l bundle-src/bundled/bundled.db bundled-assets/bundled/bundled.db.zip
     - name: Build APK with the WEB Bible prepackaged
       run: |
-        ./gradlew assembleRelease -PbundledAssetsDir="$PWD/bundled-assets" -PdefaultBookIndex=42 ${VERSION:+-PappVersion=$VERSION}
+        bash .github/scripts/gradle-with-retry.sh ./gradlew assembleRelease -PbundledAssetsDir="$PWD/bundled-assets" -PdefaultBookIndex=42 ${VERSION:+-PappVersion=$VERSION}
         cp app/build/outputs/apk/release/app-release.apk "$NAME-with-WEB.apk"
     - name: Report artifact sizes
       run: |

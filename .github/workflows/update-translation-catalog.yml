@@ -21,7 +21,7 @@ jobs:
     - uses: gradle/actions/setup-gradle@v6
     # Source: http://ebible.org/Scriptures/translations.csv
     - name: Download translations.csv
-      run: ./gradlew updateTranslationCatalog
+      run: bash .github/scripts/gradle-with-retry.sh ./gradlew updateTranslationCatalog
     - name: Open a pull request if the list changed
       env:
         GH_TOKEN: ${{ github.token }}

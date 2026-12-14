@@ -18,6 +18,8 @@
 buildscript {
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2")
+        maven("https://repo1.maven.org/maven2")
         mavenCentral()
     }
     dependencies {
@@ -30,6 +32,8 @@ buildscript {
 allprojects {
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2")
+        maven("https://repo1.maven.org/maven2")
         mavenCentral()
         maven("https://jitpack.io")
     }

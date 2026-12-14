@@ -41,6 +41,6 @@ jobs:
         distribution: 'temurin'
         java-version: '25'
     - uses: gradle/actions/setup-gradle@v6
-    - run: ./gradlew :shared:jvmTest
+    - run: bash .github/scripts/gradle-with-retry.sh ./gradlew :shared:jvmTest
     - if: runner.os == 'macOS'
-      run: ./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64
+      run: bash .github/scripts/gradle-with-retry.sh ./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64

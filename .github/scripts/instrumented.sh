@@ -8,7 +8,7 @@ for f in test-assets/*HAG*; do mv "$f" test-assets/HAG.usfm; done
 cp full-engwebp.zip test-assets/WEBF.zip 2> /dev/null
 filter=()
 [ -n "${1:-}" ] && filter=("-Pandroid.testInstrumentationRunnerArguments.class=$1")
-./gradlew connectedDebugAndroidTest -PbundledAssetsDir="$PWD/bundled-assets" -PtestAssetsDir="$PWD/test-assets" "${filter[@]}"
+bash .github/scripts/gradle-with-retry.sh ./gradlew connectedDebugAndroidTest -PbundledAssetsDir="$PWD/bundled-assets" -PtestAssetsDir="$PWD/test-assets" "${filter[@]}"
 status=$?
 mkdir -p shots
 adb logcat -d -t 20000 > shots/logcat.txt

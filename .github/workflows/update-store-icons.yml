@@ -37,7 +37,7 @@ jobs:
         mkdir -p fastlane/metadata/android/en-US/images
         rsvg-convert -w 512 -h 512 arts/ic_launcher.svg -o fastlane/metadata/android/en-US/images/icon.png
     - name: Generate the launcher vector from arts/ic_launcher.svg
-      run: ./gradlew :app:generateLauncherIcon
+      run: bash .github/scripts/gradle-with-retry.sh ./gradlew :app:generateLauncherIcon
     - name: Commit the icons to the pull request branch
       if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
       run: |
