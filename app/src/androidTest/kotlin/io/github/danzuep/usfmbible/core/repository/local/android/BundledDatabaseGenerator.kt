@@ -64,7 +64,7 @@ class BundledDatabaseGenerator {
         } finally {
             androidDatabase.close()
         }
-        val outputDirectory = File(context.getExternalFilesDir(null), "bundled").apply { mkdirs() }
+        val outputDirectory = File(context.filesDir, "bundled").apply { mkdirs() }
         val output = File(outputDirectory, AndroidTranslationStorage.PREBUILT_ASSET.substringAfterLast('/'))
         context.getDatabasePath(AndroidDatabase.DATABASE_NAME).copyTo(output, overwrite = true)
         assertTrue(output.length() > 0)
