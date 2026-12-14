@@ -83,5 +83,6 @@ class BundledDatabaseGenerator {
                 }
         }
         assertTrue(archive.length() > 0)
+        println("Bundle archive: ${archive.absolutePath} (${archive.length()} bytes)")
     }
 }
