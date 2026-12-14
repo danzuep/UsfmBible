@@ -67,7 +67,7 @@ class ChapterSelectionViewModelTest {
     }
 
     @Test
-    fun `test ViewState_currentBookIndex and currentChapterIndex, called in constructor`() = runTest {
+    fun `test ViewState currentBookIndex and currentChapterIndex called in constructor`() = runTest {
         every { bibleReadingManager.currentVerseIndex() } returns flowOf(VerseIndex(1, 2, 3))
 
         chapterSelectionViewModel = ChapterSelectionViewModel(bibleReadingManager)
@@ -86,7 +86,7 @@ class ChapterSelectionViewModelTest {
     }
 
     @Test
-    fun `test ViewState_chapterSelectionItems, called in constructor`() = runTest {
+    fun `test ViewState chapterSelectionItems called in constructor`() = runTest {
         every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
         everySuspend { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
         everySuspend { bibleReadingManager.readBookIndicesWithVerses(MockContents.kjvShortName) } returns MockContents.kjvBookNames.indices.toSet()
@@ -109,7 +109,7 @@ class ChapterSelectionViewModelTest {
     }
 
     @Test
-    fun `test ViewState_chapterSelectionItems, hides books without verses`() = runTest {
+    fun `test ViewState chapterSelectionItems hides books without verses`() = runTest {
         every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
         everySuspend { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
         everySuspend { bibleReadingManager.readBookIndicesWithVerses(MockContents.kjvShortName) } returns setOf(39, 40)
@@ -122,7 +122,7 @@ class ChapterSelectionViewModelTest {
     }
 
     @Test
-    fun `test selectChapter(), with exception`() = runTest {
+    fun `test selectChapter with exception`() = runTest {
         everySuspend { bibleReadingManager.saveCurrentVerseIndex(any()) } throws RuntimeException("random exception")
 
         chapterSelectionViewModel.selectChapter(bookToSelect = 1, chapterToSelect = 2)
@@ -169,7 +169,7 @@ class ChapterSelectionViewModelTest {
     }
 
     @Test
-    fun `test selectChapter()`() = runTest {
+    fun `test selectChapter`() = runTest {
         everySuspend { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(1, 2, 0)) } returns Unit
 
         chapterSelectionViewModel.selectChapter(bookToSelect = 1, chapterToSelect = 2)

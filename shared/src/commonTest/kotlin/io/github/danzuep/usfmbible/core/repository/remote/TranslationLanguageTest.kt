@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 // Uses the language names the JVM knows, which the browser target doesn't have.
 class TranslationLanguageTest {
     @Test
-    fun `test toRemoteTranslationInfo()`() {
+    fun `test toRemoteTranslationInfo`() {
         val rows = parseTranslationCsv(
             "translationId,languageName,languageNameInEnglish,title,shortTitle,Redistributable\n" +
                 "eng-web,English,English,World English Bible,World English Bible & more,True\n",

@@ -90,7 +90,7 @@ class ReadingProgressViewModelTest {
     }
 
     @Test
-    fun `test loadReadingProgress, with exception`() = runTest {
+    fun `test loadReadingProgress with exception`() = runTest {
         every { bibleReadingManager.currentVerseIndex() } returns flowOf(VerseIndex(0, 0, 0))
         everySuspend { readingProgressManager.read() } throws RuntimeException("random exception")
 
@@ -208,7 +208,7 @@ class ReadingProgressViewModelTest {
     }
 
     @Test
-    fun `test expandOrCollapseBook(), with no items`() = runTest {
+    fun `test expandOrCollapseBook with no items`() = runTest {
         readingProgressViewModel.expandOrCollapseBook(bookIndex = 0)
 
         assertViewState(
@@ -221,7 +221,7 @@ class ReadingProgressViewModelTest {
     }
 
     @Test
-    fun `test openVerse(), with exception`() = runTest {
+    fun `test openVerse with exception`() = runTest {
         everySuspend { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } throws RuntimeException("random exception")
 
         readingProgressViewModel.openVerse(VerseIndex(0, 0, 0))
@@ -236,7 +236,7 @@ class ReadingProgressViewModelTest {
     }
 
     @Test
-    fun `test openVerse()`() = runTest {
+    fun `test openVerse`() = runTest {
         everySuspend { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } returns Unit
         readingProgressViewModel.markErrorAsShown(ReadingProgressViewModel.ViewState.Error.ReadingProgressLoadingError)
         readingProgressViewModel.viewAction().test {

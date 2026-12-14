@@ -37,7 +37,7 @@ class TranslationTableTest {
     """.trimIndent()
 
     @Test
-    fun `test parseTranslationTable()`() {
+    fun `test parseTranslationTable`() {
         val rows = parseTranslationTable(html, "https://ebible.org/download.php")
         assertEquals(listOf("eng-web", "spaRV"), rows.map { it.id })
         assertEquals("United States", rows[0].territory)
@@ -48,12 +48,12 @@ class TranslationTableTest {
     }
 
     @Test
-    fun `test parseTranslationTable() without a translation table`() {
+    fun `test parseTranslationTable without a translation table`() {
         assertEquals(emptyList(), parseTranslationTable("<table><tr><td>nothing</td></tr></table>", "https://example.com"))
     }
 
     @Test
-    fun `test parseTranslationCsv() handles quoted values and filters unavailable translations`() {
+    fun `test parseTranslationCsv handles quoted values and filters unavailable translations`() {
         val csv = "\uFEFFlanguageCode,translationId,languageName,languageNameInEnglish,dialect,homeDomain,title,description,Redistributable,downloadable,shortTitle,textDirection\r\n" +
             "eng,eng-web,English,English,,ebible.org,\"World English Bible, Expanded\",\"Description, with \"\"quotes\"\"\nand another line\",True,True,\"WEB, Expanded\",ltr\r\n" +
             "eng,eng-private,English,English,,ebible.org,Private Bible,,False,True,Private Bible,ltr\r\n" +
@@ -69,7 +69,7 @@ class TranslationTableTest {
     }
 
     @Test
-    fun `test parseTranslationCsv() maps every catalog field`() {
+    fun `test parseTranslationCsv maps every catalog field`() {
         val csv = """
             ﻿"languageCode","translationId","languageName","languageNameInEnglish","dialect","homeDomain","title","description","Redistributable","Copyright","UpdateDate","publicationURL","OTbooks","OTchapters","OTverses","NTbooks","NTchapters","NTverses","DCbooks","DCchapters","DCverses","FCBHID","Certified","inScript","swordName","rodCode","textDirection","downloadable","font","shortTitle","PODISBN","script","sourceDate"
             "eng","engbsb","English","English","","ebible.org","Berean Standard Bible","The Holy Bible in English: Berean Standard Bible","True","public domain","2026-10-30","http://ebible.org/engbsb/","39","929","23145","27","260","7941","0","0","0","ENGBSB","True","http://eBible.org/study/?v1=GN1_1&w1=bible&t1=local%3A","engbsb2020eb","","ltr","True","DejaVu Serif","English Berean Standard Bible","","Latin","2026-10-30"
@@ -116,7 +116,7 @@ class TranslationTableTest {
     }
 
     @Test
-    fun `test toRemoteTranslationInfo() uses the id prefix when language code is missing`() {
+    fun `test toRemoteTranslationInfo uses the id prefix when language code is missing`() {
         val rows = parseTranslationCsv(
             "translationId,languageName,languageNameInEnglish,dialect,title,shortTitle,Redistributable\n" +
                 "zzzsbl,\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac,Greek,Ancient,x,SBL Greek NT,True\n",
@@ -126,7 +126,7 @@ class TranslationTableTest {
     }
 
     @Test
-    fun `test toRemoteTranslationInfo() prefers catalog language code`() {
+    fun `test toRemoteTranslationInfo prefers catalog language code`() {
         val rows = parseTranslationCsv(
             "translationId,languageCode,Redistributable\n" +
                 "engbsb,cmn,True\n",
@@ -136,7 +136,7 @@ class TranslationTableTest {
     }
 
     @Test
-    fun `test toRemoteTranslationInfo() keeps non-code ids intact`() {
+    fun `test toRemoteTranslationInfo keeps non-code ids intact`() {
         val rows = parseTranslationCsv(
             "translationId,Redistributable\n" +
                 "123456,True\n",
