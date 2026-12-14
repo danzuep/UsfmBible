@@ -16,8 +16,6 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import io.github.danzuep.usfmbible.core.repository.remote.RemoteTranslationInfo
@@ -42,7 +40,7 @@ class BundledDatabaseGenerator {
     fun generate() = runBlocking<Unit> {
         val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
         assumeTrue("No bundled-translation list supplied", testAssets.list("")?.contains("list.tsv") == true)
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val service = HttpTranslationService(context)
         val androidDatabase = AndroidDatabase(context)
         try {
