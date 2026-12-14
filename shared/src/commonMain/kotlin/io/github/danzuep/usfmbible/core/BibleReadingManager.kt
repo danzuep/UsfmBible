@@ -26,9 +26,18 @@ import io.github.danzuep.usfmbible.core.repository.BibleReadingRepository
 import io.github.danzuep.usfmbible.core.repository.TranslationRepository
 import co.touchlab.kermit.Logger
 
+interface BibleReadingOperations {
+    fun currentVerseIndex(): Flow<VerseIndex>
+    suspend fun saveCurrentVerseIndex(verseIndex: VerseIndex)
+    fun currentTranslation(): Flow<String>
+    suspend fun readBookNames(translationShortName: String): List<String>
+    suspend fun readBookIndicesWithVerses(translationShortName: String): Set<Int>
+    suspend fun readVerses(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse>
+}
+
 class BibleReadingManager(
         private val bibleReadingRepository: BibleReadingRepository, translationRepository: TranslationRepository, appScope: CoroutineScope
-) {
+) : BibleReadingOperations {
     companion object {
         private val TAG = "BibleReadingManager"
     }
@@ -82,9 +91,9 @@ class BibleReadingManager(
         }
     }
 
-    fun currentVerseIndex(): Flow<VerseIndex> = bibleReadingRepository.currentVerseIndex
+    override fun currentVerseIndex(): Flow<VerseIndex> = bibleReadingRepository.currentVerseIndex
 
-    suspend fun saveCurrentVerseIndex(verseIndex: VerseIndex) {
+    override suspend fun saveCurrentVerseIndex(verseIndex: VerseIndex) {
         bibleReadingRepository.saveCurrentVerseIndex(verseIndex)
     }
 
@@ -110,7 +119,7 @@ class BibleReadingManager(
         bibleReadingRepository.saveTimelineLimit(limit)
     }
 
-    fun currentTranslation(): Flow<String> = bibleReadingRepository.currentTranslation
+    override fun currentTranslation(): Flow<String> = bibleReadingRepository.currentTranslation
 
     suspend fun saveCurrentTranslation(translationShortName: String) {
         bibleReadingRepository.saveCurrentTranslation(translationShortName)
@@ -148,16 +157,16 @@ class BibleReadingManager(
         bibleReadingRepository.saveParallelTranslations(distinctShortNames.drop(1))
     }
 
-    suspend fun readBookNames(translationShortName: String): List<String> =
+    override suspend fun readBookNames(translationShortName: String): List<String> =
             bibleReadingRepository.readBookNames(translationShortName)
 
     suspend fun readBookShortNames(translationShortName: String): List<String> =
             bibleReadingRepository.readBookShortNames(translationShortName)
 
-    suspend fun readBookIndicesWithVerses(translationShortName: String): Set<Int> =
+    override suspend fun readBookIndicesWithVerses(translationShortName: String): Set<Int> =
             bibleReadingRepository.readBookIndicesWithVerses(translationShortName)
 
-    suspend fun readVerses(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse> =
+    override suspend fun readVerses(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse> =
             readStructuredVerses(translationShortName, bookIndex, chapterIndex).map { it.stripStructure() }
 
     /** The verses of the chapter with their paragraphs, headings and poetry lines, see [PARAGRAPH]. */

@@ -29,12 +29,16 @@ import io.github.danzuep.usfmbible.core.repository.ReadingProgressRepository
 import io.github.danzuep.usfmbible.utils.filterIsValid
 import co.touchlab.kermit.Logger
 
+interface ReadingProgressOperations {
+    suspend fun read(): ReadingProgress
+}
+
 class ReadingProgressManager(
         private val bibleReadingRepository: BibleReadingRepository,
         private val readingProgressRepository: ReadingProgressRepository,
         private val timeProvider: TimeProvider,
         private val appScope: CoroutineScope,
-) {
+) : ReadingProgressOperations {
     companion object {
         private val TAG: String = "ReadingProgressManager"
 
@@ -97,5 +101,5 @@ class ReadingProgressManager(
         }
     }
 
-    suspend fun read(): ReadingProgress = readingProgressRepository.read()
+    override suspend fun read(): ReadingProgress = readingProgressRepository.read()
 }

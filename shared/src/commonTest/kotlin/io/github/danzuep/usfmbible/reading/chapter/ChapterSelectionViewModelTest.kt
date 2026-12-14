@@ -17,33 +17,42 @@
 
 package io.github.danzuep.usfmbible.reading.chapter
 
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
+import app.cash.turbine.test
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.runTest
 import io.github.danzuep.usfmbible.core.Bible
-import io.github.danzuep.usfmbible.core.BibleReadingManager
+import io.github.danzuep.usfmbible.core.BibleReadingOperations
 import io.github.danzuep.usfmbible.core.VerseIndex
-import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
 
-class ChapterSelectionViewModelTest : BaseUnitTest() {
-    private lateinit var bibleReadingManager: BibleReadingManager
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChapterSelectionViewModelTest {
+    private lateinit var bibleReadingManager: BibleReadingOperations
 
     private lateinit var chapterSelectionViewModel: ChapterSelectionViewModel
 
     @BeforeTest
-    override fun setup() {
-        super.setup()
+    fun setup() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
 
-        bibleReadingManager = mockk<BibleReadingManager>().apply {
+        bibleReadingManager = mock<BibleReadingOperations>().apply {
             every { currentTranslation() } returns emptyFlow()
             every { currentVerseIndex() } returns emptyFlow()
         }
@@ -51,108 +60,132 @@ class ChapterSelectionViewModelTest : BaseUnitTest() {
         chapterSelectionViewModel = ChapterSelectionViewModel(bibleReadingManager)
     }
 
+    @AfterTest
+    fun tearDown() {
+        chapterSelectionViewModel.clear()
+        Dispatchers.resetMain()
+    }
+
     @Test
     fun `test ViewState_currentBookIndex and currentChapterIndex, called in constructor`() = runTest {
         every { bibleReadingManager.currentVerseIndex() } returns flowOf(VerseIndex(1, 2, 3))
 
         chapterSelectionViewModel = ChapterSelectionViewModel(bibleReadingManager)
-        assertEquals(
-            ChapterSelectionViewModel.ViewState(
+        chapterSelectionViewModel.viewState().test {
+            assertEquals(
+                ChapterSelectionViewModel.ViewState(
                 currentBookIndex = 1,
                 currentChapterIndex = 2,
                 chapterSelectionItems = emptyList(),
                 error = null,
-            ),
-            chapterSelectionViewModel.viewState().first()
-        )
+                ),
+                awaitItem()
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
     fun `test ViewState_chapterSelectionItems, called in constructor`() = runTest {
         every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
-        coEvery { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
-        coEvery { bibleReadingManager.readBookIndicesWithVerses(MockContents.kjvShortName) } returns MockContents.kjvBookNames.indices.toSet()
+        everySuspend { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+        everySuspend { bibleReadingManager.readBookIndicesWithVerses(MockContents.kjvShortName) } returns MockContents.kjvBookNames.indices.toSet()
 
         chapterSelectionViewModel = ChapterSelectionViewModel(bibleReadingManager)
-        assertEquals(
-            ChapterSelectionViewModel.ViewState(
+        chapterSelectionViewModel.viewState().test {
+            assertEquals(
+                ChapterSelectionViewModel.ViewState(
                 currentBookIndex = -1,
                 currentChapterIndex = -1,
                 chapterSelectionItems = MockContents.kjvBookNames.mapIndexed { index, bookName ->
                     ChapterSelectionItem(bookIndex = index, bookName = bookName, chapterCount = Bible.getChapterCount(index))
                 },
                 error = null,
-            ),
-            chapterSelectionViewModel.viewState().first()
-        )
+                ),
+                awaitItem()
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
     fun `test ViewState_chapterSelectionItems, hides books without verses`() = runTest {
         every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
-        coEvery { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
-        coEvery { bibleReadingManager.readBookIndicesWithVerses(MockContents.kjvShortName) } returns setOf(39, 40)
+        everySuspend { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+        everySuspend { bibleReadingManager.readBookIndicesWithVerses(MockContents.kjvShortName) } returns setOf(39, 40)
 
         chapterSelectionViewModel = ChapterSelectionViewModel(bibleReadingManager)
-        assertEquals(
-            listOf(39, 40),
-            chapterSelectionViewModel.viewState().first().chapterSelectionItems.map { it.bookIndex }
-        )
+        chapterSelectionViewModel.viewState().test {
+            assertEquals(listOf(39, 40), awaitItem().chapterSelectionItems.map { it.bookIndex })
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
     fun `test selectChapter(), with exception`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentVerseIndex(any()) } throws RuntimeException("random exception")
+        everySuspend { bibleReadingManager.saveCurrentVerseIndex(any()) } throws RuntimeException("random exception")
 
         chapterSelectionViewModel.selectChapter(bookToSelect = 1, chapterToSelect = 2)
-        assertEquals(
-            ChapterSelectionViewModel.ViewState(
+        chapterSelectionViewModel.viewState().test {
+            assertEquals(
+                ChapterSelectionViewModel.ViewState(
                 currentBookIndex = -1,
                 currentChapterIndex = -1,
                 chapterSelectionItems = emptyList(),
                 error = ChapterSelectionViewModel.ViewState.Error.ChapterSelectionError(bookToSelect = 1, chapterToSelect = 2),
-            ),
-            chapterSelectionViewModel.viewState().first()
-        )
+                ),
+                awaitItem()
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
 
         chapterSelectionViewModel.markErrorAsShown(ChapterSelectionViewModel.ViewState.Error.ChapterSelectionError(bookToSelect = 0, chapterToSelect = 0))
-        assertEquals(
-            ChapterSelectionViewModel.ViewState(
+        chapterSelectionViewModel.viewState().test {
+            assertEquals(
+                ChapterSelectionViewModel.ViewState(
                 currentBookIndex = -1,
                 currentChapterIndex = -1,
                 chapterSelectionItems = emptyList(),
                 error = ChapterSelectionViewModel.ViewState.Error.ChapterSelectionError(bookToSelect = 1, chapterToSelect = 2),
-            ),
-            chapterSelectionViewModel.viewState().first()
-        )
+                ),
+                awaitItem()
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
 
         chapterSelectionViewModel.markErrorAsShown(ChapterSelectionViewModel.ViewState.Error.ChapterSelectionError(bookToSelect = 1, chapterToSelect = 2))
-        assertEquals(
-            ChapterSelectionViewModel.ViewState(
+        chapterSelectionViewModel.viewState().test {
+            assertEquals(
+                ChapterSelectionViewModel.ViewState(
                 currentBookIndex = -1,
                 currentChapterIndex = -1,
                 chapterSelectionItems = emptyList(),
                 error = null,
-            ),
-            chapterSelectionViewModel.viewState().first()
-        )
+                ),
+                awaitItem()
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
     fun `test selectChapter()`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(1, 2, 0)) } returns Unit
+        everySuspend { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(1, 2, 0)) } returns Unit
 
         chapterSelectionViewModel.selectChapter(bookToSelect = 1, chapterToSelect = 2)
 
-        assertEquals(
-            ChapterSelectionViewModel.ViewState(
+        chapterSelectionViewModel.viewState().test {
+            assertEquals(
+                ChapterSelectionViewModel.ViewState(
                 currentBookIndex = -1,
                 currentChapterIndex = -1,
                 chapterSelectionItems = emptyList(),
                 error = null,
-            ),
-            chapterSelectionViewModel.viewState().first()
-        )
-        coVerify(exactly = 1) { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(1, 2, 0)) }
+                ),
+                awaitItem()
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+        verifySuspend { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(1, 2, 0)) }
     }
 }

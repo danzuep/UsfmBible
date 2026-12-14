@@ -82,7 +82,9 @@ object Versions {
     const val kermit = "2.2.0"
     const val materialComponent = "1.12.0"
     const val mockk = "1.14.11"
+    const val mokkery = "3.3.0"
     const val robolectric = "4.16.1"
+    const val turbine = "1.2.1"
 }
 
 object Dependencies {
@@ -98,6 +100,7 @@ object Dependencies {
 
         const val test = "org.jetbrains.kotlin:kotlin-test-junit:${Versions.Kotlin.core}"
         const val coroutinesTest = "org.jetbrains.kotlinx:kotlinx-coroutines-test:${Versions.Kotlin.coroutines}"
+        const val turbine = "app.cash.turbine:turbine:${Versions.turbine}"
 
         object Multiplatform {
             const val plugin = "org.jetbrains.kotlin.multiplatform"
@@ -147,5 +150,6 @@ object Dependencies {
     const val materialComponent = "com.google.android.material:material:${Versions.materialComponent}"
 
     const val mockk = "io.mockk:mockk:${Versions.mockk}"
+    const val mokkery = "dev.mokkery:mokkery-core:${Versions.mokkery}"
     const val robolectric = "org.robolectric:robolectric:${Versions.robolectric}"
 }

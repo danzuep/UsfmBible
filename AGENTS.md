@@ -20,6 +20,7 @@ Run local Gradle checks when the JDK 25 toolchain and Android SDK are available:
 ```
 
 Shared logic belongs in `shared/src/commonMain` with tests in `shared/src/commonTest`. Keep Android-specific behavior thin and cover it with focused instrumentation tests.
+Use Mokkery for common-test interface doubles and Turbine for Flow assertions; prefer fakes when the dependency is a concrete platform-independent class.
 App host tests live in `app/src/androidUnitTest` and run through Gradle's `test` source set; keep Robolectric confined to this host-test configuration for tests that directly exercise Android SDK classes. Tests that require real device behavior belong in `app/src/androidTest`.
 
 Use GitHub Actions if the local environment lacks the SDK or cannot resolve Android dependencies; do not spend time installing SDKs or configuring mirrors:
