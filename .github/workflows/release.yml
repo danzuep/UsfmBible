@@ -83,7 +83,8 @@ jobs:
           # Writes bundle-src/bundled/bundled.db, so the app does not parse the USFM on first launch.
           mkdir -p bundle-src/bundled
           bash .github/scripts/gradle-with-retry.sh ./gradlew connectedDebugAndroidTest -PtestAssetsDir="$PWD/bundle-src" -Pandroid.testInstrumentationRunnerArguments.class=io.github.danzuep.usfmbible.core.repository.local.android.BundledDatabaseGenerator
-          adb exec-out run-as io.github.danzuep.usfmbible.debug tar -C files -cf - bundled | tar -xf - -C "$PWD/bundle-src"
+          adb exec-out run-as io.github.danzuep.usfmbible.debug cat files/bundled-export.zip > "$PWD/bundled-export.zip"
+          unzip -o -q "$PWD/bundled-export.zip" -d "$PWD/bundle-src"
     - name: Package the prebuilt database
       run: |
         mkdir -p bundled-assets/bundled

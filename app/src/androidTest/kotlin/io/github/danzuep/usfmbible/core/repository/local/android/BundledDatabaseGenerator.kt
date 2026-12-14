@@ -27,12 +27,14 @@ import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * The release workflow supplies `list.tsv` and `translations/<id>.zip` as test assets, then pulls the
- * generated database and copyright notices from the app's external files.
+ * The release workflow supplies the translation as test assets and exports the generated bundle from
+ * the app's private files directory.
  */
 @RunWith(AndroidJUnit4::class)
 class BundledDatabaseGenerator {
@@ -71,5 +73,17 @@ class BundledDatabaseGenerator {
         File(context.filesDir, "copyright").listFiles()?.forEach {
             it.copyTo(File(outputDirectory, "${AndroidTranslationStorage.PREBUILT_COPYRIGHT_DIR.substringAfterLast('/')}/${it.name}").apply { parentFile!!.mkdirs() }, overwrite = true)
         }
+        val archive = File(context.filesDir, "bundled-export.zip")
+        ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+            outputDirectory.walkTopDown()
+                .filter { it.isFile }
+                .forEach { file ->
+                    val relativePath = file.relativeTo(outputDirectory).path.replace(File.separatorChar, '/')
+                    zip.putNextEntry(ZipEntry("bundled/$relativePath"))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+        }
+        assertTrue(archive.length() > 0)
     }
 }
