@@ -17,82 +17,22 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android
 
-import android.text.format.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import io.github.danzuep.usfmbible.core.repository.local.android.db.transaction
-import io.github.danzuep.usfmbible.core.repository.local.android.db.withTransaction
 import io.github.danzuep.usfmbible.core.ReadingProgress
 import io.github.danzuep.usfmbible.core.repository.local.LocalReadingProgressStorage
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
-import io.github.danzuep.usfmbible.core.repository.local.android.db.MetadataDao
-import kotlin.math.max
 
 class AndroidReadingProgressStorage(private val androidDatabase: AndroidDatabase) : LocalReadingProgressStorage {
     override suspend fun trackReadingProgress(bookIndex: Int, chapterIndex: Int, timeSpentInMills: Long, timestamp: Long) {
         withContext(Dispatchers.IO) {
-            androidDatabase.writableDatabase.transaction {
-                val previousChapterReadingStatus = androidDatabase.readingProgressDao.read(bookIndex, chapterIndex)
-                if (previousChapterReadingStatus.lastReadingTimestamp < timestamp) {
-                    val currentChapterReadingStatus = ReadingProgress.ChapterReadingStatus(
-                            bookIndex, chapterIndex, previousChapterReadingStatus.readCount + 1,
-                            previousChapterReadingStatus.timeSpentInMillis + timeSpentInMills, timestamp)
-                    androidDatabase.readingProgressDao.save(currentChapterReadingStatus)
-                }
-
-                val values = androidDatabase.metadataDao.read(listOf(
-                        Pair(MetadataDao.KEY_CONTINUOUS_READING_DAYS, "0"),
-                        Pair(MetadataDao.KEY_LAST_READING_TIMESTAMP, "0")
-                ))
-                val lastReadingTimestamp = values.getValue(MetadataDao.KEY_LAST_READING_TIMESTAMP).toLong()
-                if (lastReadingTimestamp < timestamp) {
-                    // need to do the division first, in case e.g. lastReadingTimestamp was 10AM yesterday,
-                    // and current timestamp is 4PM today, then (timestamp - lastReadingTimestamp) is
-                    // bigger than 24 hours
-                    val daysSinceLastReadingTimestamp = timestamp / DateUtils.DAY_IN_MILLIS -
-                            lastReadingTimestamp / DateUtils.DAY_IN_MILLIS
-                    val continuousReadingDays = when (daysSinceLastReadingTimestamp) {
-                        0L -> {
-                            max(1, values.getValue(MetadataDao.KEY_CONTINUOUS_READING_DAYS).toInt())
-                        }
-                        1L -> {
-                            values.getValue(MetadataDao.KEY_CONTINUOUS_READING_DAYS).toInt() + 1
-                        }
-                        else -> {
-                            1
-                        }
-                    }
-                    androidDatabase.metadataDao.save(listOf(
-                            Pair(MetadataDao.KEY_CONTINUOUS_READING_DAYS, continuousReadingDays.toString()),
-                            Pair(MetadataDao.KEY_LAST_READING_TIMESTAMP, timestamp.toString())
-                    ))
-                }
-            }
+            androidDatabase.storage.progress.trackReadingProgress(bookIndex, chapterIndex, timeSpentInMills, timestamp)
         }
     }
 
-    override suspend fun read(): ReadingProgress = withContext(Dispatchers.IO) {
-        androidDatabase.readableDatabase.withTransaction {
-            val metadata = androidDatabase.metadataDao.read(listOf(
-                    Pair(MetadataDao.KEY_CONTINUOUS_READING_DAYS, "1"),
-                    Pair(MetadataDao.KEY_LAST_READING_TIMESTAMP, "0")
-            ))
-            return@withContext ReadingProgress(
-                    metadata.getValue(MetadataDao.KEY_CONTINUOUS_READING_DAYS).toInt(),
-                    metadata.getValue(MetadataDao.KEY_LAST_READING_TIMESTAMP).toLong(),
-                    androidDatabase.readingProgressDao.read())
-        }
-    }
+    override suspend fun read(): ReadingProgress = withContext(Dispatchers.IO) { androidDatabase.storage.progress.read() }
 
     override suspend fun save(readingProgress: ReadingProgress) {
-        withContext(Dispatchers.IO) {
-            androidDatabase.writableDatabase.transaction {
-                androidDatabase.metadataDao.save(listOf(
-                        Pair(MetadataDao.KEY_CONTINUOUS_READING_DAYS, readingProgress.continuousReadingDays.toString()),
-                        Pair(MetadataDao.KEY_LAST_READING_TIMESTAMP, readingProgress.lastReadingTimestamp.toString())
-                ))
-                readingProgress.chapterReadingStatus.forEach { androidDatabase.readingProgressDao.save(it) }
-            }
-        }
+        withContext(Dispatchers.IO) { androidDatabase.storage.progress.save(readingProgress) }
     }
 }

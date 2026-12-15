@@ -17,60 +17,25 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import androidx.annotation.WorkerThread
+import io.github.danzuep.usfmbible.core.repository.local.db.BibleDatabase
 
-class BookNamesDao(sqliteHelper: SQLiteOpenHelper) {
-    companion object {
-        private const val TABLE_BOOK_NAMES = "bookNames"
-        private const val INDEX_BOOK_NAMES = "bookNamesIndex"
-        private const val COLUMN_TRANSLATION_SHORT_NAME = "translationShortName"
-        private const val COLUMN_BOOK_INDEX = "bookIndex"
-        private const val COLUMN_BOOK_NAME = "bookName"
-        private const val COLUMN_BOOK_SHORT_NAME = "bookShortName"
-    }
-
-    private val db by lazy { sqliteHelper.writableDatabase }
-
-    @WorkerThread
-    fun createTable(db: SQLiteDatabase) {
-        db.createTable(TABLE_BOOK_NAMES, "$COLUMN_TRANSLATION_SHORT_NAME TEXT NOT NULL, $COLUMN_BOOK_INDEX INTEGER NOT NULL, " +
-                "$COLUMN_BOOK_NAME TEXT NOT NULL, $COLUMN_BOOK_SHORT_NAME TEXT NOT NULL, PRIMARY KEY($COLUMN_TRANSLATION_SHORT_NAME, $COLUMN_BOOK_INDEX)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS $INDEX_BOOK_NAMES ON $TABLE_BOOK_NAMES ($COLUMN_TRANSLATION_SHORT_NAME);")
-    }
-
-    @WorkerThread
+class BookNamesDao(private val database: BibleDatabase) {
     fun read(translationShortName: String): List<String> =
-            db.select(TABLE_BOOK_NAMES, COLUMN_BOOK_NAME) { COLUMN_TRANSLATION_SHORT_NAME eq translationShortName }
-                    .orderBy(COLUMN_BOOK_INDEX)
-                    .toList { it.getString(COLUMN_BOOK_NAME) }
+        database.bibleQueries.selectBookNames(translationShortName).executeAsList().map { it.bookName }
 
-    @WorkerThread
     fun readShortName(translationShortName: String): List<String> =
-            db.select(TABLE_BOOK_NAMES, COLUMN_BOOK_SHORT_NAME) { COLUMN_TRANSLATION_SHORT_NAME eq translationShortName }
-                    .orderBy(COLUMN_BOOK_INDEX)
-                    .toList { it.getString(COLUMN_BOOK_SHORT_NAME) }
+        database.bibleQueries.selectBookNames(translationShortName).executeAsList().map { it.bookShortName }
 
-    @WorkerThread
     fun save(translationShortName: String, bookNames: List<String>, bookShortNames: List<String>) {
-        db.transaction {
-            val bookNameIterator = bookNames.iterator()
-            val bookShortNameIterator = bookShortNames.iterator()
-            var bookIndex = 0
-            while (bookNameIterator.hasNext() && bookShortNameIterator.hasNext()) {
-                db.insert(TABLE_BOOK_NAMES, SQLiteDatabase.CONFLICT_REPLACE) {
-                    it[COLUMN_TRANSLATION_SHORT_NAME] = translationShortName
-                    it[COLUMN_BOOK_INDEX] = bookIndex++
-                    it[COLUMN_BOOK_NAME] = bookNameIterator.next()
-                    it[COLUMN_BOOK_SHORT_NAME] = bookShortNameIterator.next()
-                }
+        database.transaction {
+            database.bibleQueries.deleteBookNames(translationShortName)
+            bookNames.zip(bookShortNames).forEachIndexed { index, (name, shortName) ->
+                database.bibleQueries.insertBookName(translationShortName, index.toLong(), name, shortName)
             }
         }
     }
 
-    @WorkerThread
     fun remove(translationShortName: String) {
-        db.delete(TABLE_BOOK_NAMES, COLUMN_TRANSLATION_SHORT_NAME eq translationShortName)
+        database.bibleQueries.deleteBookNames(translationShortName)
     }
 }

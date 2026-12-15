@@ -1,0 +1,264 @@
+CREATE TABLE translation_info (
+    shortName TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    language TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    downloaded INTEGER AS kotlin.Boolean NOT NULL
+);
+
+CREATE TABLE book_names (
+    translationShortName TEXT NOT NULL,
+    bookIndex INTEGER NOT NULL,
+    bookName TEXT NOT NULL,
+    bookShortName TEXT NOT NULL,
+    PRIMARY KEY (translationShortName, bookIndex),
+    FOREIGN KEY (translationShortName) REFERENCES translation_info(shortName) ON DELETE CASCADE
+);
+
+CREATE INDEX book_names_translation ON book_names(translationShortName);
+
+CREATE TABLE verses (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    translationShortName TEXT NOT NULL,
+    bookIndex INTEGER NOT NULL,
+    chapterIndex INTEGER NOT NULL,
+    verseIndex INTEGER NOT NULL,
+    rawText TEXT NOT NULL,
+    searchableText TEXT NOT NULL,
+    UNIQUE (translationShortName, bookIndex, chapterIndex, verseIndex),
+    FOREIGN KEY (translationShortName) REFERENCES translation_info(shortName) ON DELETE CASCADE
+);
+
+CREATE INDEX verses_translation_order ON verses(translationShortName, bookIndex, chapterIndex, verseIndex);
+CREATE INDEX verses_book_order ON verses(bookIndex, chapterIndex, verseIndex);
+
+CREATE TABLE bookmark (
+    bookIndex INTEGER NOT NULL,
+    chapterIndex INTEGER NOT NULL,
+    verseIndex INTEGER NOT NULL,
+    timestamp INTEGER NOT NULL,
+    PRIMARY KEY (bookIndex, chapterIndex, verseIndex)
+);
+
+CREATE TABLE highlight (
+    bookIndex INTEGER NOT NULL,
+    chapterIndex INTEGER NOT NULL,
+    verseIndex INTEGER NOT NULL,
+    timestamp INTEGER NOT NULL,
+    color INTEGER NOT NULL,
+    PRIMARY KEY (bookIndex, chapterIndex, verseIndex)
+);
+
+CREATE TABLE note (
+    bookIndex INTEGER NOT NULL,
+    chapterIndex INTEGER NOT NULL,
+    verseIndex INTEGER NOT NULL,
+    timestamp INTEGER NOT NULL,
+    note TEXT NOT NULL,
+    PRIMARY KEY (bookIndex, chapterIndex, verseIndex)
+);
+
+CREATE TABLE reading_progress (
+    bookIndex INTEGER NOT NULL,
+    chapterIndex INTEGER NOT NULL,
+    readCount INTEGER NOT NULL,
+    timeSpentInMillis INTEGER NOT NULL,
+    lastReadingTimestamp INTEGER NOT NULL,
+    PRIMARY KEY (bookIndex, chapterIndex)
+);
+
+CREATE TABLE metadata (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE search_index_status (
+    translationShortName TEXT NOT NULL PRIMARY KEY,
+    ready INTEGER AS kotlin.Boolean NOT NULL,
+    FOREIGN KEY (translationShortName) REFERENCES translation_info(shortName) ON DELETE CASCADE
+);
+
+selectTranslationInfo:
+SELECT shortName, name, language, size, downloaded
+FROM translation_info;
+
+selectBookNames:
+SELECT bookIndex, bookName, bookShortName
+FROM book_names
+WHERE translationShortName = ?
+ORDER BY bookIndex;
+
+selectVerses:
+SELECT id, translationShortName, bookIndex, chapterIndex, verseIndex, rawText, searchableText
+FROM verses
+WHERE translationShortName = ? AND bookIndex = ? AND chapterIndex = ?
+ORDER BY verseIndex;
+
+selectVerseBookIndices:
+SELECT DISTINCT bookIndex FROM verses
+WHERE translationShortName = ?
+ORDER BY bookIndex;
+
+selectVerseSearchCandidates:
+SELECT id, translationShortName, bookIndex, chapterIndex, verseIndex, rawText, searchableText
+FROM verses
+WHERE translationShortName = ? AND searchableText LIKE ?
+ORDER BY bookIndex, chapterIndex, verseIndex;
+
+selectVerseSearchCandidatesForTestaments:
+SELECT id, translationShortName, bookIndex, chapterIndex, verseIndex, rawText, searchableText
+FROM verses
+WHERE translationShortName = :translationShortName
+  AND searchableText LIKE :searchableText
+  AND (
+      (:includeOldTestament AND bookIndex < :oldTestamentCount)
+      OR (:includeNewTestament AND bookIndex >= :oldTestamentCount AND bookIndex < :canonBookCount)
+  )
+ORDER BY bookIndex, chapterIndex, verseIndex;
+
+insertTranslationInfo:
+INSERT OR IGNORE INTO translation_info(shortName, name, language, size, downloaded)
+VALUES (?, ?, ?, ?, ?);
+
+updateTranslationInfo:
+UPDATE translation_info
+SET name = ?, language = ?, size = ?, downloaded = ?
+WHERE shortName = ?;
+
+insertBookName:
+INSERT OR REPLACE INTO book_names(translationShortName, bookIndex, bookName, bookShortName)
+VALUES (?, ?, ?, ?);
+
+insertVerse:
+INSERT OR REPLACE INTO verses(translationShortName, bookIndex, chapterIndex, verseIndex, rawText, searchableText)
+VALUES (?, ?, ?, ?, ?, ?);
+
+insertMetadata:
+INSERT OR REPLACE INTO metadata(key, value) VALUES (?, ?);
+
+selectMetadata:
+SELECT value FROM metadata WHERE key = ?;
+
+deleteTranslationInfo:
+DELETE FROM translation_info WHERE shortName = ?;
+
+deleteBookNames:
+DELETE FROM book_names WHERE translationShortName = ?;
+
+deleteVerses:
+DELETE FROM verses WHERE translationShortName = ?;
+
+selectTranslationInfoByShortName:
+SELECT shortName, name, language, size, downloaded
+FROM translation_info
+WHERE shortName = ?;
+
+selectAllReadingProgress:
+SELECT bookIndex, chapterIndex, readCount, timeSpentInMillis, lastReadingTimestamp
+FROM reading_progress
+ORDER BY bookIndex, chapterIndex;
+
+selectReadingProgressByChapter:
+SELECT bookIndex, chapterIndex, readCount, timeSpentInMillis, lastReadingTimestamp
+FROM reading_progress
+WHERE bookIndex = ? AND chapterIndex = ?;
+
+insertReadingProgress:
+INSERT OR REPLACE INTO reading_progress(bookIndex, chapterIndex, readCount, timeSpentInMillis, lastReadingTimestamp)
+VALUES (?, ?, ?, ?, ?);
+
+selectBookmarkByVerse:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp
+FROM bookmark
+WHERE bookIndex = ? AND chapterIndex = ? AND verseIndex = ?;
+
+selectBookmarksByChapter:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp
+FROM bookmark
+WHERE bookIndex = ? AND chapterIndex = ?
+ORDER BY verseIndex;
+
+selectBookmarksByDate:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp
+FROM bookmark
+ORDER BY timestamp DESC;
+
+selectBookmarksByBook:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp
+FROM bookmark
+ORDER BY bookIndex, chapterIndex, verseIndex;
+
+insertBookmark:
+INSERT OR REPLACE INTO bookmark(bookIndex, chapterIndex, verseIndex, timestamp)
+VALUES (?, ?, ?, ?);
+
+deleteBookmark:
+DELETE FROM bookmark WHERE bookIndex = ? AND chapterIndex = ? AND verseIndex = ?;
+
+selectHighlightByVerse:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp, color
+FROM highlight
+WHERE bookIndex = ? AND chapterIndex = ? AND verseIndex = ?;
+
+selectHighlightsByChapter:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp, color
+FROM highlight
+WHERE bookIndex = ? AND chapterIndex = ?
+ORDER BY verseIndex;
+
+selectHighlightsByDate:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp, color
+FROM highlight
+ORDER BY timestamp DESC;
+
+selectHighlightsByBook:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp, color
+FROM highlight
+ORDER BY bookIndex, chapterIndex, verseIndex;
+
+insertHighlight:
+INSERT OR REPLACE INTO highlight(bookIndex, chapterIndex, verseIndex, timestamp, color)
+VALUES (?, ?, ?, ?, ?);
+
+deleteHighlight:
+DELETE FROM highlight WHERE bookIndex = ? AND chapterIndex = ? AND verseIndex = ?;
+
+selectNoteByVerse:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp, note
+FROM note
+WHERE bookIndex = ? AND chapterIndex = ? AND verseIndex = ?;
+
+selectNotesByChapter:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp, note
+FROM note
+WHERE bookIndex = ? AND chapterIndex = ?
+ORDER BY verseIndex;
+
+selectNotesByDate:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp, note
+FROM note
+ORDER BY timestamp DESC;
+
+selectNotesByBook:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp, note
+FROM note
+ORDER BY bookIndex, chapterIndex, verseIndex;
+
+selectAllNotes:
+SELECT bookIndex, chapterIndex, verseIndex, timestamp, note
+FROM note
+ORDER BY bookIndex, chapterIndex, verseIndex;
+
+insertNote:
+INSERT OR REPLACE INTO note(bookIndex, chapterIndex, verseIndex, timestamp, note)
+VALUES (?, ?, ?, ?, ?);
+
+deleteNote:
+DELETE FROM note WHERE bookIndex = ? AND chapterIndex = ? AND verseIndex = ?;
+
+selectSearchIndexStatus:
+SELECT ready FROM search_index_status WHERE translationShortName = ?;
+
+saveSearchIndexStatus:
+INSERT OR REPLACE INTO search_index_status(translationShortName, ready) VALUES (?, ?);
+

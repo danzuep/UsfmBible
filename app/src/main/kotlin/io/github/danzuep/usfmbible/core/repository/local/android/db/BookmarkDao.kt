@@ -1,5 +1,4 @@
 /*
- * Copyright (C) 2023 Xizhi Zhu
  * Copyright (C) 2026 Daniel Collingwood
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -17,23 +16,7 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
-import android.database.Cursor
-import android.database.sqlite.SQLiteOpenHelper
 import io.github.danzuep.usfmbible.core.Bookmark
-import io.github.danzuep.usfmbible.core.VerseIndex
-import java.lang.UnsupportedOperationException
+import io.github.danzuep.usfmbible.core.repository.local.LocalVerseAnnotationStorage
 
-class BookmarkDao(sqliteHelper: SQLiteOpenHelper) : VerseAnnotationDao<Bookmark>(sqliteHelper, TABLE_BOOKMARK) {
-    companion object {
-        private const val TABLE_BOOKMARK = "bookmark"
-    }
-
-    override fun buildQueryToSearchVerseAnnotations(query: String): Query {
-        throw UnsupportedOperationException("Search not supported for bookmarks")
-    }
-
-    override fun Cursor.toVerseAnnotation(verseIndex: VerseIndex, timestamp: Long): Bookmark =
-            Bookmark(verseIndex, timestamp)
-
-    override fun defaultVerseAnnotation(verseIndex: VerseIndex): Bookmark = Bookmark(verseIndex, -1L)
-}
+class BookmarkDao(storage: LocalVerseAnnotationStorage<Bookmark>) : VerseAnnotationDao<Bookmark>(storage)

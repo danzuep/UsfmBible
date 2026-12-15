@@ -1,5 +1,4 @@
 /*
- * Copyright (C) 2023 Xizhi Zhu
  * Copyright (C) 2026 Daniel Collingwood
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,64 +17,45 @@
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import io.github.danzuep.usfmbible.core.toKeywords
+import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import app.cash.sqldelight.db.SqlDriver
+import io.github.danzuep.usfmbible.BuildConfig
+import io.github.danzuep.usfmbible.core.repository.local.db.BibleDatabase
+import io.github.danzuep.usfmbible.core.repository.local.db.SqlDelightStorage
+import java.io.Closeable
 
-/** Moves the schema up one version without losing user data (bookmarks, notes, progress, downloaded translations). */
-fun interface Migration {
-    fun migrate(db: SQLiteDatabase)
-}
-
-/**
- * Opens the database at version `migrations.size + 1`: the migration at index `i` upgrades version `i + 1` to `i + 2`.
- * To change the schema, add a migration to [MIGRATIONS] and update the matching `createTable` for new installs.
- */
+/** Android supplies the driver; the schema and all persistence behavior live in `shared`. */
 class AndroidDatabase(
     context: Context,
-    private val migrations: List<Migration> = MIGRATIONS,
     name: String = DATABASE_NAME,
-) : SQLiteOpenHelper(context, name, null, migrations.size + 1) {
+) : Closeable {
     companion object {
-        const val DATABASE_NAME = "DATABASE_USFMBIBLE"
-
-        /** Version 1 is the schema as of the move to the io.github.danzuep application id. */
-        val MIGRATIONS: List<Migration> = emptyList()
+        /** A new filename intentionally resets databases created by the pre-release SQLiteOpenHelper schema. */
+        const val DATABASE_NAME = "DATABASE_USFMBIBLE_KMP"
     }
 
-    val bookmarkDao = BookmarkDao(this)
-    val bookNamesDao = BookNamesDao(this)
-    val highlightDao = HighlightDao(this)
-    val metadataDao = MetadataDao(this)
-    val noteDao = NoteDao(this)
-    val readingProgressDao = ReadingProgressDao(this)
-    val translationDao = TranslationDao(this)
-    val translationInfoDao = TranslationInfoDao(this)
+    internal val context: Context = context.applicationContext
+    private val isNewDatabase = !this.context.getDatabasePath(name).exists()
 
-    override fun onConfigure(db: SQLiteDatabase) {
-        super.onConfigure(db)
-        // Write-ahead logging makes writes (e.g. installing a translation) faster and lets reads continue during them.
-        db.enableWriteAheadLogging()
-    }
+    val driver: SqlDriver = AndroidSqliteDriver(BibleDatabase.Schema, this.context, name)
+    val database: BibleDatabase = BibleDatabase(driver)
+    val storage: SqlDelightStorage = SqlDelightStorage(database, driver)
+    val bookmarkDao = BookmarkDao(storage.bookmarks)
+    val bookNamesDao = BookNamesDao(database)
+    val highlightDao = HighlightDao(storage.highlights)
+    val metadataDao = MetadataDao(database)
+    val noteDao = NoteDao(storage.notes)
+    val readingProgressDao = ReadingProgressDao(database)
+    val translationDao = TranslationDao(storage)
+    val translationInfoDao = TranslationInfoDao(database)
 
-    override fun onCreate(db: SQLiteDatabase) {
-        db.transaction {
-            bookmarkDao.createTable(db)
-            bookNamesDao.createTable(db)
-            highlightDao.createTable(db)
-            metadataDao.createTable(db)
-            noteDao.createTable(db)
-            readingProgressDao.createTable(db)
-            translationInfoDao.createTable(db)
+    init {
+        if (isNewDatabase) {
+            database.bibleQueries.insertMetadata(MetadataDao.KEY_CURRENT_BOOK_INDEX, BuildConfig.DEFAULT_BOOK_INDEX.toString())
         }
     }
 
-    // SQLiteOpenHelper runs this in a transaction, so a failing migration leaves the old schema and data in place.
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        for (version in oldVersion until newVersion) migrations[version - 1].migrate(db)
+    override fun close() {
+        driver.close()
     }
 }
-
-/** Every keyword must be in [column]; null when [query] has none, which matches all rows. */
-fun withQuery(column: String, query: String): Where? =
-    query.toKeywords().map { keyword -> column like "%$keyword%" }.reduceOrNull { all, like -> all and like }

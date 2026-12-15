@@ -22,7 +22,6 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import io.github.danzuep.usfmbible.core.TranslationInfo
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
-import io.github.danzuep.usfmbible.core.repository.local.android.db.MetadataDao
 import io.github.danzuep.usfmbible.tests.MockContents
 import io.github.danzuep.usfmbible.tests.toMap
 import org.junit.runner.RunWith
@@ -51,120 +50,122 @@ class AndroidTranslationStorageTest : BaseSqliteTest() {
     }
 
     @Test
-    fun testTranslationListRefreshTimestamp() = runTest {
+    fun testTranslationMetadataRoundTrips() = runTest {
         androidTranslationStorage.saveTranslationListRefreshTimestamp(12345678L)
+        androidTranslationStorage.saveDownloadLinks(listOf("https://example.com/resource.zip"))
+
         assertEquals(12345678L, androidTranslationStorage.readTranslationListRefreshTimestamp())
+        assertEquals(listOf("https://example.com/resource.zip"), androidTranslationStorage.readDownloadLinks())
     }
 
     @Test
-    fun testSaveThenRead() = runTest {
-        androidTranslationStorage.replaceTranslations(listOf(MockContents.kjvTranslationInfo))
-
-        val actual = androidTranslationStorage.readTranslations()
-        assertEquals(1, actual.size)
-        assertEquals(MockContents.kjvTranslationInfo, actual[0])
-    }
-
-    @Test
-    fun testSaveOverrideThenRead() = runTest {
+    fun testSaveThenReadAndPreserveDownloadedTranslationsWhenCatalogRefreshes() = runTest {
         androidTranslationStorage.replaceTranslations(listOf(MockContents.kjvDownloadedTranslationInfo))
         androidTranslationStorage.replaceTranslations(listOf(MockContents.kjvTranslationInfo))
 
-        val actual = androidTranslationStorage.readTranslations()
-        assertEquals(1, actual.size)
-        assertEquals(MockContents.kjvTranslationInfo, actual[0])
+        assertEquals(listOf(MockContents.kjvDownloadedTranslationInfo), androidTranslationStorage.readTranslations())
     }
 
     @Test
-    fun testSaveTranslationThenRead() = runTest {
-        androidTranslationStorage.saveTranslation(MockContents.kjvDownloadedTranslationInfo,
-                MockContents.kjvBookNames, MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap())
+    fun testSaveTranslationReplacesExistingRows() = runTest {
+        androidTranslationStorage.saveTranslation(
+            MockContents.kjvDownloadedTranslationInfo,
+            MockContents.kjvBookNames,
+            MockContents.kjvBookShortNames,
+            MockContents.kjvVerses.toMap(),
+        )
+        androidTranslationStorage.saveTranslation(
+            MockContents.kjvDownloadedTranslationInfo,
+            MockContents.kjvBookNames,
+            MockContents.kjvBookShortNames,
+            MockContents.kjvVerses.toMap(),
+        )
 
-        val actual = androidTranslationStorage.readTranslations()
-        assertEquals(1, actual.size)
-        assertEquals(MockContents.kjvDownloadedTranslationInfo, actual[0])
+        assertEquals(listOf(MockContents.kjvDownloadedTranslationInfo), androidTranslationStorage.readTranslations())
+        assertEquals(
+            MockContents.kjvVerses,
+            androidDatabase.storage.reading.readVerses(
+                MockContents.kjvShortName,
+                MockContents.kjvVerses.first().verseIndex.bookIndex,
+                MockContents.kjvVerses.first().verseIndex.chapterIndex,
+            ),
+        )
     }
 
     @Test
-    fun testSaveTranslationMultipleTimesThenRead() = runTest {
-        androidTranslationStorage.saveTranslation(MockContents.kjvDownloadedTranslationInfo,
-                MockContents.kjvBookNames, MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap())
-        androidTranslationStorage.saveTranslation(MockContents.kjvDownloadedTranslationInfo,
-                MockContents.kjvBookNames, MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap())
-
-        val actual = androidTranslationStorage.readTranslations()
-        assertEquals(1, actual.size)
-        assertEquals(MockContents.kjvDownloadedTranslationInfo, actual[0])
-    }
-
-    @Test
-    fun testSaveTranslationWithDownloadedFalseThenRead() = runTest {
-        androidTranslationStorage.saveTranslation(MockContents.kjvTranslationInfo,
-                MockContents.kjvBookNames, MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap())
-
-        val actual = androidTranslationStorage.readTranslations()
-        assertEquals(1, actual.size)
-        assertEquals(MockContents.kjvDownloadedTranslationInfo, actual[0])
-    }
-
-    @Test
-    fun testRemoveNonExistTranslation() = runTest {
-        assertFalse(androidDatabase.readableDatabase.hasTable("non_exist"))
-        androidTranslationStorage.removeTranslation(TranslationInfo("non_exist", "name", "language", 12345L, true))
-        assertFalse(androidDatabase.readableDatabase.hasTable("non_exist"))
-    }
-
-    @Test
-    fun testRemoveTranslation() = runTest {
-        androidTranslationStorage.saveTranslation(MockContents.kjvTranslationInfo,
-                MockContents.kjvBookNames, MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap())
-        assertTrue(androidDatabase.readableDatabase.hasTable(MockContents.kjvShortName))
-        assertEquals(MockContents.kjvBookNames, androidDatabase.bookNamesDao.read(MockContents.kjvShortName))
-        assertEquals(MockContents.kjvVerses, androidDatabase.translationDao.read(
-                MockContents.kjvShortName, MockContents.kjvVerses[0].verseIndex.bookIndex,
-                MockContents.kjvVerses[0].verseIndex.chapterIndex))
+    fun testRemoveTranslationLeavesMetadataButRemovesCanonicalRows() = runTest {
+        androidTranslationStorage.saveTranslation(
+            MockContents.kjvTranslationInfo,
+            MockContents.kjvBookNames,
+            MockContents.kjvBookShortNames,
+            MockContents.kjvVerses.toMap(),
+        )
 
         androidTranslationStorage.removeTranslation(MockContents.kjvTranslationInfo)
-        assertFalse(androidDatabase.readableDatabase.hasTable(MockContents.kjvShortName))
-        assertTrue(androidDatabase.bookNamesDao.read(MockContents.kjvShortName).isEmpty())
-        assertTrue(androidDatabase.translationDao.read(MockContents.kjvShortName,
-                MockContents.kjvVerses[0].verseIndex.bookIndex,
-                MockContents.kjvVerses[0].verseIndex.chapterIndex).isEmpty())
-    }
 
-    @Test
-    fun testWriteAheadLoggingIsEnabled() {
-        assertTrue(androidDatabase.writableDatabase.isWriteAheadLoggingEnabled)
+        assertEquals(listOf(MockContents.kjvTranslationInfo), androidTranslationStorage.readTranslations())
+        assertTrue(androidDatabase.storage.reading.readBookNames(MockContents.kjvShortName).isEmpty())
+        assertTrue(androidDatabase.storage.reading.readVerses(MockContents.kjvShortName, 0, 0).isEmpty())
     }
 
     @Test
     fun testInstallPrebuiltTranslations() = runTest {
-        androidTranslationStorage.saveTranslation(MockContents.kjvTranslationInfo,
-                MockContents.kjvBookNames, MockContents.kjvBookShortNames, MockContents.kjvVerses.toMap())
-        androidDatabase.writableDatabase.disableWriteAheadLogging()
+        androidTranslationStorage.saveTranslation(
+            MockContents.kjvDownloadedTranslationInfo,
+            MockContents.kjvBookNames,
+            MockContents.kjvBookShortNames,
+            MockContents.kjvVerses.toMap(),
+        )
         androidDatabase.close()
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prebuilt = File.createTempFile("prebuilt", ".db")
-        context.getDatabasePath(AndroidDatabase.DATABASE_NAME).copyTo(prebuilt, overwrite = true)
+        try {
+            context.getDatabasePath(AndroidDatabase.DATABASE_NAME).copyTo(prebuilt, overwrite = true)
+            context.deleteDatabase(AndroidDatabase.DATABASE_NAME)
+            androidDatabase = AndroidDatabase(context)
+            androidTranslationStorage = AndroidTranslationStorage(androidDatabase)
+            androidTranslationStorage.saveDownloadLinks(listOf("https://example.com/resource.zip"))
 
-        context.deleteDatabase(AndroidDatabase.DATABASE_NAME)
-        androidDatabase = AndroidDatabase(context)
-        androidTranslationStorage = AndroidTranslationStorage(androidDatabase)
-        androidDatabase.metadataDao.save(MetadataDao.KEY_DOWNLOAD_LINKS, "https://example.com/resource.zip")
+            assertTrue(androidTranslationStorage.installPrebuiltTranslations(prebuilt))
 
-        assertTrue(androidTranslationStorage.installPrebuiltTranslations(prebuilt))
-        prebuilt.delete()
-
-        assertEquals(listOf(MockContents.kjvDownloadedTranslationInfo), androidTranslationStorage.readTranslations())
-        assertEquals(MockContents.kjvBookNames, androidDatabase.bookNamesDao.read(MockContents.kjvShortName))
-        assertEquals(MockContents.kjvVerses, androidDatabase.translationDao.read(
-                MockContents.kjvShortName, MockContents.kjvVerses[0].verseIndex.bookIndex,
-                MockContents.kjvVerses[0].verseIndex.chapterIndex))
-        assertEquals(listOf("https://example.com/resource.zip"), androidTranslationStorage.readDownloadLinks())
+            assertEquals(listOf(MockContents.kjvDownloadedTranslationInfo), androidTranslationStorage.readTranslations())
+            assertEquals(MockContents.kjvBookNames, androidDatabase.storage.reading.readBookNames(MockContents.kjvShortName))
+            assertEquals(
+                MockContents.kjvVerses,
+                androidDatabase.storage.reading.readVerses(
+                    MockContents.kjvShortName,
+                    MockContents.kjvVerses.first().verseIndex.bookIndex,
+                    MockContents.kjvVerses.first().verseIndex.chapterIndex,
+                ),
+            )
+            assertEquals(listOf("https://example.com/resource.zip"), androidTranslationStorage.readDownloadLinks())
+        } finally {
+            prebuilt.delete()
+        }
     }
 
     @Test
     fun testInstallPrebuiltTranslationsWithoutContext() = runTest {
         assertFalse(androidTranslationStorage.installPrebuiltTranslations())
+    }
+
+    @Test
+    fun testTranslationsShareOneCanonicalStorageTable() = runTest {
+        androidTranslationStorage.saveTranslation(
+            MockContents.kjvDownloadedTranslationInfo,
+            MockContents.kjvBookNames,
+            MockContents.kjvBookShortNames,
+            MockContents.kjvVerses.toMap(),
+        )
+        androidTranslationStorage.saveTranslation(
+            TranslationInfo("second", "Second", "en", 1, true),
+            MockContents.cuvBookNames,
+            MockContents.cuvBookShortNames,
+            MockContents.cuvVerses.toMap(),
+        )
+
+        assertEquals(setOf(MockContents.kjvShortName, "second"), androidTranslationStorage.readTranslations().map { it.shortName }.toSet())
+        assertEquals(MockContents.kjvVerses, androidDatabase.storage.reading.readVerses(MockContents.kjvShortName, 0, 0))
+        assertEquals(MockContents.cuvVerses, androidDatabase.storage.reading.readVerses("second", 0, 0))
     }
 }

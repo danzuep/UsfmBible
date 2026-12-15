@@ -1,5 +1,4 @@
 /*
- * Copyright (C) 2023 Xizhi Zhu
  * Copyright (C) 2026 Daniel Collingwood
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -17,109 +16,31 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
-import android.content.ContentValues
-import android.database.Cursor
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import androidx.annotation.WorkerThread
-import io.github.danzuep.usfmbible.core.Constants
+import kotlinx.coroutines.runBlocking
 import io.github.danzuep.usfmbible.core.VerseAnnotation
 import io.github.danzuep.usfmbible.core.VerseIndex
+import io.github.danzuep.usfmbible.core.repository.local.LocalVerseAnnotationStorage
 
-abstract class VerseAnnotationDao<T : VerseAnnotation>(sqliteHelper: SQLiteOpenHelper, private val tableName: String) {
-    companion object {
-        private const val COLUMN_BOOK_INDEX = "bookIndex"
-        private const val COLUMN_CHAPTER_INDEX = "chapterIndex"
-        private const val COLUMN_VERSE_INDEX = "verseIndex"
-        private const val COLUMN_TIMESTAMP = "timestamp"
-    }
+abstract class VerseAnnotationDao<T : VerseAnnotation>(
+    private val storage: LocalVerseAnnotationStorage<T>,
+) {
+    fun read(sortOrder: Int): List<T> = runBlocking { storage.read(sortOrder) }
 
-    protected val db: SQLiteDatabase by lazy { sqliteHelper.writableDatabase }
+    fun read(bookIndex: Int, chapterIndex: Int): List<T> = runBlocking { storage.read(bookIndex, chapterIndex) }
 
-    @WorkerThread
-    fun createTable(db: SQLiteDatabase) {
-        val customColumns = customColumnDefinitions().joinToString("") { ", $it" }
-        db.createTable(tableName, "$COLUMN_BOOK_INDEX INTEGER NOT NULL, $COLUMN_CHAPTER_INDEX INTEGER NOT NULL, $COLUMN_VERSE_INDEX INTEGER NOT NULL, " +
-                "$COLUMN_TIMESTAMP INTEGER NOT NULL$customColumns, PRIMARY KEY($COLUMN_BOOK_INDEX, $COLUMN_CHAPTER_INDEX, $COLUMN_VERSE_INDEX)")
-    }
+    fun read(verseIndex: VerseIndex): T = runBlocking { storage.read(verseIndex) }
 
-    /** Definitions of the columns an annotation adds to the table, e.g. "color INTEGER NOT NULL". */
-    protected open fun customColumnDefinitions(): List<String> = emptyList()
+    fun search(query: String): List<T> = runBlocking { storage.search(query) }
 
-    @WorkerThread
-    fun read(@Constants.SortOrder sortOrder: Int): List<T> = db.select(tableName)
-            .apply {
-                when (sortOrder) {
-                    Constants.SORT_BY_DATE -> orderBy(COLUMN_TIMESTAMP, descending = true)
-                    Constants.SORT_BY_BOOK -> orderBy(COLUMN_BOOK_INDEX, COLUMN_CHAPTER_INDEX, COLUMN_VERSE_INDEX)
-                    else -> throw IllegalArgumentException("Unsupported sort order - $sortOrder")
-                }
-            }.toList { row ->
-                row.toVerseAnnotation(
-                        VerseIndex(row.getInt(COLUMN_BOOK_INDEX), row.getInt(COLUMN_CHAPTER_INDEX), row.getInt(COLUMN_VERSE_INDEX)),
-                        row.getLong(COLUMN_TIMESTAMP)
-                )
-            }
-
-    protected abstract fun Cursor.toVerseAnnotation(verseIndex: VerseIndex, timestamp: Long): T
-
-    @WorkerThread
-    fun read(bookIndex: Int, chapterIndex: Int): List<T> =
-            db.select(tableName, COLUMN_VERSE_INDEX, COLUMN_TIMESTAMP, *getCustomColumns()) {
-                (COLUMN_BOOK_INDEX eq bookIndex) and (COLUMN_CHAPTER_INDEX eq chapterIndex)
-            }.orderBy(COLUMN_VERSE_INDEX).toList { row ->
-                row.toVerseAnnotation(VerseIndex(bookIndex, chapterIndex, row.getInt(COLUMN_VERSE_INDEX)), row.getLong(COLUMN_TIMESTAMP))
-            }
-
-    protected open fun getCustomColumns(): Array<String> = emptyArray()
-
-    @WorkerThread
-    fun read(verseIndex: VerseIndex): T =
-            db.select(tableName, COLUMN_TIMESTAMP, *getCustomColumns()) { where(verseIndex) }
-                    .firstOrDefault({ defaultVerseAnnotation(verseIndex) }) { row ->
-                        row.toVerseAnnotation(verseIndex, row.getLong(COLUMN_TIMESTAMP))
-                    }
-
-    private fun where(verseIndex: VerseIndex): Where =
-            (COLUMN_BOOK_INDEX eq verseIndex.bookIndex) and (COLUMN_CHAPTER_INDEX eq verseIndex.chapterIndex) and (COLUMN_VERSE_INDEX eq verseIndex.verseIndex)
-
-    protected abstract fun defaultVerseAnnotation(verseIndex: VerseIndex): T
-
-    @WorkerThread
-    fun search(query: String): List<T> {
-        if (query.isBlank()) return emptyList()
-
-        return buildQueryToSearchVerseAnnotations(query)
-                .orderBy(COLUMN_BOOK_INDEX, COLUMN_CHAPTER_INDEX, COLUMN_VERSE_INDEX).toList { row ->
-                    row.toVerseAnnotation(
-                            VerseIndex(row.getInt(COLUMN_BOOK_INDEX), row.getInt(COLUMN_CHAPTER_INDEX), row.getInt(COLUMN_VERSE_INDEX)),
-                            row.getLong(COLUMN_TIMESTAMP)
-                    )
-                }
-    }
-
-    protected abstract fun buildQueryToSearchVerseAnnotations(query: String): Query
-
-    @WorkerThread
     fun save(verseAnnotation: T) {
-        db.insert(tableName, SQLiteDatabase.CONFLICT_REPLACE) {
-            it[COLUMN_BOOK_INDEX] = verseAnnotation.verseIndex.bookIndex
-            it[COLUMN_CHAPTER_INDEX] = verseAnnotation.verseIndex.chapterIndex
-            it[COLUMN_VERSE_INDEX] = verseAnnotation.verseIndex.verseIndex
-            it[COLUMN_TIMESTAMP] = verseAnnotation.timestamp
-            it.putCustomColumnValues(verseAnnotation)
-        }
+        runBlocking { storage.save(verseAnnotation) }
     }
 
-    protected open fun ContentValues.putCustomColumnValues(verseAnnotation: T) {}
-
-    @WorkerThread
     fun save(verseAnnotations: List<T>) {
-        db.transaction { verseAnnotations.forEach { save(it) } }
+        runBlocking { storage.save(verseAnnotations) }
     }
 
-    @WorkerThread
     fun remove(verseIndex: VerseIndex) {
-        db.delete(tableName, where(verseIndex))
+        runBlocking { storage.remove(verseIndex) }
     }
 }

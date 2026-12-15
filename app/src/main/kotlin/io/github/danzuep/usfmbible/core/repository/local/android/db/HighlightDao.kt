@@ -1,5 +1,4 @@
 /*
- * Copyright (C) 2023 Xizhi Zhu
  * Copyright (C) 2026 Daniel Collingwood
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -17,33 +16,7 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
-import android.content.ContentValues
-import android.database.Cursor
-import android.database.sqlite.SQLiteOpenHelper
 import io.github.danzuep.usfmbible.core.Highlight
-import io.github.danzuep.usfmbible.core.VerseIndex
-import java.lang.UnsupportedOperationException
+import io.github.danzuep.usfmbible.core.repository.local.LocalVerseAnnotationStorage
 
-class HighlightDao(sqliteHelper: SQLiteOpenHelper) : VerseAnnotationDao<Highlight>(sqliteHelper, TABLE_HIGHLIGHT) {
-    companion object {
-        private const val TABLE_HIGHLIGHT = "highlight"
-        private const val COLUMN_COLOR = "color"
-    }
-
-    override fun buildQueryToSearchVerseAnnotations(query: String): Query {
-        throw UnsupportedOperationException("Search not supported for highlights")
-    }
-
-    override fun customColumnDefinitions(): List<String> = listOf("$COLUMN_COLOR INTEGER NOT NULL")
-
-    override fun Cursor.toVerseAnnotation(verseIndex: VerseIndex, timestamp: Long): Highlight =
-            Highlight(verseIndex, getInt(COLUMN_COLOR), timestamp)
-
-    override fun getCustomColumns(): Array<String> = arrayOf(COLUMN_COLOR)
-
-    override fun defaultVerseAnnotation(verseIndex: VerseIndex): Highlight = Highlight(verseIndex, Highlight.COLOR_NONE, -1L)
-
-    override fun ContentValues.putCustomColumnValues(verseAnnotation: Highlight) {
-        put(COLUMN_COLOR, verseAnnotation.color)
-    }
-}
+class HighlightDao(storage: LocalVerseAnnotationStorage<Highlight>) : VerseAnnotationDao<Highlight>(storage)

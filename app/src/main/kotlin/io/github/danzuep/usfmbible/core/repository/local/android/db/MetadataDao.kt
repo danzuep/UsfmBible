@@ -17,16 +17,10 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import androidx.annotation.WorkerThread
+import io.github.danzuep.usfmbible.core.repository.local.db.BibleDatabase
 
-class MetadataDao(sqliteHelper: SQLiteOpenHelper) {
+class MetadataDao(private val database: BibleDatabase) {
     companion object {
-        private const val TABLE_METADATA = "metadata"
-        private const val COLUMN_KEY = "key"
-        private const val COLUMN_VALUE = "value"
-
         const val KEY_CURRENT_TRANSLATION = "currentTranslation"
         const val KEY_PARALLEL_TRANSLATIONS = "parallelTranslations"
         const val KEY_CURRENT_BOOK_INDEX = "currentBookIndex"
@@ -51,38 +45,20 @@ class MetadataDao(sqliteHelper: SQLiteOpenHelper) {
         const val KEY_READING_TIMELINE_LIMIT = "readingTimelineLimit"
     }
 
-    private val db by lazy { sqliteHelper.writableDatabase }
-
-    @WorkerThread
-    fun createTable(db: SQLiteDatabase) {
-        db.createTable(TABLE_METADATA, "$COLUMN_KEY TEXT, $COLUMN_VALUE TEXT NOT NULL, PRIMARY KEY($COLUMN_KEY)")
-    }
-
-    @WorkerThread
     fun read(key: String, defaultValue: String): String =
-            db.select(TABLE_METADATA, COLUMN_VALUE) { COLUMN_KEY eq key }
-                    .firstOrDefault(defaultValue) { it.getString(COLUMN_VALUE) }
+        database.bibleQueries.selectMetadata(key).executeAsOneOrNull() ?: defaultValue
 
-    @WorkerThread
-    fun read(keys: List<Pair<String, String>>): Map<String, String> = HashMap<String, String>(keys.size).apply {
-        if (keys.isEmpty()) return@apply
-
-        keys.forEach { (key, defaultValue) -> set(key, defaultValue) }
-        db.select(TABLE_METADATA, COLUMN_KEY, COLUMN_VALUE) {
-            Where.anyOf(keys.map { (key, _) -> COLUMN_KEY eq key })
-        }.forEach { row -> set(row.getString(COLUMN_KEY), row.getString(COLUMN_VALUE)) }
+    fun read(keys: List<Pair<String, String>>): Map<String, String> = buildMap {
+        keys.forEach { (key, defaultValue) -> put(key, read(key, defaultValue)) }
     }
 
-    @WorkerThread
     fun save(key: String, value: String) {
-        db.insert(TABLE_METADATA, SQLiteDatabase.CONFLICT_REPLACE) {
-            it[COLUMN_KEY] = key
-            it[COLUMN_VALUE] = value
-        }
+        database.bibleQueries.insertMetadata(key, value)
     }
 
-    @WorkerThread
     fun save(entries: List<Pair<String, String>>) {
-        db.transaction { entries.forEach { save(it.first, it.second) } }
+        database.transaction {
+            entries.forEach { (key, value) -> database.bibleQueries.insertMetadata(key, value) }
+        }
     }
 }

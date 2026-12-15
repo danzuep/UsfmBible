@@ -17,52 +17,38 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import androidx.annotation.WorkerThread
 import io.github.danzuep.usfmbible.core.TranslationInfo
+import io.github.danzuep.usfmbible.core.repository.local.db.BibleDatabase
 
-class TranslationInfoDao(sqliteHelper: SQLiteOpenHelper) {
-    companion object {
-        private const val TABLE_TRANSLATION_INFO = "translationInfo"
-        private const val COLUMN_SHORT_NAME = "shortName"
-        private const val COLUMN_NAME = "name"
-        private const val COLUMN_LANGUAGE = "language"
-        private const val COLUMN_SIZE = "size"
-        private const val COLUMN_DOWNLOADED = "downloaded"
+class TranslationInfoDao(private val database: BibleDatabase) {
+    fun read(): List<TranslationInfo> = database.bibleQueries.selectTranslationInfo().executeAsList().map {
+        TranslationInfo(it.shortName, it.name, it.language, it.size, it.downloaded)
     }
 
-    private val db by lazy { sqliteHelper.writableDatabase }
-
-    @WorkerThread
-    fun createTable(db: SQLiteDatabase) {
-        db.createTable(TABLE_TRANSLATION_INFO, "$COLUMN_SHORT_NAME TEXT, $COLUMN_NAME TEXT NOT NULL, $COLUMN_LANGUAGE TEXT NOT NULL, " +
-                "$COLUMN_SIZE INTEGER NOT NULL, $COLUMN_DOWNLOADED INTEGER NOT NULL, PRIMARY KEY($COLUMN_SHORT_NAME)")
-    }
-
-    @WorkerThread
-    fun read(): List<TranslationInfo> = db.select(TABLE_TRANSLATION_INFO)
-            .toList { row ->
-                TranslationInfo(row.getString(COLUMN_SHORT_NAME), row.getString(COLUMN_NAME),
-                        row.getString(COLUMN_LANGUAGE), row.getLong(COLUMN_SIZE), row.getInt(COLUMN_DOWNLOADED) == 1)
-            }
-
-    @WorkerThread
     fun replace(translations: List<TranslationInfo>) {
-        db.transaction {
-            deleteAll(TABLE_TRANSLATION_INFO)
-            translations.forEach { save(it) }
+        database.transaction {
+            database.bibleQueries.selectTranslationInfo().executeAsList().forEach {
+                database.bibleQueries.deleteTranslationInfo(it.shortName)
+            }
+            translations.forEach(::save)
         }
     }
 
-    @WorkerThread
     fun save(translation: TranslationInfo) {
-        db.insert(TABLE_TRANSLATION_INFO, SQLiteDatabase.CONFLICT_REPLACE) {
-            it[COLUMN_SHORT_NAME] = translation.shortName
-            it[COLUMN_NAME] = translation.name
-            it[COLUMN_LANGUAGE] = translation.language
-            it[COLUMN_SIZE] = translation.size
-            it[COLUMN_DOWNLOADED] = if (translation.downloaded) 1 else 0
-        }
+        val queries = database.bibleQueries
+        queries.insertTranslationInfo(
+            translation.shortName,
+            translation.name,
+            translation.language,
+            translation.size,
+            translation.downloaded,
+        )
+        queries.updateTranslationInfo(
+            translation.name,
+            translation.language,
+            translation.size,
+            translation.downloaded,
+            translation.shortName,
+        )
     }
 }

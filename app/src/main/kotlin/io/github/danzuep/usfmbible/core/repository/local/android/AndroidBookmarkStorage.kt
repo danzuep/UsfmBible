@@ -19,7 +19,6 @@ package io.github.danzuep.usfmbible.core.repository.local.android
 
 import io.github.danzuep.usfmbible.core.Bookmark
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
-import io.github.danzuep.usfmbible.core.repository.local.android.db.MetadataDao
 
 class AndroidBookmarkStorage(androidDatabase: AndroidDatabase) : AndroidVerseAnnotationStorage<Bookmark>(
-        androidDatabase.bookmarkDao, androidDatabase.metadataDao, MetadataDao.KEY_BOOKMARKS_SORT_ORDER)
+        androidDatabase.storage.bookmarks)

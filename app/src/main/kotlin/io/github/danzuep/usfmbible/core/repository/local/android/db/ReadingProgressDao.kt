@@ -17,57 +17,39 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import androidx.annotation.WorkerThread
 import io.github.danzuep.usfmbible.core.ReadingProgress
+import io.github.danzuep.usfmbible.core.repository.local.db.BibleDatabase
 
-class ReadingProgressDao(sqliteHelper: SQLiteOpenHelper) {
-    companion object {
-        private const val TABLE_READING_PROGRESS = "readingProgress"
-        private const val COLUMN_BOOK_INDEX = "bookIndex"
-        private const val COLUMN_CHAPTER_INDEX = "chapterIndex"
-        private const val COLUMN_READ_COUNT = "readCount"
-        private const val COLUMN_TIME_SPENT_IN_MILLS = "timeSpentInMills"
-        private const val COLUMN_LAST_READING_TIMESTAMP = "lastReadingTimestamp"
-    }
-
-    private val db by lazy { sqliteHelper.writableDatabase }
-
-    @WorkerThread
-    fun createTable(db: SQLiteDatabase) {
-        db.createTable(TABLE_READING_PROGRESS, "$COLUMN_BOOK_INDEX INTEGER NOT NULL, $COLUMN_CHAPTER_INDEX INTEGER NOT NULL, " +
-                "$COLUMN_READ_COUNT INTEGER NOT NULL, $COLUMN_TIME_SPENT_IN_MILLS INTEGER NOT NULL, " +
-                "$COLUMN_LAST_READING_TIMESTAMP INTEGER NOT NULL, PRIMARY KEY($COLUMN_BOOK_INDEX, $COLUMN_CHAPTER_INDEX)")
-    }
-
-    @WorkerThread
+class ReadingProgressDao(private val database: BibleDatabase) {
     fun save(chapterReadingStatus: ReadingProgress.ChapterReadingStatus) {
-        db.insert(TABLE_READING_PROGRESS, SQLiteDatabase.CONFLICT_REPLACE) {
-            it[COLUMN_BOOK_INDEX] = chapterReadingStatus.bookIndex
-            it[COLUMN_CHAPTER_INDEX] = chapterReadingStatus.chapterIndex
-            it[COLUMN_READ_COUNT] = chapterReadingStatus.readCount
-            it[COLUMN_TIME_SPENT_IN_MILLS] = chapterReadingStatus.timeSpentInMillis
-            it[COLUMN_LAST_READING_TIMESTAMP] = chapterReadingStatus.lastReadingTimestamp
-        }
+        database.bibleQueries.insertReadingProgress(
+            chapterReadingStatus.bookIndex.toLong(),
+            chapterReadingStatus.chapterIndex.toLong(),
+            chapterReadingStatus.readCount.toLong(),
+            chapterReadingStatus.timeSpentInMillis,
+            chapterReadingStatus.lastReadingTimestamp,
+        )
     }
 
-    @WorkerThread
     fun read(): List<ReadingProgress.ChapterReadingStatus> =
-            db.select(TABLE_READING_PROGRESS, COLUMN_BOOK_INDEX, COLUMN_CHAPTER_INDEX,
-                    COLUMN_READ_COUNT, COLUMN_TIME_SPENT_IN_MILLS, COLUMN_LAST_READING_TIMESTAMP)
-                    .orderBy(COLUMN_BOOK_INDEX, COLUMN_CHAPTER_INDEX)
-                    .toList { row ->
-                        ReadingProgress.ChapterReadingStatus(row.getInt(COLUMN_BOOK_INDEX), row.getInt(COLUMN_CHAPTER_INDEX),
-                                row.getInt(COLUMN_READ_COUNT), row.getLong(COLUMN_TIME_SPENT_IN_MILLS), row.getLong(COLUMN_LAST_READING_TIMESTAMP))
-                    }
+        database.bibleQueries.selectAllReadingProgress().executeAsList().map {
+            ReadingProgress.ChapterReadingStatus(
+                it.bookIndex.toInt(),
+                it.chapterIndex.toInt(),
+                it.readCount.toInt(),
+                it.timeSpentInMillis,
+                it.lastReadingTimestamp,
+            )
+        }
 
-    @WorkerThread
     fun read(bookIndex: Int, chapterIndex: Int): ReadingProgress.ChapterReadingStatus =
-            db.select(TABLE_READING_PROGRESS, COLUMN_READ_COUNT, COLUMN_TIME_SPENT_IN_MILLS, COLUMN_LAST_READING_TIMESTAMP) {
-                (COLUMN_BOOK_INDEX eq bookIndex) and (COLUMN_CHAPTER_INDEX eq chapterIndex)
-            }.firstOrDefault({ ReadingProgress.ChapterReadingStatus(bookIndex, chapterIndex, 0, 0L, 0L) }) {
-                ReadingProgress.ChapterReadingStatus(bookIndex, chapterIndex, it.getInt(COLUMN_READ_COUNT),
-                        it.getLong(COLUMN_TIME_SPENT_IN_MILLS), it.getLong(COLUMN_LAST_READING_TIMESTAMP))
+        database.bibleQueries.selectReadingProgressByChapter(bookIndex.toLong(), chapterIndex.toLong())
+            .executeAsOneOrNull()
+            ?.let {
+                ReadingProgress.ChapterReadingStatus(
+                    it.bookIndex.toInt(), it.chapterIndex.toInt(), it.readCount.toInt(),
+                    it.timeSpentInMillis, it.lastReadingTimestamp,
+                )
             }
+            ?: ReadingProgress.ChapterReadingStatus(bookIndex, chapterIndex, 0, 0L, 0L)
 }

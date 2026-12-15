@@ -84,6 +84,7 @@ object Versions {
     const val mockk = "1.14.11"
     const val mokkery = "3.3.0"
     const val robolectric = "4.16.1"
+    const val sqlDelight = "2.1.0"
     const val turbine = "1.2.1"
 }
 
@@ -148,6 +149,10 @@ object Dependencies {
 
     const val kermit = "co.touchlab:kermit:${Versions.kermit}"
     const val materialComponent = "com.google.android.material:material:${Versions.materialComponent}"
+    const val sqlDelightRuntime = "app.cash.sqldelight:runtime:${Versions.sqlDelight}"
+    const val sqlDelightAndroidDriver = "app.cash.sqldelight:android-driver:${Versions.sqlDelight}"
+    const val sqlDelightNativeDriver = "app.cash.sqldelight:native-driver:${Versions.sqlDelight}"
+    const val sqlDelightSqliteDriver = "app.cash.sqldelight:sqlite-driver:${Versions.sqlDelight}"
 
     const val mockk = "io.mockk:mockk:${Versions.mockk}"
     const val mokkery = "dev.mokkery:mokkery-core:${Versions.mokkery}"

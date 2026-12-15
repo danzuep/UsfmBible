@@ -19,7 +19,6 @@ package io.github.danzuep.usfmbible.core.repository.local.android
 
 import io.github.danzuep.usfmbible.core.Note
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
-import io.github.danzuep.usfmbible.core.repository.local.android.db.MetadataDao
 
 class AndroidNoteStorage(androidDatabase: AndroidDatabase) : AndroidVerseAnnotationStorage<Note>(
-        androidDatabase.noteDao, androidDatabase.metadataDao, MetadataDao.KEY_NOTES_SORT_ORDER)
+        androidDatabase.storage.notes)

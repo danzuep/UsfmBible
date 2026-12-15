@@ -23,46 +23,35 @@ import io.github.danzuep.usfmbible.core.Constants
 import io.github.danzuep.usfmbible.core.VerseAnnotation
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.core.repository.local.LocalVerseAnnotationStorage
-import io.github.danzuep.usfmbible.core.repository.local.android.db.MetadataDao
-import io.github.danzuep.usfmbible.core.repository.local.android.db.VerseAnnotationDao
 
 abstract class AndroidVerseAnnotationStorage<T : VerseAnnotation>(
-        private val verseAnnotationDao: VerseAnnotationDao<T>,
-        private val metadataDao: MetadataDao,
-        private val sortOrderKey: String) : LocalVerseAnnotationStorage<T> {
-    override suspend fun readSortOrder(): Int = withContext(Dispatchers.IO) {
-        metadataDao.read(sortOrderKey, "0").toInt()
-    }
+    private val storage: LocalVerseAnnotationStorage<T>,
+) : LocalVerseAnnotationStorage<T> {
+    override suspend fun readSortOrder(): Int = withContext(Dispatchers.IO) { storage.readSortOrder() }
 
     override suspend fun saveSortOrder(@Constants.SortOrder sortOrder: Int) {
-        withContext(Dispatchers.IO) { metadataDao.save(sortOrderKey, sortOrder.toString()) }
+        withContext(Dispatchers.IO) { storage.saveSortOrder(sortOrder) }
     }
 
-    override suspend fun read(@Constants.SortOrder sortOrder: Int): List<T> = withContext(Dispatchers.IO) {
-        verseAnnotationDao.read(sortOrder)
-    }
+    override suspend fun read(@Constants.SortOrder sortOrder: Int): List<T> =
+        withContext(Dispatchers.IO) { storage.read(sortOrder) }
 
-    override suspend fun read(bookIndex: Int, chapterIndex: Int): List<T> = withContext(Dispatchers.IO) {
-        verseAnnotationDao.read(bookIndex, chapterIndex)
-    }
+    override suspend fun read(bookIndex: Int, chapterIndex: Int): List<T> =
+        withContext(Dispatchers.IO) { storage.read(bookIndex, chapterIndex) }
 
-    override suspend fun read(verseIndex: VerseIndex): T = withContext(Dispatchers.IO) {
-        verseAnnotationDao.read(verseIndex)
-    }
+    override suspend fun read(verseIndex: VerseIndex): T = withContext(Dispatchers.IO) { storage.read(verseIndex) }
 
-    override suspend fun search(query: String): List<T> = withContext(Dispatchers.IO) {
-        verseAnnotationDao.search(query)
-    }
+    override suspend fun search(query: String): List<T> = withContext(Dispatchers.IO) { storage.search(query) }
 
     override suspend fun save(verseAnnotation: T) {
-        withContext(Dispatchers.IO) { verseAnnotationDao.save(verseAnnotation) }
+        withContext(Dispatchers.IO) { storage.save(verseAnnotation) }
     }
 
     override suspend fun save(verseAnnotations: List<T>) {
-        withContext(Dispatchers.IO) { verseAnnotationDao.save(verseAnnotations) }
+        withContext(Dispatchers.IO) { storage.save(verseAnnotations) }
     }
 
     override suspend fun remove(verseIndex: VerseIndex) {
-        withContext(Dispatchers.IO) { verseAnnotationDao.remove(verseIndex) }
+        withContext(Dispatchers.IO) { storage.remove(verseIndex) }
     }
 }

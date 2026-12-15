@@ -19,101 +19,69 @@ package io.github.danzuep.usfmbible.core.repository.local.android
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import io.github.danzuep.usfmbible.BuildConfig
-import io.github.danzuep.usfmbible.core.ReadingTimeline
 import io.github.danzuep.usfmbible.core.Verse
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.core.VerseSearchQuery
-import io.github.danzuep.usfmbible.core.removeRuby
 import io.github.danzuep.usfmbible.core.repository.local.LocalReadingStorage
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
-import io.github.danzuep.usfmbible.core.repository.local.android.db.MetadataDao
 
 class AndroidReadingStorage(private val androidDatabase: AndroidDatabase) : LocalReadingStorage {
-    override suspend fun readCurrentVerseIndex(): VerseIndex = withContext(Dispatchers.IO) {
-        val values = androidDatabase.metadataDao.read(
-                listOf(
-                        Pair(MetadataDao.KEY_CURRENT_BOOK_INDEX, BuildConfig.DEFAULT_BOOK_INDEX.toString()),
-                        Pair(MetadataDao.KEY_CURRENT_CHAPTER_INDEX, "0"),
-                        Pair(MetadataDao.KEY_CURRENT_VERSE_INDEX, "0")
-                )
-        )
-        VerseIndex(values.getValue(MetadataDao.KEY_CURRENT_BOOK_INDEX).toInt(),
-                values.getValue(MetadataDao.KEY_CURRENT_CHAPTER_INDEX).toInt(),
-                values.getValue(MetadataDao.KEY_CURRENT_VERSE_INDEX).toInt())
-    }
+    private val storage get() = androidDatabase.storage.reading
+
+    override suspend fun readCurrentVerseIndex(): VerseIndex = withContext(Dispatchers.IO) { storage.readCurrentVerseIndex() }
 
     override suspend fun saveCurrentVerseIndex(verseIndex: VerseIndex) {
-        withContext(Dispatchers.IO) {
-            androidDatabase.metadataDao.save(
-                    listOf(
-                            Pair(MetadataDao.KEY_CURRENT_BOOK_INDEX, verseIndex.bookIndex.toString()),
-                            Pair(MetadataDao.KEY_CURRENT_CHAPTER_INDEX, verseIndex.chapterIndex.toString()),
-                            Pair(MetadataDao.KEY_CURRENT_VERSE_INDEX, verseIndex.verseIndex.toString())
-                    )
-            )
-        }
+        withContext(Dispatchers.IO) { storage.saveCurrentVerseIndex(verseIndex) }
     }
 
-    override suspend fun readTimeline(): List<VerseIndex> = withContext(Dispatchers.IO) {
-        ReadingTimeline.parse(androidDatabase.metadataDao.read(MetadataDao.KEY_READING_TIMELINE, ""))
-    }
+    override suspend fun readTimeline(): List<VerseIndex> = withContext(Dispatchers.IO) { storage.readTimeline() }
 
     override suspend fun saveTimeline(timeline: List<VerseIndex>) {
-        withContext(Dispatchers.IO) { androidDatabase.metadataDao.save(MetadataDao.KEY_READING_TIMELINE, ReadingTimeline.serialize(timeline)) }
+        withContext(Dispatchers.IO) { storage.saveTimeline(timeline) }
     }
 
-    override suspend fun readTimelineLimit(): Int = withContext(Dispatchers.IO) {
-        androidDatabase.metadataDao.read(MetadataDao.KEY_READING_TIMELINE_LIMIT, ReadingTimeline.DEFAULT_LIMIT.toString())
-                .toIntOrNull()?.coerceIn(ReadingTimeline.MIN_LIMIT, ReadingTimeline.MAX_LIMIT) ?: ReadingTimeline.DEFAULT_LIMIT
-    }
+    override suspend fun readTimelineLimit(): Int = withContext(Dispatchers.IO) { storage.readTimelineLimit() }
 
     override suspend fun saveTimelineLimit(limit: Int) {
-        withContext(Dispatchers.IO) { androidDatabase.metadataDao.save(MetadataDao.KEY_READING_TIMELINE_LIMIT, limit.toString()) }
+        withContext(Dispatchers.IO) { storage.saveTimelineLimit(limit) }
     }
 
-    override suspend fun readCurrentTranslation(): String = withContext(Dispatchers.IO) {
-        androidDatabase.metadataDao.read(MetadataDao.KEY_CURRENT_TRANSLATION, "")
-    }
+    override suspend fun readCurrentTranslation(): String = withContext(Dispatchers.IO) { storage.readCurrentTranslation() }
 
     override suspend fun saveCurrentTranslation(translationShortName: String) {
-        withContext(Dispatchers.IO) { androidDatabase.metadataDao.save(MetadataDao.KEY_CURRENT_TRANSLATION, translationShortName) }
+        withContext(Dispatchers.IO) { storage.saveCurrentTranslation(translationShortName) }
     }
 
-    override suspend fun readParallelTranslations(): List<String> = withContext(Dispatchers.IO) {
-        androidDatabase.metadataDao.read(MetadataDao.KEY_PARALLEL_TRANSLATIONS, "")
-                .let { if (it.isEmpty()) emptyList() else it.split('-') }
-    }
+    override suspend fun readParallelTranslations(): List<String> = withContext(Dispatchers.IO) { storage.readParallelTranslations() }
 
     override suspend fun saveParallelTranslations(parallelTranslations: List<String>) {
-        withContext(Dispatchers.IO) { androidDatabase.metadataDao.save(MetadataDao.KEY_PARALLEL_TRANSLATIONS, parallelTranslations.joinToString(separator = "-")) }
+        withContext(Dispatchers.IO) { storage.saveParallelTranslations(parallelTranslations) }
     }
 
-    override suspend fun readBookNames(translationShortName: String): List<String> = withContext(Dispatchers.IO) {
-        androidDatabase.bookNamesDao.read(translationShortName).map { it.removeRuby() }
+    override suspend fun readBookNames(translationShortName: String): List<String> =
+        withContext(Dispatchers.IO) { storage.readBookNames(translationShortName) }
+
+    override suspend fun readBookShortNames(translationShortName: String): List<String> =
+        withContext(Dispatchers.IO) { storage.readBookShortNames(translationShortName) }
+
+    override suspend fun readBookIndicesWithVerses(translationShortName: String): Set<Int> =
+        withContext(Dispatchers.IO) { storage.readBookIndicesWithVerses(translationShortName) }
+
+    override suspend fun readVerses(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse> =
+        withContext(Dispatchers.IO) { storage.readVerses(translationShortName, bookIndex, chapterIndex) }
+
+    override suspend fun readVerses(
+        translationShortName: String,
+        parallelTranslations: List<String>,
+        bookIndex: Int,
+        chapterIndex: Int,
+    ): List<Verse> = withContext(Dispatchers.IO) {
+        storage.readVerses(translationShortName, parallelTranslations, bookIndex, chapterIndex)
     }
 
-    override suspend fun readBookShortNames(translationShortName: String): List<String> = withContext(Dispatchers.IO) {
-        androidDatabase.bookNamesDao.readShortName(translationShortName).map { it.removeRuby() }
-    }
+    override suspend fun readVerses(translationShortName: String, verseIndexes: List<VerseIndex>): Map<VerseIndex, Verse> =
+        withContext(Dispatchers.IO) { storage.readVerses(translationShortName, verseIndexes) }
 
-    override suspend fun readBookIndicesWithVerses(translationShortName: String): Set<Int> = withContext(Dispatchers.IO) {
-        androidDatabase.translationDao.readBookIndicesWithVerses(translationShortName)
-    }
-
-    override suspend fun readVerses(translationShortName: String, bookIndex: Int,
-                                    chapterIndex: Int): List<Verse> = withContext(Dispatchers.IO) {
-        androidDatabase.translationDao.read(translationShortName, bookIndex, chapterIndex)
-    }
-
-    override suspend fun readVerses(translationShortName: String, parallelTranslations: List<String>,
-                                    bookIndex: Int, chapterIndex: Int): List<Verse> = withContext(Dispatchers.IO) {
-        androidDatabase.translationDao.read(translationShortName, parallelTranslations, bookIndex, chapterIndex)
-    }
-
-    override suspend fun readVerses(translationShortName: String, verseIndexes: List<VerseIndex>): Map<VerseIndex, Verse> = withContext(Dispatchers.IO) {
-        androidDatabase.translationDao.read(translationShortName, verseIndexes)
-    }
-
-    override suspend fun search(query: VerseSearchQuery): List<Verse> = withContext(Dispatchers.IO) { androidDatabase.translationDao.search(query) }
+    override suspend fun search(query: VerseSearchQuery): List<Verse> =
+        withContext(Dispatchers.IO) { storage.search(query) }
 }
