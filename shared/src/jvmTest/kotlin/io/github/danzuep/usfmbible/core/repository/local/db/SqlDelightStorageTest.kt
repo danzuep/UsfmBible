@@ -17,6 +17,7 @@
 package io.github.danzuep.usfmbible.core.repository.local.db
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import io.github.danzuep.usfmbible.core.Bible
 import io.github.danzuep.usfmbible.core.Bookmark
 import io.github.danzuep.usfmbible.core.Note
 import io.github.danzuep.usfmbible.core.TranslationInfo
