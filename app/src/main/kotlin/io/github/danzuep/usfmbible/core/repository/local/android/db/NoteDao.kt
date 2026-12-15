@@ -1,5 +1,4 @@
 /*
- * Copyright (C) 2023 Xizhi Zhu
  * Copyright (C) 2026 Daniel Collingwood
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -17,30 +16,7 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
-import android.content.ContentValues
-import android.database.Cursor
-import android.database.sqlite.SQLiteOpenHelper
 import io.github.danzuep.usfmbible.core.Note
-import io.github.danzuep.usfmbible.core.VerseIndex
+import io.github.danzuep.usfmbible.core.repository.local.LocalVerseAnnotationStorage
 
-class NoteDao(sqliteHelper: SQLiteOpenHelper) : VerseAnnotationDao<Note>(sqliteHelper, TABLE_NOTE) {
-    companion object {
-        private const val TABLE_NOTE = "note"
-        private const val COLUMN_NOTE = "note"
-    }
-
-    override fun buildQueryToSearchVerseAnnotations(query: String): Query = db.select(TABLE_NOTE) { withQuery(COLUMN_NOTE, query) }
-
-    override fun customColumnDefinitions(): List<String> = listOf("$COLUMN_NOTE TEXT NOT NULL")
-
-    override fun Cursor.toVerseAnnotation(verseIndex: VerseIndex, timestamp: Long): Note =
-            Note(verseIndex, getString(COLUMN_NOTE), timestamp)
-
-    override fun getCustomColumns(): Array<String> = arrayOf(COLUMN_NOTE)
-
-    override fun defaultVerseAnnotation(verseIndex: VerseIndex): Note = Note(verseIndex, "", -1L)
-
-    override fun ContentValues.putCustomColumnValues(verseAnnotation: Note) {
-        put(COLUMN_NOTE, verseAnnotation.note)
-    }
-}
+class NoteDao(storage: LocalVerseAnnotationStorage<Note>) : VerseAnnotationDao<Note>(storage)

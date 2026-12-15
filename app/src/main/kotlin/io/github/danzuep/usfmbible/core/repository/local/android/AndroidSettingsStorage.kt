@@ -22,43 +22,12 @@ import kotlinx.coroutines.withContext
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.repository.local.LocalSettingsStorage
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
-import io.github.danzuep.usfmbible.core.repository.local.android.db.MetadataDao
 
 class AndroidSettingsStorage(private val androidDatabase: AndroidDatabase) : LocalSettingsStorage {
-    override suspend fun readSettings(): Settings = withContext(Dispatchers.IO) {
-        val values = androidDatabase.metadataDao.read(listOf(
-                Pair(MetadataDao.KEY_SCREEN_ON, Settings.DEFAULT.keepScreenOn.toString()),
-                Pair(MetadataDao.KEY_NIGHT_MODE, Settings.DEFAULT.nightMode.toString()),
-                Pair(MetadataDao.KEY_FONT_SIZE_SCALE, Settings.DEFAULT.fontSizeScale.toString()),
-                Pair(MetadataDao.KEY_SIMPLE_READING_MODE_ON, Settings.DEFAULT.simpleReadingModeOn.toString()),
-                Pair(MetadataDao.KEY_SHOW_SEARCH_BUTTON, Settings.DEFAULT.showSearchButton.toString()),
-                Pair(MetadataDao.KEY_DEFAULT_HIGHLIGHT_COLOR, Settings.DEFAULT.defaultHighlightColor.toString()),
-                Pair(MetadataDao.KEY_RUBY_ON, Settings.DEFAULT.rubyOn.toString()),
-                Pair(MetadataDao.KEY_DATA_POLICY, Settings.DEFAULT.dataPolicy.toString()),
-        ))
-        return@withContext Settings(values.getValue(MetadataDao.KEY_SCREEN_ON).toBoolean(),
-                values.getValue(MetadataDao.KEY_NIGHT_MODE).toInt(),
-                values.getValue(MetadataDao.KEY_FONT_SIZE_SCALE).toFloat(),
-                values.getValue(MetadataDao.KEY_SIMPLE_READING_MODE_ON).toBoolean(),
-                values.getValue(MetadataDao.KEY_SHOW_SEARCH_BUTTON).toBoolean(),
-                values.getValue(MetadataDao.KEY_DEFAULT_HIGHLIGHT_COLOR).toInt(),
-                values.getValue(MetadataDao.KEY_RUBY_ON).toBoolean(),
-                values.getValue(MetadataDao.KEY_DATA_POLICY).toInt()
-        )
-    }
+    override suspend fun readSettings(): Settings =
+        withContext(Dispatchers.IO) { androidDatabase.storage.settings.readSettings() }
 
     override suspend fun saveSettings(settings: Settings) {
-        withContext(Dispatchers.IO) {
-            androidDatabase.metadataDao.save(listOf(
-                    Pair(MetadataDao.KEY_SCREEN_ON, settings.keepScreenOn.toString()),
-                    Pair(MetadataDao.KEY_NIGHT_MODE, settings.nightMode.toString()),
-                    Pair(MetadataDao.KEY_FONT_SIZE_SCALE, settings.fontSizeScale.toString()),
-                    Pair(MetadataDao.KEY_SIMPLE_READING_MODE_ON, settings.simpleReadingModeOn.toString()),
-                    Pair(MetadataDao.KEY_SHOW_SEARCH_BUTTON, settings.showSearchButton.toString()),
-                    Pair(MetadataDao.KEY_DEFAULT_HIGHLIGHT_COLOR, settings.defaultHighlightColor.toString()),
-                    Pair(MetadataDao.KEY_RUBY_ON, settings.rubyOn.toString()),
-                    Pair(MetadataDao.KEY_DATA_POLICY, settings.dataPolicy.toString()),
-            ))
-        }
+        withContext(Dispatchers.IO) { androidDatabase.storage.settings.saveSettings(settings) }
     }
 }

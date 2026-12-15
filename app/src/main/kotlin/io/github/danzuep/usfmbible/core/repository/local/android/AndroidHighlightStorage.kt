@@ -19,7 +19,6 @@ package io.github.danzuep.usfmbible.core.repository.local.android
 
 import io.github.danzuep.usfmbible.core.Highlight
 import io.github.danzuep.usfmbible.core.repository.local.android.db.AndroidDatabase
-import io.github.danzuep.usfmbible.core.repository.local.android.db.MetadataDao
 
 class AndroidHighlightStorage(androidDatabase: AndroidDatabase) : AndroidVerseAnnotationStorage<Highlight>(
-        androidDatabase.highlightDao, androidDatabase.metadataDao, MetadataDao.KEY_HIGHLIGHTS_SORT_ORDER)
+        androidDatabase.storage.highlights)

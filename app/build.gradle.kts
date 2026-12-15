@@ -146,6 +146,7 @@ android {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(Dependencies.sqlDelightAndroidDriver)
 
     implementation(Dependencies.Kotlin.coroutines)
     implementation(Dependencies.AndroidX.activity)

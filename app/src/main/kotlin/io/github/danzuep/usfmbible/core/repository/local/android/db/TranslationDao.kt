@@ -17,188 +17,44 @@
 
 package io.github.danzuep.usfmbible.core.repository.local.android.db
 
-import io.github.danzuep.usfmbible.core.stripStructure
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import androidx.annotation.WorkerThread
-import io.github.danzuep.usfmbible.core.Bible
+import kotlinx.coroutines.runBlocking
+import io.github.danzuep.usfmbible.core.TranslationInfo
 import io.github.danzuep.usfmbible.core.Verse
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.core.VerseSearchQuery
-import io.github.danzuep.usfmbible.core.containsWholeWord
-import io.github.danzuep.usfmbible.core.toKeywords
-import co.touchlab.kermit.Logger
-import kotlin.math.max
+import io.github.danzuep.usfmbible.core.repository.local.db.SqlDelightStorage
 
-class TranslationDao(sqliteHelper: SQLiteOpenHelper) {
-    companion object {
-        private const val COLUMN_BOOK_INDEX = "bookIndex"
-        private const val COLUMN_CHAPTER_INDEX = "chapterIndex"
-        private const val COLUMN_VERSE_INDEX = "verseIndex"
-        private const val COLUMN_TEXT = "text"
+/** Compatibility entry points backed by the common storage implementation. */
+class TranslationDao(private val storage: SqlDelightStorage) {
+    fun read(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse> =
+        runBlocking { storage.reading.readVerses(translationShortName, bookIndex, chapterIndex) }
 
-        private val TAG: String = TranslationDao::class.java.simpleName
+    fun readBookIndicesWithVerses(translationShortName: String): Set<Int> =
+        runBlocking { storage.reading.readBookIndicesWithVerses(translationShortName) }
 
-        /** A table name can't start with a digit (e.g. "63_1JN" from a file name), so those get a prefix; other names are unchanged so installed translations stay readable. */
-        internal fun tableName(translationShortName: String): String =
-            if (translationShortName.firstOrNull()?.isDigit() == true) "tr_$translationShortName" else translationShortName
+    fun read(
+        translationShortName: String,
+        parallelTranslations: List<String>,
+        bookIndex: Int,
+        chapterIndex: Int,
+    ): List<Verse> = runBlocking {
+        storage.reading.readVerses(translationShortName, parallelTranslations, bookIndex, chapterIndex)
     }
 
-    private val db by lazy { sqliteHelper.writableDatabase }
+    fun read(translationShortName: String, verseIndexes: List<VerseIndex>): Map<VerseIndex, Verse> =
+        runBlocking { storage.reading.readVerses(translationShortName, verseIndexes) }
 
-    @WorkerThread
-    fun read(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse> = db.withTransaction {
-        if (!hasTableAndLogIfNoTable(translationShortName)) return@withTransaction emptyList()
+    fun search(query: VerseSearchQuery): List<Verse> = runBlocking { storage.reading.search(query) }
 
-        select(tableName(translationShortName), COLUMN_TEXT) {
-            (COLUMN_BOOK_INDEX eq bookIndex) and (COLUMN_CHAPTER_INDEX eq chapterIndex)
-        }.orderBy(COLUMN_VERSE_INDEX).toListIndexed { index, row ->
-            Verse(VerseIndex(bookIndex, chapterIndex, index),
-                    Verse.Text(translationShortName, row.getString(COLUMN_TEXT)), emptyList())
-        }
+    fun save(translationShortName: String, verses: Map<Pair<Int, Int>, List<String>>) = runBlocking {
+        val translation = storage.translations.readTranslations().firstOrNull { it.shortName == translationShortName }
+            ?: TranslationInfo(translationShortName, translationShortName, "", 0L, downloaded = true)
+        storage.translations.saveTranslation(translation, emptyList(), emptyList(), verses)
     }
 
-    @WorkerThread
-    fun readBookIndicesWithVerses(translationShortName: String): Set<Int> = db.withTransaction {
-        if (!hasTableAndLogIfNoTable(translationShortName)) return@withTransaction emptySet()
-
-        select(tableName(translationShortName), COLUMN_BOOK_INDEX).toList { row -> row.getInt(COLUMN_BOOK_INDEX) }.toSet()
-    }
-
-    @WorkerThread
-    private fun SQLiteDatabase.hasTableAndLogIfNoTable(table: String): Boolean = hasTable(tableName(table))
-            .also { hasTable -> if (!hasTable) Logger.withTag(TAG).e { "Missing translation $table" } }
-
-    @WorkerThread
-    fun read(translationShortName: String, parallelTranslations: List<String>,
-             bookIndex: Int, chapterIndex: Int): List<Verse> = db.withTransaction {
-        if (!hasTableAndLogIfNoTable(translationShortName)) return emptyList()
-
-        val primaryTexts = readVerseTexts(translationShortName, bookIndex, chapterIndex)
-        var versesCount = primaryTexts.size
-        val parallelTexts = ArrayList<List<Verse.Text>>(parallelTranslations.size).apply {
-            val countVerses: (List<Verse.Text>) -> Unit = { versesCount = max(versesCount, it.size) }
-            parallelTranslations.forEach { add(readVerseTexts(it, bookIndex, chapterIndex).also(countVerses)) }
-        }
-
-        val verses = ArrayList<Verse>(versesCount)
-        for (verseIndex in 0 until versesCount) {
-            val primary = if (primaryTexts.size > verseIndex) primaryTexts[verseIndex] else Verse.Text(translationShortName, "")
-
-            val parallel = ArrayList<Verse.Text>(parallelTranslations.size)
-            for ((i, translation) in parallelTranslations.withIndex()) {
-                parallel.add(parallelTexts[i].let {
-                    return@let if (it.size > verseIndex) it[verseIndex] else Verse.Text(translation, "")
-                })
-            }
-
-            verses.add(Verse(VerseIndex(bookIndex, chapterIndex, verseIndex), primary, parallel))
-        }
-
-        return verses
-    }
-
-    @WorkerThread
-    private fun SQLiteDatabase.readVerseTexts(translation: String,
-                                              bookIndex: Int, chapterIndex: Int): List<Verse.Text> =
-            if (hasTableAndLogIfNoTable(translation)) {
-                select(tableName(translation), COLUMN_TEXT) {
-                    (COLUMN_BOOK_INDEX eq bookIndex) and (COLUMN_CHAPTER_INDEX eq chapterIndex)
-                }.orderBy(COLUMN_VERSE_INDEX).toList { Verse.Text(translation, it.getString(COLUMN_TEXT).stripStructure()) }
-            } else {
-                emptyList()
-            }
-
-    @WorkerThread
-    fun read(translationShortName: String, verseIndexes: List<VerseIndex>): Map<VerseIndex, Verse> = db.withTransaction {
-        if (!hasTableAndLogIfNoTable(translationShortName)) return@withTransaction emptyMap()
-
-        val verses = hashMapOf<VerseIndex, Verse>()
-        // Chunked to keep the expression tree of the OR chain shallow (SQLite allows a depth of 1000).
-        verseIndexes.chunked(333).forEach { chunkedVerseIndexes ->
-            select(tableName(translationShortName)) {
-                Where.anyOf(chunkedVerseIndexes.map { verseIndex ->
-                    (COLUMN_BOOK_INDEX eq verseIndex.bookIndex) and
-                            (COLUMN_CHAPTER_INDEX eq verseIndex.chapterIndex) and
-                            (COLUMN_VERSE_INDEX eq verseIndex.verseIndex)
-                })
-            }.forEach { row ->
-                val verseIndex = VerseIndex(row.getInt(COLUMN_BOOK_INDEX), row.getInt(COLUMN_CHAPTER_INDEX), row.getInt(COLUMN_VERSE_INDEX))
-                verses[verseIndex] = Verse(verseIndex, Verse.Text(translationShortName, row.getString(COLUMN_TEXT).stripStructure()), emptyList())
-            }
-        }
-        verses
-    }
-
-    @WorkerThread
-    fun search(query: VerseSearchQuery): List<Verse> = db.withTransaction {
-        if (query.keyword.isBlank()
-                || (!query.includeOldTestament && !query.includeNewTestament)
-                || !hasTableAndLogIfNoTable(query.translation)) {
-            return@withTransaction emptyList()
-        }
-
-        val keywords = query.keyword.toKeywords()
-        val bookRange = when {
-            query.includeOldTestament && !query.includeNewTestament -> "$COLUMN_BOOK_INDEX < ${Bible.OLD_TESTAMENT_COUNT} AND "
-            !query.includeOldTestament && query.includeNewTestament -> "$COLUMN_BOOK_INDEX >= ${Bible.OLD_TESTAMENT_COUNT} AND $COLUMN_BOOK_INDEX < ${Bible.CANON_BOOK_COUNT} AND "
-            else -> ""
-        }
-        val quotedTableName = "\"" + tableName(query.translation).replace("\"", "\"\"") + "\""
-        val sql = "SELECT $COLUMN_BOOK_INDEX, $COLUMN_CHAPTER_INDEX, $COLUMN_VERSE_INDEX, $COLUMN_TEXT FROM $quotedTableName WHERE $bookRange" +
-                keywords.joinToString(" AND ") { "$COLUMN_TEXT LIKE ?" } +
-                " ORDER BY $COLUMN_BOOK_INDEX, $COLUMN_CHAPTER_INDEX, $COLUMN_VERSE_INDEX"
-        val verses = ArrayList<Verse>()
-        // Rows are read one at a time and dropped as soon as they don't match, so only the matches are kept in memory.
-        db.rawQuery(sql, keywords.map { "%$it%" }.toTypedArray()).use { cursor ->
-            val bookColumn = cursor.getColumnIndexOrThrow(COLUMN_BOOK_INDEX)
-            val chapterColumn = cursor.getColumnIndexOrThrow(COLUMN_CHAPTER_INDEX)
-            val verseColumn = cursor.getColumnIndexOrThrow(COLUMN_VERSE_INDEX)
-            val textColumn = cursor.getColumnIndexOrThrow(COLUMN_TEXT)
-            while (verses.size <= query.limit && cursor.moveToNext()) {
-                // Headings and notes are stored with the text but not searchable, so each keyword must match the displayed text.
-                val text = cursor.getString(textColumn).stripStructure()
-                if (keywords.all { text.contains(it, ignoreCase = true) }
-                        && (!query.wholeWords || keywords.all { text.containsWholeWord(it) })) {
-                    verses.add(Verse(
-                            VerseIndex(cursor.getInt(bookColumn), cursor.getInt(chapterColumn), cursor.getInt(verseColumn)),
-                            Verse.Text(query.translation, text), emptyList()
-                    ))
-                }
-            }
-        }
-        verses
-    }
-
-    @WorkerThread
-    fun save(translationShortName: String, verses: Map<Pair<Int, Int>, List<String>>) = db.withTransaction {
-        if (hasTable(tableName(translationShortName))) {
-            Logger.withTag(TAG).e { "Translation $translationShortName already installed" }
-            remove(translationShortName)
-        }
-        createTable(tableName(translationShortName), "$COLUMN_BOOK_INDEX INTEGER NOT NULL, $COLUMN_CHAPTER_INDEX INTEGER NOT NULL, " +
-                "$COLUMN_VERSE_INDEX INTEGER NOT NULL, $COLUMN_TEXT TEXT NOT NULL, PRIMARY KEY($COLUMN_BOOK_INDEX, $COLUMN_CHAPTER_INDEX, $COLUMN_VERSE_INDEX)")
-
-        // One compiled statement is reused for every verse, which is much cheaper than building a new insert each time.
-        val quotedTableName = tableName(translationShortName).replace("\"", "\"\"")
-        db.compileStatement(
-            "INSERT OR REPLACE INTO \"$quotedTableName\" ($COLUMN_BOOK_INDEX, $COLUMN_CHAPTER_INDEX, $COLUMN_VERSE_INDEX, $COLUMN_TEXT) VALUES (?, ?, ?, ?)"
-        ).use { statement ->
-            verses.forEach { (index, verseList) ->
-                verseList.forEachIndexed { verseIndex, verse ->
-                    statement.clearBindings()
-                    statement.bindLong(1, index.first.toLong())
-                    statement.bindLong(2, index.second.toLong())
-                    statement.bindLong(3, verseIndex.toLong())
-                    statement.bindString(4, verse)
-                    statement.executeInsert()
-                }
-            }
-        }
-    }
-
-    @WorkerThread
-    fun remove(translationShortName: String) {
-        db.dropTable(tableName(translationShortName))
+    fun remove(translationShortName: String) = runBlocking {
+        val translation = storage.translations.readTranslations().firstOrNull { it.shortName == translationShortName }
+            ?: TranslationInfo(translationShortName, translationShortName, "", 0L, downloaded = false)
+        storage.translations.removeTranslation(translation)
     }
 }

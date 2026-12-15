@@ -63,7 +63,6 @@ class BundledDatabaseGenerator {
                         )
                     }
             }
-            androidDatabase.writableDatabase.disableWriteAheadLogging()
         } finally {
             androidDatabase.close()
         }

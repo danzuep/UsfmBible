@@ -16,6 +16,7 @@
 
 plugins {
     id(Dependencies.Kotlin.Multiplatform.plugin)
+    id("app.cash.sqldelight") version Versions.sqlDelight
     id("dev.mokkery") version Versions.mokkery
     id("com.android.kotlin.multiplatform.library")
 }
@@ -53,6 +54,7 @@ kotlin {
         commonMain.dependencies {
             implementation(Dependencies.Kotlin.coroutinesCore)
             implementation(Dependencies.kermit)
+            implementation(Dependencies.sqlDelightRuntime)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -64,6 +66,19 @@ kotlin {
         val jvmAndroidSources = "src/jvmAndroidMain/kotlin"
         jvmMain { kotlin.srcDir(jvmAndroidSources) }
         named("androidMain") { kotlin.srcDir(jvmAndroidSources) }
+        jvmMain.dependencies { implementation(Dependencies.sqlDelightSqliteDriver) }
+        named("androidMain") {
+            dependencies { implementation(Dependencies.sqlDelightAndroidDriver) }
+        }
+        iosMain.dependencies { implementation(Dependencies.sqlDelightNativeDriver) }
+    }
+}
+
+sqldelight {
+    databases {
+        create("BibleDatabase") {
+            packageName.set("io.github.danzuep.usfmbible.core.repository.local.db")
+        }
     }
 }
 
