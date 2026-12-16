@@ -114,9 +114,9 @@ internal class SqlDelightFts5Index(
         oldTestamentCount: Int,
         canonBookCount: Int,
     ): List<Verses> {
-        val keywordClauses = keywords.joinToString(" AND ") { "verses_fts.searchableText LIKE ?" }
+        val keywordClauses = keywords.joinToString(" AND ") { "verses_fts.rawText LIKE ?" }
         val sql = """
-            SELECT v.id, v.translationShortName, v.bookIndex, v.chapterIndex, v.verseIndex, v.rawText, v.searchableText
+            SELECT v.id, v.translationShortName, v.bookIndex, v.chapterIndex, v.verseIndex, v.rawText
             FROM verses_fts
             JOIN verses AS v ON v.id = verses_fts.rowid
             WHERE v.translationShortName = ?
@@ -136,7 +136,6 @@ internal class SqlDelightFts5Index(
                     cursor.getLong(3)!!,
                     cursor.getLong(4)!!,
                     cursor.getString(5)!!,
-                    cursor.getString(6)!!,
                 )
             }
             QueryResult.Value(rows)
@@ -155,28 +154,28 @@ internal class SqlDelightFts5Index(
     private fun createSchema() {
         driver.execute(
             null,
-            "CREATE VIRTUAL TABLE IF NOT EXISTS verses_fts USING fts5(searchableText, content='verses', content_rowid='id', tokenize='trigram')",
+            "CREATE VIRTUAL TABLE IF NOT EXISTS verses_fts USING fts5(rawText, content='verses', content_rowid='id', tokenize='trigram')",
             0,
         )
         driver.execute(
             null,
             """CREATE TRIGGER IF NOT EXISTS verses_fts_insert AFTER INSERT ON verses BEGIN
-                INSERT INTO verses_fts(rowid, searchableText) VALUES (new.id, new.searchableText);
+                INSERT INTO verses_fts(rowid, rawText) VALUES (new.id, new.rawText);
                 END""".trimIndent(),
             0,
         )
         driver.execute(
             null,
             """CREATE TRIGGER IF NOT EXISTS verses_fts_delete AFTER DELETE ON verses BEGIN
-                INSERT INTO verses_fts(verses_fts, rowid, searchableText) VALUES ('delete', old.id, old.searchableText);
+                INSERT INTO verses_fts(verses_fts, rowid, rawText) VALUES ('delete', old.id, old.rawText);
                 END""".trimIndent(),
             0,
         )
         driver.execute(
             null,
             """CREATE TRIGGER IF NOT EXISTS verses_fts_update AFTER UPDATE ON verses BEGIN
-                INSERT INTO verses_fts(verses_fts, rowid, searchableText) VALUES ('delete', old.id, old.searchableText);
-                INSERT INTO verses_fts(rowid, searchableText) VALUES (new.id, new.searchableText);
+                INSERT INTO verses_fts(verses_fts, rowid, rawText) VALUES ('delete', old.id, old.rawText);
+                INSERT INTO verses_fts(rowid, rawText) VALUES (new.id, new.rawText);
                 END""".trimIndent(),
             0,
         )

@@ -109,7 +109,7 @@ jobs:
           done
         } >> "$GITHUB_STEP_SUMMARY"
         # Fail if the plain APK exceeds the budget (MiB); raise it deliberately when the app grows.
-        max_mib=${APK_MAX_MIB:-3}
+        max_mib=${APK_MAX_MIB:-2}
         size=$(stat -c %s "$NAME.apk")
         if [ "$size" -gt $((max_mib * 1048576)) ]; then
           echo "::error::$NAME.apk is $size bytes, over the ${max_mib} MiB budget"

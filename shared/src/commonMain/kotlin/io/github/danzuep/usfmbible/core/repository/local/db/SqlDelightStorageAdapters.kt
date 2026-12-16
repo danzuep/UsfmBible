@@ -183,7 +183,7 @@ internal class SqlDelightReadingStorage(
         )
         val candidates = indexedCandidates ?: queries.selectVerseSearchCandidatesForTestaments(
                 translationShortName = query.translation,
-                searchableText = "%${keywords.first()}%",
+                rawText = "%${keywords.first()}%",
                 includeOldTestament = query.includeOldTestament,
                 oldTestamentCount = Bible.OLD_TESTAMENT_COUNT.toLong(),
                 includeNewTestament = query.includeNewTestament,
@@ -288,7 +288,6 @@ internal class SqlDelightTranslationStorage(
                         chapter.second.toLong(),
                         verseIndex.toLong(),
                         text,
-                        text.stripStructure(),
                     )
                 }
             }
