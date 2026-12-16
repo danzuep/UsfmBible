@@ -18,17 +18,19 @@
 package io.github.danzuep.usfmbible.ui
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
-import io.mockk.every
-import io.mockk.mockk
+import androidx.test.core.app.ApplicationProvider
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.Highlight
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -38,7 +40,11 @@ import kotlin.test.assertTrue
 class SpanTest : BaseUnitTest() {
     @Test
     fun `test createDrawableSpan with non-existing drawable`() {
-        val context = mockk<Context>().apply { every { getDrawable(any()) } returns null }
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(baseContext) {
+            override fun getDrawable(id: Int): Drawable? = null
+            override fun getDrawable(id: Int, theme: Resources.Theme?): Drawable? = null
+        }
         assertNull(createDrawableSpan(context, R.drawable.ic_bookmark))
     }
 

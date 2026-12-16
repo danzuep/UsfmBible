@@ -17,14 +17,15 @@
 
 package io.github.danzuep.usfmbible.core
 
-import io.github.danzuep.usfmbible.utils.VisibleForTesting
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import io.github.danzuep.usfmbible.core.repository.BibleReadingRepositoryOperations
 import io.github.danzuep.usfmbible.core.repository.DownloadedTranslationSource
-import co.touchlab.kermit.Logger
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
+import io.github.danzuep.usfmbible.utils.VisibleForTesting
 
 interface BibleReadingOperations {
     fun currentVerseIndex(): Flow<VerseIndex>
@@ -35,6 +36,7 @@ interface BibleReadingOperations {
     suspend fun readVerses(translationShortName: String, bookIndex: Int, chapterIndex: Int): List<Verse>
 }
 
+@OpenForMokkery
 class BibleReadingManager(
         private val bibleReadingRepository: BibleReadingRepositoryOperations,
         translationRepository: DownloadedTranslationSource,

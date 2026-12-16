@@ -17,21 +17,23 @@
 
 package io.github.danzuep.usfmbible.settings
 
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import io.github.danzuep.usfmbible.core.BackupManager
 import io.github.danzuep.usfmbible.core.DocumentReader
 import io.github.danzuep.usfmbible.core.DocumentWriter
 import io.github.danzuep.usfmbible.core.Highlight
-import io.github.danzuep.usfmbible.ui.PlatformUi
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.SettingsManager
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 import io.github.danzuep.usfmbible.infra.BaseViewModel
-import co.touchlab.kermit.Logger
+import io.github.danzuep.usfmbible.ui.PlatformUi
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
 
+@OpenForMokkery
 class SettingsViewModel(
     private val backupManager: BackupManager,
     private val settingsManager: SettingsManager,

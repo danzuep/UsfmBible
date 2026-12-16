@@ -17,37 +17,41 @@
 
 package io.github.danzuep.usfmbible.reading.toolbar
 
+import android.app.Application
 import android.widget.TextView
 import androidx.annotation.IdRes
 import androidx.appcompat.widget.Toolbar
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify
+import dev.mokkery.verify.VerifyMode.Companion.exactly
 import kotlinx.coroutines.flow.flowOf
+import org.junit.runner.RunWith
 import io.github.danzuep.usfmbible.Navigator
-import io.github.danzuep.usfmbible.Screen
 import io.github.danzuep.usfmbible.R
+import io.github.danzuep.usfmbible.Screen
 import io.github.danzuep.usfmbible.databinding.FragmentReadingToolbarBinding
 import io.github.danzuep.usfmbible.reading.ReadingActivity
 import io.github.danzuep.usfmbible.reading.chapter.ChapterSelectionViewModel
-import org.junit.runner.RunWith
 import io.github.danzuep.usfmbible.tests.BaseFragmentTest
 import io.github.danzuep.usfmbible.tests.MockContents
-import io.github.danzuep.usfmbible.tests.getProperty
 import io.github.danzuep.usfmbible.tests.TestContainer
-import android.app.Application
+import io.github.danzuep.usfmbible.tests.getProperty
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class ReadingToolbarFragmentTest : BaseFragmentTest() {
-    private val mockNavigator: Navigator = mockk()
+    private val mockNavigator: Navigator = mock()
 
-    val readingToolbarViewModel: ReadingToolbarViewModel = mockk(relaxed = true)
+    val readingToolbarViewModel: ReadingToolbarViewModel = mock(MockMode.autofill)
 
-    val chapterSelectionViewModel: ChapterSelectionViewModel = mockk(relaxed = true)
+    val chapterSelectionViewModel: ChapterSelectionViewModel = mock(MockMode.autofill)
 
     override fun createContainer(application: Application) = TestContainer(application, mockNavigator, readingToolbarViewModel, chapterSelectionViewModel)
 
@@ -69,7 +73,7 @@ class ReadingToolbarFragmentTest : BaseFragmentTest() {
             val viewBinding: FragmentReadingToolbarBinding = fragment.getProperty("viewBinding")
             val onMenuItemClickListener: Toolbar.OnMenuItemClickListener = (viewBinding.toolbar as Toolbar).getProperty("mOnMenuItemClickListener")
             assertTrue(onMenuItemClickListener.onMenuItemClick(viewBinding.toolbar.menu.findItem(menuItemId)))
-            verify(exactly = 1) { mockNavigator.navigate(screen, any()) }
+            verify(exactly(1)) { mockNavigator.navigate(screen, any()) }
         }
     }
 

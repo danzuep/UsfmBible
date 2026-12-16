@@ -19,7 +19,9 @@ package io.github.danzuep.usfmbible.core
 
 import kotlinx.coroutines.flow.Flow
 import io.github.danzuep.usfmbible.core.repository.TranslationRepository
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
 
+@OpenForMokkery
 class TranslationManager(private val translationRepository: TranslationRepository) {
     fun availableTranslations(): Flow<List<TranslationInfo>> = translationRepository.availableTranslations
 

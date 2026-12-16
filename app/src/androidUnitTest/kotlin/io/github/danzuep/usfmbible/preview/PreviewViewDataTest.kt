@@ -17,11 +17,14 @@
 
 package io.github.danzuep.usfmbible.preview
 
-import io.mockk.coEvery
-import io.mockk.every
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import io.github.danzuep.usfmbible.core.BibleReadingManager
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.SettingsManager
@@ -30,8 +33,6 @@ import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
 import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -41,19 +42,18 @@ import kotlin.test.assertTrue
 class PreviewViewDataTest : BaseUnitTest() {
     @Test
     fun `test loadPreview with invalid verseIndex`() = runTest {
-        assertFailsWith<IllegalArgumentException> { loadPreview(mockk(), mockk(), VerseIndex.INVALID, mockk()) }
+        assertFailsWith<IllegalArgumentException> { loadPreview(mock(), mock(), VerseIndex.INVALID) { emptyList() } }
     }
 
     @Test
     fun `test loadPreview`() = runTest {
-        val bibleReadingManager: BibleReadingManager = mockk()
+        val bibleReadingManager: BibleReadingManager = mock()
         every { bibleReadingManager.currentTranslation() } returns flowOf("", MockContents.kjvShortName)
-        coEvery { bibleReadingManager.readVerses("KJV", 0, 0) } returns MockContents.kjvVerses
-        coEvery { bibleReadingManager.readBookShortNames("KJV") } returns MockContents.kjvBookShortNames
-        val settingsManager: SettingsManager = mockk()
+        everySuspend { bibleReadingManager.readVerses("KJV", 0, 0) } returns MockContents.kjvVerses
+        everySuspend { bibleReadingManager.readBookShortNames("KJV") } returns MockContents.kjvBookShortNames
+        val settingsManager: SettingsManager = mock()
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
-        val converter: List<Verse>.() -> List<BaseItem> = mockk()
-        every { converter(any()) } returns listOf()
+        val converter: List<Verse>.() -> List<BaseItem> = { emptyList() }
 
         val actual = loadPreview(bibleReadingManager, settingsManager, VerseIndex(0, 0, 0), converter)
         assertEquals(Settings.DEFAULT, actual.settings)

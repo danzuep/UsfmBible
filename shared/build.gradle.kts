@@ -16,9 +16,14 @@
 
 plugins {
     id(Dependencies.Kotlin.Multiplatform.plugin)
+    id("org.jetbrains.kotlin.plugin.allopen") version Versions.Kotlin.core
     id("app.cash.sqldelight") version Versions.sqlDelight
     id("dev.mokkery") version Versions.mokkery
     id("com.android.kotlin.multiplatform.library")
+}
+
+allOpen {
+    annotation("io.github.danzuep.usfmbible.utils.OpenForMokkery")
 }
 
 kotlin {
@@ -78,6 +83,10 @@ sqldelight {
     databases {
         create("BibleDatabase") {
             packageName.set("io.github.danzuep.usfmbible.core.repository.local.db")
+            // Baseline snapshot of the v1 schema (1.db) used to verify that
+            // future .sqm migrations reconstruct the schema declared in Bible.sq.
+            schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
+            verifyMigrations.set(true)
         }
     }
 }

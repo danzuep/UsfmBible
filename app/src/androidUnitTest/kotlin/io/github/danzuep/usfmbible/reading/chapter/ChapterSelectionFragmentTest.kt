@@ -17,29 +17,31 @@
 
 package io.github.danzuep.usfmbible.reading.chapter
 
+import android.app.Application
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.mockk.every
-import io.mockk.mockk
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.mock
 import kotlinx.coroutines.flow.flowOf
+import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowDialog
 import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.Bible
 import io.github.danzuep.usfmbible.databinding.FragmentChapterSelectionBinding
 import io.github.danzuep.usfmbible.reading.ReadingActivity
 import io.github.danzuep.usfmbible.tests.BaseFragmentTest
 import io.github.danzuep.usfmbible.tests.MockContents
-import io.github.danzuep.usfmbible.tests.getProperty
-import org.junit.runner.RunWith
-import org.robolectric.shadows.ShadowDialog
 import io.github.danzuep.usfmbible.tests.TestContainer
-import android.app.Application
+import io.github.danzuep.usfmbible.tests.getProperty
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class ChapterSelectionFragmentTest : BaseFragmentTest() {
-    val viewModel: ChapterSelectionViewModel = mockk(relaxed = true)
+    val viewModel: ChapterSelectionViewModel = mock(MockMode.autofill)
 
     override fun createContainer(application: Application) = TestContainer(application, null, viewModel)
 

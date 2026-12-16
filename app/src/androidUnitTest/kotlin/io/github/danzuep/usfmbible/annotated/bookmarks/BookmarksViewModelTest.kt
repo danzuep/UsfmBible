@@ -18,8 +18,9 @@
 package io.github.danzuep.usfmbible.annotated.bookmarks
 
 import android.app.Application
-import io.mockk.every
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.mock
 import kotlinx.coroutines.flow.emptyFlow
 import io.github.danzuep.usfmbible.annotated.AnnotatedVerseItem
 import io.github.danzuep.usfmbible.core.BibleReadingManager
@@ -47,10 +48,10 @@ class BookmarksViewModelTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        bibleReadingManager = mockk<BibleReadingManager>().apply { every { currentTranslation() } returns emptyFlow() }
-        bookmarksManager = mockk<VerseAnnotationManager<Bookmark>>().apply { every { sortOrder() } returns emptyFlow() }
-        settingsManager = mockk<SettingsManager>().apply { every { settings() } returns emptyFlow() }
-        application = mockk()
+        bibleReadingManager = mock<BibleReadingManager>().apply { every { currentTranslation() } returns emptyFlow() }
+        bookmarksManager = mock<VerseAnnotationManager<Bookmark>>().apply { every { sortOrder() } returns emptyFlow() }
+        settingsManager = mock<SettingsManager>().apply { every { settings() } returns emptyFlow() }
+        application = mock()
         bookmarksViewModel = BookmarksViewModel(bibleReadingManager, bookmarksManager, settingsManager, testCoroutineDispatcherProvider, TestTimeProvider(), application)
     }
 

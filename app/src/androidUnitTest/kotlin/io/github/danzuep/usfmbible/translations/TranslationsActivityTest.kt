@@ -17,36 +17,40 @@
 
 package io.github.danzuep.usfmbible.translations
 
+import android.app.Application
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
-import io.mockk.clearMocks
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify
+import dev.mokkery.verify.VerifyMode.Companion.exactly
 import kotlinx.coroutines.flow.flowOf
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowDialog
 import io.github.danzuep.usfmbible.Navigator
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.databinding.ActivityTranslationsBinding
 import io.github.danzuep.usfmbible.tests.BaseActivityTest
 import io.github.danzuep.usfmbible.tests.MockContents
-import io.github.danzuep.usfmbible.tests.getProperty
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowDialog
 import io.github.danzuep.usfmbible.tests.TestContainer
-import android.app.Application
+import io.github.danzuep.usfmbible.tests.getProperty
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class TranslationsActivityTest : BaseActivityTest() {
-    private val mockNavigator: Navigator = mockk()
+    private val mockNavigator: Navigator = mock()
 
-    val viewModel: TranslationsViewModel = mockk(relaxed = true)
+    val viewModel: TranslationsViewModel = mock(MockMode.autofill)
 
     override fun createContainer(application: Application) = TestContainer(application, mockNavigator, viewModel)
 
@@ -57,16 +61,14 @@ class TranslationsActivityTest : BaseActivityTest() {
             val onViewEvent: (TranslationsAdapter.ViewEvent) -> Unit = adapter.getProperty("onViewEvent")
             onViewEvent(TranslationsAdapter.ViewEvent.SelectTranslation(MockContents.kjvDownloadedTranslationInfo))
 
-            verify(exactly = 1) { viewModel.selectTranslation(MockContents.kjvDownloadedTranslationInfo) }
+            verify(exactly(1)) { viewModel.selectTranslation(MockContents.kjvDownloadedTranslationInfo) }
         }
     }
 
     @Test
     fun `download links dialog displays selectable zip filenames`() {
         val links = listOf("https://example.org/grc_sbl-nt.zip")
-        every { viewModel.readDownloadLinks(any()) } answers {
-            firstArg<(List<String>) -> Unit>().invoke(links)
-        }
+        every { viewModel.readDownloadLinks(any()) } calls { (onLinks: (List<String>) -> Unit) -> onLinks(links) }
 
         withActivity<TranslationsActivity> { activity ->
             val method = TranslationsActivity::class.java.getDeclaredMethod("showDownloadLinksDialog")
@@ -88,7 +90,7 @@ class TranslationsActivityTest : BaseActivityTest() {
         every { mockNavigator.goBack() } returns Unit
 
         withActivity<TranslationsActivity> {
-            verify(exactly = 1) { mockNavigator.goBack() }
+            verify(exactly(1)) { mockNavigator.goBack() }
         }
     }
 
@@ -130,7 +132,7 @@ class TranslationsActivityTest : BaseActivityTest() {
 
             assertTrue(ShadowDialog.getLatestDialog().isShowing) // TODO test dialog content
 
-            verify(exactly = 1) { viewModel.markTranslationDownloadingStateAsIdle() }
+            verify(exactly(1)) { viewModel.markTranslationDownloadingStateAsIdle() }
         }
     }
 
@@ -154,7 +156,7 @@ class TranslationsActivityTest : BaseActivityTest() {
 
             assertTrue(ShadowDialog.getLatestDialog().isShowing) // TODO test dialog content
 
-            verify(exactly = 1) { viewModel.markTranslationRemovalStateAsIdle() }
+            verify(exactly(1)) { viewModel.markTranslationRemovalStateAsIdle() }
         }
     }
 }

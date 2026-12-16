@@ -19,20 +19,22 @@ package io.github.danzuep.usfmbible.annotated.bookmarks
 
 import android.app.Application
 import io.github.danzuep.usfmbible.R
-import io.github.danzuep.usfmbible.annotated.AnnotatedVerseItem
 import io.github.danzuep.usfmbible.annotated.AnnotatedVerseActivity
+import io.github.danzuep.usfmbible.annotated.AnnotatedVerseItem
 import io.github.danzuep.usfmbible.annotated.AnnotatedVerseViewModel
+import io.github.danzuep.usfmbible.container
 import io.github.danzuep.usfmbible.core.BibleReadingManager
 import io.github.danzuep.usfmbible.core.Bookmark
 import io.github.danzuep.usfmbible.core.Constants
 import io.github.danzuep.usfmbible.core.Settings
-import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 import io.github.danzuep.usfmbible.core.SettingsManager
 import io.github.danzuep.usfmbible.core.VerseAnnotationManager
+import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 import io.github.danzuep.usfmbible.core.provider.TimeProvider
 import io.github.danzuep.usfmbible.infra.viewModelOf
-import io.github.danzuep.usfmbible.container
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
 
+@OpenForMokkery
 class BookmarksViewModel(
     bibleReadingManager: BibleReadingManager,
     bookmarksManager: VerseAnnotationManager<Bookmark>,

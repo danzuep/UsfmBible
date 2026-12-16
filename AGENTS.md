@@ -5,7 +5,7 @@
 - `app/` is the Android UI module; `shared/` holds Android-free managers, repositories, parsing, and view models.
 - Keep platform APIs behind interfaces in `shared` and implement them in `AppContainer`. Dependencies are wired manually.
 - Source namespace and permanent Android application ID: `io.github.danzuep.usfmbible`.
-- Database schema changes require a new migration appended to `AndroidDatabase.MIGRATIONS`; never drop user data.
+- Database schema changes: `Bible.sq` always describes the latest schema; add `<oldVersion>.sqm` next to it (e.g. `1.sqm` migrates v1 to v2) transforming the previous schema, and never drop user data. `src/commonMain/sqldelight/databases/1.db` is the frozen v1 baseline — do not regenerate it; the `verifyCommonMainBibleDatabaseMigration` task (run by the Shared tests workflow) checks that migrations applied to it reproduce the schema in `Bible.sq`.
 - The app version comes from release tags, not `buildSrc/src/main/kotlin/Configurations.kt`. See `docs/RELEASING.md`.
 
 ## Tests and builds
@@ -21,7 +21,7 @@ Run local Gradle checks when the JDK 25 toolchain and Android SDK are available:
 ```
 
 Shared logic belongs in `shared/src/commonMain` with tests in `shared/src/commonTest`. Keep Android-specific behavior thin and cover it with focused instrumentation tests.
-Use Mokkery for common-test interface doubles and Turbine for Flow assertions; prefer fakes when the dependency is a concrete platform-independent class.
+Use Mokkery for test doubles of interfaces and of final classes marked `@OpenForMokkery` (managers/ViewModels are opened via the all-open plugin for this), and Turbine for Flow assertions; prefer fakes when the dependency is a concrete platform-independent class, and real Robolectric objects for Android framework types (Context, Resources, Views) where practical.
 App host tests live in `app/src/androidUnitTest` and run through Gradle's `test` source set; keep Robolectric confined to this host-test configuration for tests that directly exercise Android SDK classes. Tests that require real device behavior belong in `app/src/androidTest`.
 
 Use GitHub Actions if the local environment lacks the SDK or cannot resolve Android dependencies; do not spend time installing SDKs or configuring mirrors:

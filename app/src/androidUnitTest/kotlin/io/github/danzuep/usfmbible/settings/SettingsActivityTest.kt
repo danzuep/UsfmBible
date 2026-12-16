@@ -17,42 +17,45 @@
 
 package io.github.danzuep.usfmbible.settings
 
-import io.github.danzuep.usfmbible.core.Settings
 import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
-import io.mockk.Ordering
-import io.mockk.clearMocks
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
+import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verify.VerifyMode.Companion.order
+import kotlinx.coroutines.flow.flowOf
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import io.github.danzuep.usfmbible.Navigator
+import io.github.danzuep.usfmbible.R
+import io.github.danzuep.usfmbible.Screen
+import io.github.danzuep.usfmbible.core.Highlight
+import io.github.danzuep.usfmbible.core.Settings
+import io.github.danzuep.usfmbible.databinding.ActivitySettingsBinding
+import io.github.danzuep.usfmbible.databinding.InnerSettingButtonBinding
+import io.github.danzuep.usfmbible.settings.widgets.SettingButton
+import io.github.danzuep.usfmbible.tests.BaseActivityTest
+import io.github.danzuep.usfmbible.tests.TestContainer
+import io.github.danzuep.usfmbible.tests.getProperty
+import io.github.danzuep.usfmbible.tests.performClickPressed
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.flowOf
-import io.github.danzuep.usfmbible.R
-import io.github.danzuep.usfmbible.core.Highlight
-import io.github.danzuep.usfmbible.Navigator
-import io.github.danzuep.usfmbible.Screen
-import io.github.danzuep.usfmbible.databinding.ActivitySettingsBinding
-import io.github.danzuep.usfmbible.databinding.InnerSettingButtonBinding
-import io.github.danzuep.usfmbible.settings.widgets.SettingButton
-import io.github.danzuep.usfmbible.tests.BaseActivityTest
-import io.github.danzuep.usfmbible.tests.getProperty
-import io.github.danzuep.usfmbible.tests.performClickPressed
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
-import io.github.danzuep.usfmbible.tests.TestContainer
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsActivityTest : BaseActivityTest() {
-    private val mockNavigator: Navigator = mockk()
+    private val mockNavigator: Navigator = mock()
 
-    val viewModel: SettingsViewModel = mockk(relaxed = true)
+    val viewModel: SettingsViewModel = mock(MockMode.autofill)
 
     override fun createContainer(application: Application) = TestContainer(application, mockNavigator, viewModel)
 
@@ -70,7 +73,7 @@ class SettingsActivityTest : BaseActivityTest() {
             viewBinding.rate.performClick()
             viewBinding.website.performClick()
 
-            verify(ordering = Ordering.ORDERED) {
+            verify(order) {
                 viewModel.saveKeepScreenOn(true)
                 viewModel.saveShowSearchButton(true)
                 viewModel.selectFontSizeScale()
@@ -106,7 +109,7 @@ class SettingsActivityTest : BaseActivityTest() {
         every { mockNavigator.navigate(Screen.RATE_ME, any()) } returns Unit
 
         withActivity<SettingsActivity> { activity ->
-            verify(exactly = 1) { mockNavigator.navigate(Screen.RATE_ME, any()) }
+            verify(exactly(1)) { mockNavigator.navigate(Screen.RATE_ME, any()) }
         }
     }
 
@@ -116,7 +119,7 @@ class SettingsActivityTest : BaseActivityTest() {
         every { mockNavigator.navigate(Screen.WEBSITE, any()) } returns Unit
 
         withActivity<SettingsActivity> { activity ->
-            verify(exactly = 1) { mockNavigator.navigate(Screen.WEBSITE, any()) }
+            verify(exactly(1)) { mockNavigator.navigate(Screen.WEBSITE, any()) }
         }
     }
 
@@ -179,7 +182,7 @@ class SettingsActivityTest : BaseActivityTest() {
             assertEquals(activity.getString(R.string.settings_text_night_mode_off), viewBinding.nightMode.getProperty<SettingButton, InnerSettingButtonBinding>("viewBinding").description.text)
             assertEquals(activity.getString(R.string.text_highlight_color_none), viewBinding.defaultHighlightColor.getProperty<SettingButton, InnerSettingButtonBinding>("viewBinding").description.text)
             assertEquals("app_version", viewBinding.version.getProperty<SettingButton, InnerSettingButtonBinding>("viewBinding").description.text)
-            verify(exactly = 1) { viewModel.markBackupStateAsIdle() }
+            verify(exactly(1)) { viewModel.markBackupStateAsIdle() }
         }
     }
 
@@ -213,7 +216,7 @@ class SettingsActivityTest : BaseActivityTest() {
             assertEquals(activity.getString(R.string.settings_text_night_mode_off), viewBinding.nightMode.getProperty<SettingButton, InnerSettingButtonBinding>("viewBinding").description.text)
             assertEquals(activity.getString(R.string.text_highlight_color_none), viewBinding.defaultHighlightColor.getProperty<SettingButton, InnerSettingButtonBinding>("viewBinding").description.text)
             assertEquals("app_version", viewBinding.version.getProperty<SettingButton, InnerSettingButtonBinding>("viewBinding").description.text)
-            verify(exactly = 1) { viewModel.markRestoreStateAsIdle() }
+            verify(exactly(1)) { viewModel.markRestoreStateAsIdle() }
         }
     }
 }

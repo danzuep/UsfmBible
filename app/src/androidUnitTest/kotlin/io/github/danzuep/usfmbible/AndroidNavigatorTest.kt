@@ -23,12 +23,12 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
-import io.mockk.mockk
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import dev.mokkery.MockMode
+import dev.mokkery.mock
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import io.github.danzuep.usfmbible.annotated.bookmarks.BookmarksActivity
-import io.github.danzuep.usfmbible.timeline.TimelineActivity
 import io.github.danzuep.usfmbible.annotated.highlights.HighlightsActivity
 import io.github.danzuep.usfmbible.annotated.notes.NotesActivity
 import io.github.danzuep.usfmbible.progress.ReadingProgressActivity
@@ -38,20 +38,21 @@ import io.github.danzuep.usfmbible.reading.toolbar.ReadingToolbarViewModel
 import io.github.danzuep.usfmbible.search.SearchActivity
 import io.github.danzuep.usfmbible.settings.SettingsActivity
 import io.github.danzuep.usfmbible.tests.BaseActivityTest
+import io.github.danzuep.usfmbible.tests.TestContainer
+import io.github.danzuep.usfmbible.timeline.TimelineActivity
 import io.github.danzuep.usfmbible.translations.TranslationUpdatesActivity
 import io.github.danzuep.usfmbible.translations.TranslationsActivity
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
-import io.github.danzuep.usfmbible.tests.TestContainer
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 @RunWith(RobolectricTestRunner::class)
 class AndroidNavigatorTest : BaseActivityTest() {
     private lateinit var navigator: AndroidNavigator
 
-    val readingToolbarViewModel: ReadingToolbarViewModel = mockk(relaxed = true)
+    val readingToolbarViewModel: ReadingToolbarViewModel = mock(MockMode.autofill)
 
-    val chapterSelectionViewModel: ChapterSelectionViewModel = mockk(relaxed = true)
+    val chapterSelectionViewModel: ChapterSelectionViewModel = mock(MockMode.autofill)
 
     override fun createContainer(application: Application) = TestContainer(application, null, readingToolbarViewModel, chapterSelectionViewModel)
 

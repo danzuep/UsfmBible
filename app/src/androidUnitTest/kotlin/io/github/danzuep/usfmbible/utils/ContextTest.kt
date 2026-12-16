@@ -22,14 +22,15 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import androidx.core.content.IntentCompat
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.spyk
-import io.github.danzuep.usfmbible.tests.BaseUnitTest
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.test.Test
+import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
@@ -42,7 +43,7 @@ class ContextTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        packageManager = mockk()
+        packageManager = mock()
 
         resolveInfoList = ArrayList<ResolveInfo>().apply {
             repeat(10) { i ->
@@ -51,10 +52,10 @@ class ContextTest : BaseUnitTest() {
                     packageName = "packageName$i"
                 }
 
-                val resolveInfo = spyk(ResolveInfo()).apply {
+                val resolveInfo = ResolveInfo().apply {
                     this.activityInfo = activityInfo
-                    every { iconResource } returns 0
-                    every { loadLabel(packageManager) } returns ""
+                    iconResource = 0
+                    nonLocalizedLabel = ""
                 }
                 add(resolveInfo)
             }
