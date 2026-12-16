@@ -17,7 +17,7 @@
 
 package io.github.danzuep.usfmbible.core
 
-import io.github.danzuep.usfmbible.utils.VisibleForTesting
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -25,13 +25,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import io.github.danzuep.usfmbible.core.provider.TimeProvider
 import io.github.danzuep.usfmbible.core.repository.ReadingProgressRepositoryOperations
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
+import io.github.danzuep.usfmbible.utils.VisibleForTesting
 import io.github.danzuep.usfmbible.utils.filterIsValid
-import co.touchlab.kermit.Logger
 
 interface ReadingProgressOperations {
     suspend fun read(): ReadingProgress
 }
 
+@OpenForMokkery
 class ReadingProgressManager(
         private val bibleReadingManager: BibleReadingOperations,
         private val readingProgressRepository: ReadingProgressRepositoryOperations,

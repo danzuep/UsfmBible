@@ -17,12 +17,13 @@
 
 package io.github.danzuep.usfmbible.core
 
-import io.github.danzuep.usfmbible.utils.VisibleForTesting
 import kotlinx.coroutines.*
 import io.github.danzuep.usfmbible.core.repository.ReadingProgressRepositoryOperations
 import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepositoryOperations
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
 import io.github.danzuep.usfmbible.utils.mergeSort
 
+@OpenForMokkery
 class BackupManager(private val serializer: Serializer,
                     private val bookmarkRepository: VerseAnnotationRepositoryOperations<Bookmark>,
                     private val highlightRepository: VerseAnnotationRepositoryOperations<Highlight>,

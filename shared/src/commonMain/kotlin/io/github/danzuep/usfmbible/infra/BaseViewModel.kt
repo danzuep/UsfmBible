@@ -40,13 +40,13 @@ abstract class BaseViewModel<ViewAction, ViewState>(initialViewState: ViewState)
     private val viewAction: MutableSharedFlow<ViewAction> = MutableSharedFlow()
     private val viewState: MutableStateFlow<ViewState> = MutableStateFlow(initialViewState)
 
-    fun viewAction(): Flow<ViewAction> = viewAction
+    open fun viewAction(): Flow<ViewAction> = viewAction
 
     fun emitViewAction(action: ViewAction) {
         viewModelScope.launch { viewAction.emit(action) }
     }
 
-    fun viewState(): Flow<ViewState> = viewState
+    open fun viewState(): Flow<ViewState> = viewState
 
     protected fun updateViewState(block: (currentViewState: ViewState) -> ViewState?) {
         viewState.update { block(it) ?: it }

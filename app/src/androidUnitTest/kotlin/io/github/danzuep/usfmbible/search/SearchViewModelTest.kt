@@ -17,26 +17,30 @@
 
 package io.github.danzuep.usfmbible.search
 
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
+import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.test.runTest
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import io.github.danzuep.usfmbible.core.*
+import io.github.danzuep.usfmbible.preview.PreviewItem
+import io.github.danzuep.usfmbible.preview.textForDisplay
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
 import io.github.danzuep.usfmbible.ui.StringKey
 import io.github.danzuep.usfmbible.ui.StringResolver
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import kotlin.test.*
-import io.github.danzuep.usfmbible.preview.PreviewItem
-import io.github.danzuep.usfmbible.preview.textForDisplay
 
 @RunWith(RobolectricTestRunner::class)
 @Suppress("UNCHECKED_CAST")
@@ -53,19 +57,19 @@ class SearchViewModelTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        bibleReadingManager = mockk<BibleReadingManager>().apply {
+        bibleReadingManager = mock<BibleReadingManager>().apply {
             every { currentTranslation() } returns flowOf(MockContents.kjvShortName)
-            coEvery { readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
-            coEvery { readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
-            coEvery { readVerses(MockContents.kjvShortName, any()) } returns emptyMap()
+            everySuspend { readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+            everySuspend { readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+            everySuspend { readVerses(MockContents.kjvShortName, any()) } returns emptyMap()
         }
-        searchManager = mockk<SearchManager>().apply {
+        searchManager = mock<SearchManager>().apply {
             every { configuration() } returns flowOf(SearchConfiguration(
                 includeOldTestament = true, includeNewTestament = true, includeBookmarks = true, includeHighlights = true, includeNotes = true
             ))
-            coEvery { search(any()) } returns SearchResult(emptyList(), emptyList(), emptyList(), emptyList())
+            everySuspend { search(any()) } returns SearchResult(emptyList(), emptyList(), emptyList(), emptyList())
         }
-        settingsManager = mockk<SettingsManager>().apply {
+        settingsManager = mock<SettingsManager>().apply {
             every { settings() } returns flowOf(Settings.DEFAULT)
         }
         strings = StringResolver { key -> when (key) {
@@ -74,7 +78,7 @@ class SearchViewModelTest : BaseUnitTest() {
             StringKey.SearchNotes -> "Notes"
             else -> error("Unexpected string key: $key")
         } }
-        searchHistory = mockk(relaxed = true)
+        searchHistory = mock<SearchHistory>(MockMode.autofill)
 
         searchViewModel = SearchViewModel(
             bibleReadingManager, searchManager, settingsManager, testCoroutineDispatcherProvider, strings, searchHistory
@@ -83,7 +87,7 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test includeOldTestament(), with exception`() = runTest {
-        coEvery { searchManager.configuration() } throws RuntimeException("random exception")
+        every { searchManager.configuration() } throws RuntimeException("random exception")
 
         searchViewModel.includeOldTestament(false)
         assertEquals(
@@ -163,7 +167,7 @@ class SearchViewModelTest : BaseUnitTest() {
             ),
             searchViewModel.viewState().first()
         )
-        verify(exactly = 1) { searchManager.saveConfiguration(any()) }
+        verifySuspend(exactly(1)) { searchManager.saveConfiguration(any()) }
     }
 
     @Test
@@ -192,7 +196,7 @@ class SearchViewModelTest : BaseUnitTest() {
             ),
             searchViewModel.viewState().first()
         )
-        verify(exactly = 1) { searchManager.saveConfiguration(any()) }
+        verifySuspend(exactly(1)) { searchManager.saveConfiguration(any()) }
     }
 
     @Test
@@ -221,7 +225,7 @@ class SearchViewModelTest : BaseUnitTest() {
             ),
             searchViewModel.viewState().first()
         )
-        verify(exactly = 1) { searchManager.saveConfiguration(any()) }
+        verifySuspend(exactly(1)) { searchManager.saveConfiguration(any()) }
     }
 
     @Test
@@ -250,7 +254,7 @@ class SearchViewModelTest : BaseUnitTest() {
             ),
             searchViewModel.viewState().first()
         )
-        verify(exactly = 1) { searchManager.saveConfiguration(any()) }
+        verifySuspend(exactly(1)) { searchManager.saveConfiguration(any()) }
     }
 
     @Test
@@ -279,7 +283,7 @@ class SearchViewModelTest : BaseUnitTest() {
             ),
             searchViewModel.viewState().first()
         )
-        verify(exactly = 1) { searchManager.saveConfiguration(any()) }
+        verifySuspend(exactly(1)) { searchManager.saveConfiguration(any()) }
     }
 
     @Test
@@ -308,10 +312,10 @@ class SearchViewModelTest : BaseUnitTest() {
     fun `test instant search waits until typing stops`() = runTest {
         searchViewModel.search("query", instanceSearch = true)
         delay(200L)
-        coVerify(exactly = 0) { searchManager.search(any()) }
+        verifySuspend(exactly(0)) { searchManager.search(any()) }
 
         delay(400L)
-        coVerify(exactly = 1) { searchManager.search("query") }
+        verifySuspend(exactly(1)) { searchManager.search("query") }
     }
 
     @Test
@@ -386,8 +390,8 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test search(), called multiple times`() = runTest {
-        coEvery { searchManager.search("not used") } returns SearchResult(listOf(MockContents.kjvVerses[1]), emptyList(), emptyList(), emptyList())
-        coEvery { searchManager.search("query") } returns SearchResult(listOf(MockContents.kjvVerses[0]), emptyList(), emptyList(), emptyList())
+        everySuspend { searchManager.search("not used") } returns SearchResult(listOf(MockContents.kjvVerses[1]), emptyList(), emptyList(), emptyList())
+        everySuspend { searchManager.search("query") } returns SearchResult(listOf(MockContents.kjvVerses[0]), emptyList(), emptyList(), emptyList())
 
         searchViewModel.search("invalid", instanceSearch = true)
         delay(1000L)
@@ -490,7 +494,7 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test search(), with verses only`() = runTest {
-        coEvery { searchManager.search("query") } returns SearchResult(
+        everySuspend { searchManager.search("query") } returns SearchResult(
             listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2], MockContents.kjvExtraVerses[0], MockContents.kjvExtraVerses[1]),
             emptyList(),
             emptyList(),
@@ -552,7 +556,7 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test search(), with verses and bookmarks`() = runTest {
-        coEvery { searchManager.search("query") } returns SearchResult(
+        everySuspend { searchManager.search("query") } returns SearchResult(
             listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2]),
             listOf(Pair(Bookmark(VerseIndex(0, 0, 0), 12345L), MockContents.kjvVerses[0])),
             emptyList(),
@@ -606,7 +610,7 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test search(), with verses and highlights`() = runTest {
-        coEvery { searchManager.search("query") } returns SearchResult(
+        everySuspend { searchManager.search("query") } returns SearchResult(
             listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2]),
             emptyList(),
             listOf(Pair(Highlight(VerseIndex(0, 0, 0), Highlight.COLOR_PINK, 12345L), MockContents.kjvVerses[0])),
@@ -660,7 +664,7 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test search(), with verses and notes`() = runTest {
-        coEvery { searchManager.search("query") } returns SearchResult(
+        everySuspend { searchManager.search("query") } returns SearchResult(
             listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2]),
             emptyList(),
             emptyList(),
@@ -714,7 +718,7 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test search(), with verses, bookmarks, highlights, and notes`() = runTest {
-        coEvery { searchManager.search("query") } returns SearchResult(
+        everySuspend { searchManager.search("query") } returns SearchResult(
             listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[2]),
             listOf(Pair(Bookmark(VerseIndex(0, 0, 0), 12345L), MockContents.kjvVerses[0])),
             listOf(Pair(Highlight(VerseIndex(0, 0, 0), Highlight.COLOR_PINK, 12345L), MockContents.kjvVerses[0])),
@@ -786,7 +790,7 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test openVerse() with exception`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } throws RuntimeException("random exception")
+        everySuspend { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } throws RuntimeException("random exception")
 
         searchViewModel.openVerse(VerseIndex(0, 0, 0))
 
@@ -809,7 +813,7 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test openVerse()`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } returns Unit
+        everySuspend { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } returns Unit
 
         val viewAction = async(Dispatchers.Unconfined) { searchViewModel.viewAction().first() }
 
@@ -836,7 +840,7 @@ class SearchViewModelTest : BaseUnitTest() {
     @Test
     fun `test selecting a verse saves the active query to history`() = runTest {
         val verseIndex = VerseIndex(18, 97, 8)
-        coEvery { bibleReadingManager.saveCurrentVerseIndex(verseIndex) } returns Unit
+        everySuspend { bibleReadingManager.saveCurrentVerseIndex(verseIndex) } returns Unit
         searchViewModel.search("Psalms 98:9", instanceSearch = true)
 
         searchViewModel.openVerse(verseIndex)
@@ -867,11 +871,11 @@ class SearchViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test loadPreview()`() = runTest {
-        coEvery { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
-        coEvery {
+        every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
+        everySuspend {
             bibleReadingManager.readVerses(MockContents.kjvShortName, 0, 0)
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[1], MockContents.kjvVerses[2])
-        coEvery { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
 
         searchViewModel.loadPreview(VerseIndex(0, 0, 1))

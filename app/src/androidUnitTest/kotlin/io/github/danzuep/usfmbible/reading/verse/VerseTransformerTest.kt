@@ -17,15 +17,16 @@
 
 package io.github.danzuep.usfmbible.reading.verse
 
-import io.mockk.mockk
+import android.content.Context
+import dev.mokkery.mock
 import io.github.danzuep.usfmbible.core.*
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
+import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import io.github.danzuep.usfmbible.ui.recyclerview.BaseItem
 import kotlin.test.assertTrue
 
 class VerseTransformerTest : BaseUnitTest() {
@@ -35,7 +36,7 @@ class VerseTransformerTest : BaseUnitTest() {
 
     @Test
     fun `test toParagraphItems without structure is one paragraph`() {
-        val items = listOf(verse(0, "In"), verse(1, "the"), verse(2, "beginning")).toParagraphItems(mockk(), emptyList(), emptyList(), emptyList()).paragraphs()
+        val items = listOf(verse(0, "In"), verse(1, "the"), verse(2, "beginning")).toParagraphItems(mock<Context>(), emptyList(), emptyList(), emptyList()).paragraphs()
         assertEquals(1, items.size)
         assertNull(items[0].heading)
         assertEquals(listOf("In", "the", "beginning"), items[0].segments.map { it.text })
@@ -48,7 +49,7 @@ class VerseTransformerTest : BaseUnitTest() {
                 Verse(VerseIndex(0, 7, 0), Verse.Text("T", "One"), emptyList()),
                 Verse(VerseIndex(0, 7, 1), Verse.Text("T", "Two"), emptyList())
         )
-        val segments = verses.toParagraphItems(mockk(), emptyList(), emptyList(), emptyList()).paragraphs().single().segments
+        val segments = verses.toParagraphItems(mock<Context>(), emptyList(), emptyList(), emptyList()).paragraphs().single().segments
         assertEquals(8, segments[0].chapterNumber)
         assertNull(segments[1].chapterNumber)
     }
@@ -60,7 +61,7 @@ class VerseTransformerTest : BaseUnitTest() {
                 verse(1, "Two ${PARAGRAPH}Three"),
                 verse(2, "${PARAGRAPH}Four")
         )
-        val items = verses.toParagraphItems(mockk(), emptyList(), emptyList(), emptyList()).paragraphs()
+        val items = verses.toParagraphItems(mock<Context>(), emptyList(), emptyList(), emptyList()).paragraphs()
         assertEquals(3, items.size)
         assertEquals("Creation", items[0].heading)
         assertEquals(listOf("One", "Two"), items[0].segments.map { it.text })
@@ -73,7 +74,7 @@ class VerseTransformerTest : BaseUnitTest() {
     @Test
     fun `test toParagraphItems only the last part of a split verse ends the verse`() {
         val items = listOf(verse(0, "One ${PARAGRAPH}Two"), verse(1, "Three"))
-                .toParagraphItems(mockk(), emptyList(), emptyList(), emptyList()).paragraphs()
+                .toParagraphItems(mock<Context>(), emptyList(), emptyList(), emptyList()).paragraphs()
         assertEquals(listOf(false), items[0].segments.map { it.endsVerse })
         assertEquals(listOf(true, true), items[1].segments.map { it.endsVerse })
     }
@@ -81,7 +82,7 @@ class VerseTransformerTest : BaseUnitTest() {
     @Test
     fun `test toParagraphItems with a heading in the middle of a verse`() {
         val items = listOf(verse(0, "In the beginning${HEADING}Creation${HEADING}${PARAGRAPH}God made"))
-                .toParagraphItems(mockk(), emptyList(), emptyList(), emptyList()).paragraphs()
+                .toParagraphItems(mock<Context>(), emptyList(), emptyList(), emptyList()).paragraphs()
         assertEquals(2, items.size)
         assertNull(items[0].heading)
         assertEquals(listOf("In the beginning"), items[0].segments.map { it.text })
@@ -92,7 +93,7 @@ class VerseTransformerTest : BaseUnitTest() {
     @Test
     fun `test toParagraphItems keeps a heading of a verse without text`() {
         val items = listOf(verse(0, "${HEADING}Title${HEADING}"), verse(1, "${PARAGRAPH}Text"))
-                .toParagraphItems(mockk(), emptyList(), emptyList(), emptyList()).paragraphs()
+                .toParagraphItems(mock<Context>(), emptyList(), emptyList(), emptyList()).paragraphs()
         assertEquals(1, items.size)
         assertEquals("Title", items[0].heading)
         assertEquals(listOf("Text"), items[0].segments.map { it.text })
@@ -102,21 +103,21 @@ class VerseTransformerTest : BaseUnitTest() {
     @Test
     fun `test toParagraphItems leaves notes out of the text`() {
         val items = listOf(verse(0, "In${NOTE_MARK}fa note${NOTE_MARK} the beginning"), verse(1, "God${NOTE_MARK}x1:1 ref${NOTE_MARK}"))
-                .toParagraphItems(mockk(), emptyList(), emptyList(), emptyList()).paragraphs()
+                .toParagraphItems(mock<Context>(), emptyList(), emptyList(), emptyList()).paragraphs()
         assertEquals(listOf("In the beginning", "God"), items.single().segments.map { it.text })
     }
 
     @Test
     fun `test toParagraphItems with bridged verses`() {
         val items = listOf(verse(0, "One"), verse(1, "Two"), verse(2, ""), verse(3, "Four"))
-                .toParagraphItems(mockk(), emptyList(), emptyList(), emptyList()).paragraphs()
+                .toParagraphItems(mock<Context>(), emptyList(), emptyList(), emptyList()).paragraphs()
         assertEquals(listOf("1", "2-3", "4"), items.single().segments.map { it.label })
     }
 
     @Test
     fun `test toParagraphItems with poetry`() {
         val items = listOf(verse(0, "${PARAGRAPH}\nLine one"), verse(1, "\n\u2003Line two"))
-                .toParagraphItems(mockk(), emptyList(), emptyList(), emptyList()).paragraphs()
+                .toParagraphItems(mock<Context>(), emptyList(), emptyList(), emptyList()).paragraphs()
         assertEquals(listOf("Line one", "\n\u2003Line two"), items.single().segments.map { it.text })
     }
 

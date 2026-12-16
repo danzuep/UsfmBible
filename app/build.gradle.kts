@@ -22,6 +22,17 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("androidx.baselineprofile")
+    id("org.jetbrains.kotlin.plugin.allopen") version Versions.Kotlin.core
+    id("dev.mokkery") version Versions.mokkery
+}
+
+allOpen {
+    annotation("io.github.danzuep.usfmbible.utils.OpenForMokkery")
+}
+
+mokkery {
+    ignoreFinalMembers.set(true)
+    ignoreInlineMembers.set(true)
 }
 
 // Launcher label: -PappName, else "USFM Bible".
@@ -174,7 +185,7 @@ dependencies {
     testImplementation(Dependencies.Kotlin.reflect)
     testImplementation(Dependencies.AndroidX.Test.core)
     testImplementation(Dependencies.AndroidX.Test.junit)
-    testImplementation(Dependencies.mockk)
+    testImplementation(Dependencies.mokkery)
     testImplementation(Dependencies.robolectric)
     debugImplementation(Dependencies.AndroidX.Fragment.test)
 

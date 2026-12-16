@@ -17,6 +17,7 @@
 
 package io.github.danzuep.usfmbible.progress
 
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import io.github.danzuep.usfmbible.core.Bible
@@ -28,9 +29,10 @@ import io.github.danzuep.usfmbible.core.SettingsOperations
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 import io.github.danzuep.usfmbible.infra.BaseViewModel
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
 import io.github.danzuep.usfmbible.utils.firstNotEmpty
-import co.touchlab.kermit.Logger
 
+@OpenForMokkery
 class ReadingProgressViewModel(
     private val bibleReadingManager: BibleReadingOperations,
     private val readingProgressManager: ReadingProgressOperations,

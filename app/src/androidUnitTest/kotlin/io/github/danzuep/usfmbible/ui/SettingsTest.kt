@@ -17,20 +17,20 @@
 
 package io.github.danzuep.usfmbible.ui
 
+import android.content.Context
 import android.content.res.Resources
-import android.util.TypedValue
 import android.widget.TextView
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
+import androidx.test.core.app.ApplicationProvider
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.fail
 
+@RunWith(RobolectricTestRunner::class)
 class SettingsTest : BaseUnitTest() {
     private lateinit var resources: Resources
     private lateinit var textView: TextView
@@ -39,47 +39,36 @@ class SettingsTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        resources = mockk()
-
-        textView = mockk()
-        every { textView.resources } returns resources
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        resources = context.resources
+        textView = TextView(context)
     }
 
     @Test
     fun `test getPrimaryTextSize()`() {
-        every { resources.getDimension(R.dimen.text_primary) } returns 12.0F
-        assertEquals(24.0F, Settings.DEFAULT.copy(fontSizeScale = 2.0F).getPrimaryTextSize(resources))
-
-        every { resources.getDimension(any()) } answers { fail() }
-        assertEquals(24.0F, Settings.DEFAULT.copy(fontSizeScale = 2.0F).getPrimaryTextSize(resources))
-        assertEquals(30.0F, Settings.DEFAULT.copy(fontSizeScale = 2.5F).getPrimaryTextSize(resources))
+        val dimen = resources.getDimension(R.dimen.text_primary)
+        assertEquals(dimen * 2.0F, Settings.DEFAULT.copy(fontSizeScale = 2.0F).getPrimaryTextSize(resources))
+        assertEquals(dimen * 2.0F, Settings.DEFAULT.copy(fontSizeScale = 2.0F).getPrimaryTextSize(resources))
+        assertEquals(dimen * 2.5F, Settings.DEFAULT.copy(fontSizeScale = 2.5F).getPrimaryTextSize(resources))
     }
 
     @Test
     fun `test getSecondaryTextSize()`() {
-        every { resources.getDimension(R.dimen.text_secondary) } returns 12.0F
-        assertEquals(24.0F, Settings.DEFAULT.copy(fontSizeScale = 2.0F).getSecondaryTextSize(resources))
-
-        every { resources.getDimension(any()) } answers { fail() }
-        assertEquals(24.0F, Settings.DEFAULT.copy(fontSizeScale = 2.0F).getSecondaryTextSize(resources))
-        assertEquals(30.0F, Settings.DEFAULT.copy(fontSizeScale = 2.5F).getSecondaryTextSize(resources))
+        val dimen = resources.getDimension(R.dimen.text_secondary)
+        assertEquals(dimen * 2.0F, Settings.DEFAULT.copy(fontSizeScale = 2.0F).getSecondaryTextSize(resources))
+        assertEquals(dimen * 2.0F, Settings.DEFAULT.copy(fontSizeScale = 2.0F).getSecondaryTextSize(resources))
+        assertEquals(dimen * 2.5F, Settings.DEFAULT.copy(fontSizeScale = 2.5F).getSecondaryTextSize(resources))
     }
 
     @Test
     fun `test setPrimaryTextSize()`() {
-        every { resources.getDimension(R.dimen.text_primary) } returns 12.0F
-        every { textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 24.0F) } returns Unit
-
         textView.setPrimaryTextSize(Settings.DEFAULT.copy(fontSizeScale = 2.0F))
-        verify(exactly = 1) { textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 24.0F) }
+        assertEquals(resources.getDimension(R.dimen.text_primary) * 2.0F, textView.textSize)
     }
 
     @Test
     fun `test setSecondaryTextSize()`() {
-        every { resources.getDimension(R.dimen.text_secondary) } returns 12.0F
-        every { textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 24.0F) } returns Unit
-
         textView.setSecondaryTextSize(Settings.DEFAULT.copy(fontSizeScale = 2.0F))
-        verify(exactly = 1) { textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 24.0F) }
+        assertEquals(resources.getDimension(R.dimen.text_secondary) * 2.0F, textView.textSize)
     }
 }

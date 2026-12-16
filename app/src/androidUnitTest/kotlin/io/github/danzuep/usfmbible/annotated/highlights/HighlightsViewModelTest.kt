@@ -18,8 +18,9 @@
 package io.github.danzuep.usfmbible.annotated.highlights
 
 import android.app.Application
-import io.mockk.every
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.mock
 import kotlinx.coroutines.flow.emptyFlow
 import io.github.danzuep.usfmbible.annotated.AnnotatedVerseItem
 import io.github.danzuep.usfmbible.core.BibleReadingManager
@@ -47,10 +48,10 @@ class HighlightsViewModelTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        bibleReadingManager = mockk<BibleReadingManager>().apply { every { currentTranslation() } returns emptyFlow() }
-        highlightsManager = mockk<VerseAnnotationManager<Highlight>>().apply { every { sortOrder() } returns emptyFlow() }
-        settingsManager = mockk<SettingsManager>().apply { every { settings() } returns emptyFlow() }
-        application = mockk()
+        bibleReadingManager = mock<BibleReadingManager>().apply { every { currentTranslation() } returns emptyFlow() }
+        highlightsManager = mock<VerseAnnotationManager<Highlight>>().apply { every { sortOrder() } returns emptyFlow() }
+        settingsManager = mock<SettingsManager>().apply { every { settings() } returns emptyFlow() }
+        application = mock()
         highlightsViewModel = HighlightsViewModel(bibleReadingManager, highlightsManager, settingsManager, testCoroutineDispatcherProvider, TestTimeProvider(), application)
     }
 
