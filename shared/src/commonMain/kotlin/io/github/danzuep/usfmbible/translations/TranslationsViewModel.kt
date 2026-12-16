@@ -17,38 +17,40 @@
 
 package io.github.danzuep.usfmbible.translations
 
-import io.github.danzuep.usfmbible.core.repository.remote.UsfmMetadata
-import io.github.danzuep.usfmbible.core.repository.remote.cleanShortName
-import io.github.danzuep.usfmbible.core.repository.remote.parseUsfmMetadata
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import io.github.danzuep.usfmbible.core.DocumentReader
-import io.github.danzuep.usfmbible.ui.StringKey
-import io.github.danzuep.usfmbible.ui.StringResolver
+import kotlinx.coroutines.withContext
 import io.github.danzuep.usfmbible.core.BibleReadingManager
+import io.github.danzuep.usfmbible.core.DocumentReader
+import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.SettingsManager
 import io.github.danzuep.usfmbible.core.TranslationInfo
 import io.github.danzuep.usfmbible.core.TranslationManager
 import io.github.danzuep.usfmbible.core.containsAnyKeyword
-import io.github.danzuep.usfmbible.core.repository.remote.TranslationTableRow
-import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalogFormat
+import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalog
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalogFormat
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationTableRow
+import io.github.danzuep.usfmbible.core.repository.remote.UsfmMetadata
+import io.github.danzuep.usfmbible.core.repository.remote.cleanShortName
+import io.github.danzuep.usfmbible.core.repository.remote.parseUsfmMetadata
 import io.github.danzuep.usfmbible.core.toKeywords
+import io.github.danzuep.usfmbible.infra.BaseViewModel
+import io.github.danzuep.usfmbible.ui.StringKey
+import io.github.danzuep.usfmbible.ui.StringResolver
 import io.github.danzuep.usfmbible.ui.TranslationInfoComparator
 import io.github.danzuep.usfmbible.ui.languageDisplayName
 import io.github.danzuep.usfmbible.ui.languageDisplayNameWithNative
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onCompletion
-import kotlinx.coroutines.flow.onEach
-import io.github.danzuep.usfmbible.core.Settings
-import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
-import io.github.danzuep.usfmbible.infra.BaseViewModel
-import co.touchlab.kermit.Logger
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
 
+@OpenForMokkery
 class TranslationsViewModel(
     private val bibleReadingManager: BibleReadingManager,
     private val translationManager: TranslationManager,
@@ -105,8 +107,8 @@ class TranslationsViewModel(
 
     private var loadedDownloadedTranslations: List<TranslationInfo> = emptyList()
     private var loadedAvailableTranslations: List<TranslationInfo> = emptyList()
-    var keywordFilter: String = ""
-        private set
+    private var keywordFilterValue: String = ""
+    val keywordFilter: String get() = keywordFilterValue
     private var pendingDownloadShortName: String? = null
 
     private val translationRows: Map<String, TranslationTableRow> by lazy {
@@ -171,7 +173,7 @@ class TranslationsViewModel(
     }
 
     fun applyFilter(keyword: String) {
-        keywordFilter = keyword.trim()
+        keywordFilterValue = keyword.trim()
         viewModelScope.launch(coroutineDispatcherProvider.default) {
             val settings = settingsManager.settings().first()
             val currentTranslation = bibleReadingManager.currentTranslation().first()

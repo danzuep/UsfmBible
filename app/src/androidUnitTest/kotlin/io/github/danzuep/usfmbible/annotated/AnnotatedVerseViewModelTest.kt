@@ -18,11 +18,14 @@
 package io.github.danzuep.usfmbible.annotated
 
 import android.app.Application
-
 import android.text.format.DateUtils
-import io.mockk.coEvery
-import io.mockk.every
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.emptyFlow
@@ -32,17 +35,16 @@ import kotlinx.coroutines.test.runTest
 import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.BibleReadingManager
 import io.github.danzuep.usfmbible.core.Constants
-import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.SettingsManager
 import io.github.danzuep.usfmbible.core.VerseAnnotation
 import io.github.danzuep.usfmbible.core.VerseAnnotationManager
 import io.github.danzuep.usfmbible.core.VerseIndex
+import io.github.danzuep.usfmbible.core.provider.CoroutineDispatcherProvider
 import io.github.danzuep.usfmbible.core.provider.TimeProvider
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
 import io.github.danzuep.usfmbible.tests.TestTimeProvider
-import java.util.Calendar
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,10 +86,10 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        bibleReadingManager = mockk<BibleReadingManager>().apply { every { currentTranslation() } returns emptyFlow() }
-        verseAnnotationManager = mockk<VerseAnnotationManager<TestVerseAnnotation>>().apply { every { sortOrder() } returns emptyFlow() }
-        settingsManager = mockk<SettingsManager>().apply { every { settings() } returns emptyFlow() }
-        application = mockk<Application>().apply {
+        bibleReadingManager = mock<BibleReadingManager>().apply { every { currentTranslation() } returns emptyFlow() }
+        verseAnnotationManager = mock<VerseAnnotationManager<TestVerseAnnotation>>().apply { every { sortOrder() } returns emptyFlow() }
+        settingsManager = mock<SettingsManager>().apply { every { settings() } returns emptyFlow() }
+        application = mock<Application>().apply {
             every { getString(R.string.text_no_bookmarks) } returns "NO ANNOTATED VERSES"
         }
 
@@ -106,7 +108,7 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
         every { bibleReadingManager.currentTranslation() } returns flowOf("", MockContents.kjvShortName)
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
         every { verseAnnotationManager.sortOrder() } returns flowOf(Constants.SORT_BY_BOOK)
-        coEvery { verseAnnotationManager.read(Constants.SORT_BY_BOOK) } throws RuntimeException("random error")
+        everySuspend { verseAnnotationManager.read(Constants.SORT_BY_BOOK) } throws RuntimeException("random error")
 
         annotatedVerseViewModel = TestAnnotatedVerseViewModel(
             bibleReadingManager = bibleReadingManager,
@@ -155,12 +157,12 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
     @Test
     fun `test loadAnnotatedVerses(), called in constructor, with empty result`() = runTest {
         every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
-        coEvery { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
-        coEvery { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
-        coEvery { bibleReadingManager.readVerses(MockContents.kjvShortName, emptyList()) } returns emptyMap()
+        everySuspend { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+        everySuspend { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend { bibleReadingManager.readVerses(MockContents.kjvShortName, emptyList()) } returns emptyMap()
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
         every { verseAnnotationManager.sortOrder() } returns flowOf(Constants.SORT_BY_DATE)
-        coEvery { verseAnnotationManager.read(Constants.SORT_BY_DATE) } returns emptyList()
+        everySuspend { verseAnnotationManager.read(Constants.SORT_BY_DATE) } returns emptyList()
 
         annotatedVerseViewModel = TestAnnotatedVerseViewModel(
             bibleReadingManager = bibleReadingManager,
@@ -201,9 +203,9 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
     @Test
     fun `test loadAnnotatedVerses(), sort by book`() = runTest {
         every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
-        coEvery { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
-        coEvery { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
-        coEvery {
+        everySuspend { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+        everySuspend { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend {
             bibleReadingManager.readVerses(
                 MockContents.kjvShortName,
                 listOf(
@@ -222,7 +224,7 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
         )
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
         every { verseAnnotationManager.sortOrder() } returns flowOf(Constants.SORT_BY_BOOK)
-        coEvery { verseAnnotationManager.read(Constants.SORT_BY_BOOK) } returns listOf(
+        everySuspend { verseAnnotationManager.read(Constants.SORT_BY_BOOK) } returns listOf(
             TestVerseAnnotation(VerseIndex(0, 0, 0), 1L),
             TestVerseAnnotation(VerseIndex(0, 0, 1), 1L),
             TestVerseAnnotation(VerseIndex(0, 0, 2), 1L),
@@ -254,9 +256,9 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
     @Test
     fun `test loadAnnotatedVerses(), called in constructor, sort by date`() = runTest {
         every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
-        coEvery { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
-        coEvery { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
-        coEvery {
+        everySuspend { bibleReadingManager.readBookNames(MockContents.kjvShortName) } returns MockContents.kjvBookNames
+        everySuspend { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend {
             bibleReadingManager.readVerses(
                 MockContents.kjvShortName,
                 listOf(
@@ -274,7 +276,7 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
         )
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
         every { verseAnnotationManager.sortOrder() } returns flowOf(Constants.SORT_BY_DATE)
-        coEvery { verseAnnotationManager.read(Constants.SORT_BY_DATE) } returns listOf(
+        everySuspend { verseAnnotationManager.read(Constants.SORT_BY_DATE) } returns listOf(
             TestVerseAnnotation(VerseIndex(0, 0, 0), 4L + DateUtils.DAY_IN_MILLIS * 367), // 1971-1-3
             TestVerseAnnotation(VerseIndex(0, 0, 1), 3L + DateUtils.DAY_IN_MILLIS * 2), // 1970-1-3
             TestVerseAnnotation(VerseIndex(0, 9, 9), 2L), // 1970-1-2
@@ -314,7 +316,7 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test saveSortOrder() with exception`() = runTest {
-        coEvery { verseAnnotationManager.saveSortOrder(Constants.SORT_BY_DATE) } throws RuntimeException("random exception")
+        everySuspend { verseAnnotationManager.saveSortOrder(Constants.SORT_BY_DATE) } throws RuntimeException("random exception")
 
         annotatedVerseViewModel.saveSortOrder(Constants.SORT_BY_DATE)
 
@@ -332,7 +334,7 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test saveSortOrder()`() = runTest {
-        coEvery { verseAnnotationManager.saveSortOrder(Constants.SORT_BY_DATE) } returns Unit
+        everySuspend { verseAnnotationManager.saveSortOrder(Constants.SORT_BY_DATE) } returns Unit
 
         annotatedVerseViewModel.markErrorAsShown(AnnotatedVerseViewModel.ViewState.Error.AnnotatedVersesLoadingError)
         annotatedVerseViewModel.saveSortOrder(Constants.SORT_BY_DATE)
@@ -351,7 +353,7 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test openVerse() with exception`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } throws RuntimeException("random exception")
+        everySuspend { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } throws RuntimeException("random exception")
 
         annotatedVerseViewModel.openVerse(VerseIndex(0, 0, 0))
 
@@ -369,7 +371,7 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test openVerse()`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } returns Unit
+        everySuspend { bibleReadingManager.saveCurrentVerseIndex(VerseIndex(0, 0, 0)) } returns Unit
 
         val viewAction = async(Dispatchers.Unconfined) { annotatedVerseViewModel.viewAction().first() }
 
@@ -407,11 +409,11 @@ class AnnotatedVerseViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test loadPreview()`() = runTest {
-        coEvery { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
-        coEvery {
+        every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
+        everySuspend {
             bibleReadingManager.readVerses(MockContents.kjvShortName, 0, 0)
         } returns listOf(MockContents.kjvVerses[0], MockContents.kjvVerses[1], MockContents.kjvVerses[2])
-        coEvery { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
 
         annotatedVerseViewModel.markErrorAsShown(AnnotatedVerseViewModel.ViewState.Error.AnnotatedVersesLoadingError)

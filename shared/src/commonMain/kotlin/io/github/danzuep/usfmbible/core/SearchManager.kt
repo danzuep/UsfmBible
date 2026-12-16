@@ -25,12 +25,9 @@ import kotlinx.coroutines.withContext
 import io.github.danzuep.usfmbible.core.repository.BibleReadingRepositoryOperations
 import io.github.danzuep.usfmbible.core.repository.VerseAnnotationRepositoryOperations
 import io.github.danzuep.usfmbible.core.repository.remote.BOOK_CODES
-import io.github.danzuep.usfmbible.utils.firstNotEmpty
-import io.github.danzuep.usfmbible.utils.composeUnicode
-import io.github.danzuep.usfmbible.utils.isWordCharacterAt
-import io.github.danzuep.usfmbible.utils.isWordCharacterBefore
-import io.github.danzuep.usfmbible.utils.lowercaseForUser
+import io.github.danzuep.usfmbible.utils.*
 
+@OpenForMokkery
 class SearchManager(
         private val bibleReadingRepository: BibleReadingRepositoryOperations,
         private val bookmarkRepository: VerseAnnotationRepositoryOperations<Bookmark>,

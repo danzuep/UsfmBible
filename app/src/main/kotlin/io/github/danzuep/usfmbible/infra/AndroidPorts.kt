@@ -2,20 +2,21 @@ package io.github.danzuep.usfmbible.infra
 
 import android.app.Application
 import android.net.Uri
-import io.github.danzuep.usfmbible.R
 import androidx.appcompat.app.AppCompatDelegate
+import java.io.File
+import io.github.danzuep.usfmbible.R
 import io.github.danzuep.usfmbible.core.DocumentReader
 import io.github.danzuep.usfmbible.core.DocumentWriter
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.ui.PlatformUi
+import io.github.danzuep.usfmbible.ui.StringKey
+import io.github.danzuep.usfmbible.ui.StringResolver
 import io.github.danzuep.usfmbible.ui.TextSizes
 import io.github.danzuep.usfmbible.ui.getPrimaryTextSize
 import io.github.danzuep.usfmbible.ui.getSecondaryTextSize
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
 import io.github.danzuep.usfmbible.utils.appVersionName
-import java.io.File
 import kotlin.math.roundToInt
-import io.github.danzuep.usfmbible.ui.StringKey
-import io.github.danzuep.usfmbible.ui.StringResolver
 
 class AndroidStringResolver(private val application: Application) : StringResolver {
     override fun get(key: StringKey): String = application.getString(
@@ -34,6 +35,7 @@ class AndroidStringResolver(private val application: Application) : StringResolv
     )
 }
 
+@OpenForMokkery
 class AndroidDocumentReader(private val application: Application) : DocumentReader, DocumentWriter {
     override fun readBytes(ref: String, limit: Int): ByteArray {
         val uri = Uri.parse(ref)
@@ -51,6 +53,7 @@ class AndroidDocumentReader(private val application: Application) : DocumentRead
     }
 }
 
+@OpenForMokkery
 class AndroidPlatformUi(private val application: Application) : PlatformUi {
     override val appVersion: String get() = runCatching { application.appVersionName }.getOrDefault("")
 

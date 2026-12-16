@@ -18,13 +18,14 @@
 package io.github.danzuep.usfmbible.reading.toolbar
 
 import android.app.Application
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -35,6 +36,9 @@ import io.github.danzuep.usfmbible.core.TranslationManager
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class ReadingToolbarViewModelTest : BaseUnitTest() {
     private lateinit var bibleReadingManager: BibleReadingManager
@@ -47,15 +51,15 @@ class ReadingToolbarViewModelTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        bibleReadingManager = mockk<BibleReadingManager>().apply {
+        bibleReadingManager = mock<BibleReadingManager>().apply {
             every { currentTranslation() } returns emptyFlow()
             every { currentVerseIndex() } returns emptyFlow()
             every { parallelTranslations() } returns emptyFlow()
         }
-        translationManager = mockk<TranslationManager>().apply {
+        translationManager = mock<TranslationManager>().apply {
             every { downloadedTranslations() } returns emptyFlow()
         }
-        application = mockk<Application>().apply {
+        application = mock<Application>().apply {
             every { getString(R.string.app_name) } returns "Bible"
         }
 
@@ -66,7 +70,7 @@ class ReadingToolbarViewModelTest : BaseUnitTest() {
     fun `test ViewState_title, called in constructor`() = runTest {
         every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.kjvShortName)
         every { bibleReadingManager.currentVerseIndex() } returns flowOf(VerseIndex(1, 2, 3))
-        coEvery { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
+        everySuspend { bibleReadingManager.readBookShortNames(MockContents.kjvShortName) } returns MockContents.kjvBookShortNames
 
         readingToolbarViewModel = ReadingToolbarViewModel(bibleReadingManager, translationManager, application)
 
@@ -127,7 +131,7 @@ class ReadingToolbarViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test requestParallelTranslation(), with exception`() = runTest {
-        coEvery { bibleReadingManager.requestParallelTranslation(any()) } throws RuntimeException("random exception")
+        everySuspend { bibleReadingManager.requestParallelTranslation(any()) } throws RuntimeException("random exception")
 
         readingToolbarViewModel.requestParallelTranslation(MockContents.kjvShortName)
 
@@ -163,7 +167,7 @@ class ReadingToolbarViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test requestParallelTranslation()`() = runTest {
-        coEvery { bibleReadingManager.requestParallelTranslation(any()) } returns Unit
+        everySuspend { bibleReadingManager.requestParallelTranslation(any()) } returns Unit
 
         readingToolbarViewModel.requestParallelTranslation(MockContents.kjvShortName)
 
@@ -179,7 +183,7 @@ class ReadingToolbarViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test removeParallelTranslation(), with exception`() = runTest {
-        coEvery { bibleReadingManager.removeParallelTranslation(any()) } throws RuntimeException("random exception")
+        everySuspend { bibleReadingManager.removeParallelTranslation(any()) } throws RuntimeException("random exception")
 
         readingToolbarViewModel.removeParallelTranslation(MockContents.kjvShortName)
 
@@ -216,11 +220,11 @@ class ReadingToolbarViewModelTest : BaseUnitTest() {
     @Test
     fun `test removeParallelTranslation()`() = runTest {
         every { bibleReadingManager.currentTranslation() } returns flowOf(MockContents.cuvShortName)
-        coEvery { bibleReadingManager.removeParallelTranslation(any()) } returns Unit
+        everySuspend { bibleReadingManager.removeParallelTranslation(any()) } returns Unit
 
         readingToolbarViewModel.removeParallelTranslation(MockContents.kjvShortName)
 
-        coVerify(exactly = 1) { bibleReadingManager.removeParallelTranslation(MockContents.kjvShortName) }
+        verifySuspend(exactly(1)) { bibleReadingManager.removeParallelTranslation(MockContents.kjvShortName) }
         assertEquals(
             ReadingToolbarViewModel.ViewState(
                 title = application.getString(R.string.app_name),
@@ -233,7 +237,7 @@ class ReadingToolbarViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test selectTranslation(), with exception`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentTranslation(any()) } throws RuntimeException("random exception")
+        everySuspend { bibleReadingManager.saveCurrentTranslation(any()) } throws RuntimeException("random exception")
 
         readingToolbarViewModel.selectTranslation(MockContents.kjvShortName)
 
@@ -269,8 +273,8 @@ class ReadingToolbarViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test selectTranslation(), failed to remove selected from parallel`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentTranslation(any()) } returns Unit
-        coEvery { bibleReadingManager.removeParallelTranslation(any()) } throws RuntimeException("random exception")
+        everySuspend { bibleReadingManager.saveCurrentTranslation(any()) } returns Unit
+        everySuspend { bibleReadingManager.removeParallelTranslation(any()) } throws RuntimeException("random exception")
 
         readingToolbarViewModel.selectTranslation(MockContents.kjvShortName)
 
@@ -286,8 +290,8 @@ class ReadingToolbarViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test selectTranslation()`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentTranslation(any()) } returns Unit
-        coEvery { bibleReadingManager.removeParallelTranslation(any()) } returns Unit
+        everySuspend { bibleReadingManager.saveCurrentTranslation(any()) } returns Unit
+        everySuspend { bibleReadingManager.removeParallelTranslation(any()) } returns Unit
 
         readingToolbarViewModel.selectTranslation(MockContents.kjvShortName)
 

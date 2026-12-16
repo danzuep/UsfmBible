@@ -17,6 +17,7 @@
 
 package io.github.danzuep.usfmbible.search
 
+import android.app.Application
 import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Intent
@@ -24,21 +25,23 @@ import androidx.core.view.isVisible
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import io.mockk.clearMocks
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertContentEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.matcher.capture.Capture
+import dev.mokkery.matcher.capture.capture
+import dev.mokkery.mock
+import dev.mokkery.verify
+import dev.mokkery.verify.VerifyMode.Companion.exactly
 import kotlinx.coroutines.flow.flowOf
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowDialog
 import io.github.danzuep.usfmbible.Navigator
-import io.github.danzuep.usfmbible.Screen
 import io.github.danzuep.usfmbible.R
+import io.github.danzuep.usfmbible.Screen
 import io.github.danzuep.usfmbible.core.SearchConfiguration
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.VerseIndex
@@ -48,18 +51,20 @@ import io.github.danzuep.usfmbible.preview.PreviewItem
 import io.github.danzuep.usfmbible.reading.ReadingActivity
 import io.github.danzuep.usfmbible.tests.BaseActivityTest
 import io.github.danzuep.usfmbible.tests.MockContents
-import io.github.danzuep.usfmbible.tests.getProperty
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowDialog
 import io.github.danzuep.usfmbible.tests.TestContainer
-import android.app.Application
+import io.github.danzuep.usfmbible.tests.getProperty
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class SearchActivityTest : BaseActivityTest() {
-    private val mockNavigator: Navigator = mockk()
+    private val mockNavigator: Navigator = mock()
 
-    val viewModel: SearchViewModel = mockk(relaxed = true)
+    val viewModel: SearchViewModel = mock(MockMode.autofill)
 
     override fun createContainer(application: Application) = TestContainer(application, mockNavigator, viewModel)
 
@@ -70,7 +75,7 @@ class SearchActivityTest : BaseActivityTest() {
             val onViewEvent: (SearchAdapter.ViewEvent) -> Unit = adapter.getProperty("onViewEvent")
             onViewEvent(SearchAdapter.ViewEvent.OpenVerse(VerseIndex(1, 2, 3)))
 
-            verify(exactly = 1) { viewModel.openVerse(VerseIndex(1, 2, 3)) }
+            verify(exactly(1)) { viewModel.openVerse(VerseIndex(1, 2, 3)) }
         }
     }
 
@@ -81,20 +86,27 @@ class SearchActivityTest : BaseActivityTest() {
             val onViewEvent: (SearchAdapter.ViewEvent) -> Unit = adapter.getProperty("onViewEvent")
             onViewEvent(SearchAdapter.ViewEvent.ShowPreview(VerseIndex(1, 2, 3)))
 
-            verify(exactly = 1) { viewModel.loadPreview(VerseIndex(1, 2, 3)) }
+            verify(exactly(1)) { viewModel.loadPreview(VerseIndex(1, 2, 3)) }
         }
     }
 
     @Test
     fun `test ACTION_SEARCH intent searches once without submitting again`() {
         val launchIntent = Intent.makeMainActivity(ComponentName(ApplicationProvider.getApplicationContext(), SearchActivity::class.java))
+        var searchCount = 0
+        var searchedQuery: String? = null
+        every { viewModel.search(any(), any()) } calls { (query: String, _: Boolean) ->
+            searchCount++
+            searchedQuery = query
+            Unit
+        }
         ActivityScenario.launch<SearchActivity>(launchIntent).use { scenario ->
             scenario.onActivity { activity ->
-                clearMocks(viewModel, answers = false)
                 InstrumentationRegistry.getInstrumentation()
                     .callActivityOnNewIntent(activity, Intent(Intent.ACTION_SEARCH).putExtra(SearchManager.QUERY, " jhn1 "))
 
-                verify(exactly = 1) { viewModel.search("jhn1", false) }
+                assertEquals(1, searchCount)
+                assertEquals("jhn1", searchedQuery)
                 val searchView = activity.getProperty<SearchActivity, ActivitySearchBinding>("viewBinding")
                     .toolbar.searchView
                 assertEquals("jhn1", searchView.query.toString())
@@ -105,17 +117,17 @@ class SearchActivityTest : BaseActivityTest() {
     @Test
     fun `test onViewActionEmitted(), OpenReadingScreen`() {
         val verseIndex = VerseIndex(18, 97, 8)
-        val extras = slot<Map<String, Any?>>()
+        val extras = Capture.slot<Map<String, Any?>>()
         every { viewModel.viewAction() } returns flowOf(SearchViewModel.ViewAction.OpenReadingScreen(verseIndex))
         every { mockNavigator.navigate(Screen.READING, capture(extras)) } returns Unit
 
         withActivity<SearchActivity> { activity ->
-            verify(exactly = 1) { mockNavigator.navigate(Screen.READING, any()) }
+            verify(exactly(1)) { mockNavigator.navigate(Screen.READING, any()) }
             assertContentEquals(
                 intArrayOf(verseIndex.bookIndex, verseIndex.chapterIndex, verseIndex.verseIndex),
-                extras.captured[ReadingActivity.KEY_OPEN_VERSE] as IntArray,
+                extras.get()[ReadingActivity.KEY_OPEN_VERSE] as IntArray,
             )
-            assertEquals(true, extras.captured[ReadingActivity.KEY_SELECT_VERSE])
+            assertEquals(true, extras.get()[ReadingActivity.KEY_SELECT_VERSE])
         }
     }
 
@@ -169,7 +181,7 @@ class SearchActivityTest : BaseActivityTest() {
             assertFalse(viewBinding.loadingSpinner.isVisible)
             assertTrue(viewBinding.searchResult.isVisible)
             assertEquals(1, viewBinding.searchResult.adapter!!.itemCount)
-            verify(exactly = 1) {
+            verify(exactly(1)) {
                 viewModel.markItemsAsScrolled()
                 viewModel.markSearchResultSummaryAsShown()
             }
@@ -226,7 +238,7 @@ class SearchActivityTest : BaseActivityTest() {
             assertFalse(viewBinding.loadingSpinner.isVisible)
             assertTrue(viewBinding.searchResult.isVisible)
             assertEquals(0, viewBinding.searchResult.adapter!!.itemCount)
-            verify(exactly = 1) {
+            verify(exactly(1)) {
                 viewModel.markErrorAsShown(SearchViewModel.ViewState.Error.PreviewLoadingError(VerseIndex(1, 2, 3)))
                 viewModel.openVerse(VerseIndex(1, 2, 3))
             }
@@ -251,7 +263,7 @@ class SearchActivityTest : BaseActivityTest() {
             assertFalse(viewBinding.loadingSpinner.isVisible)
             assertTrue(viewBinding.searchResult.isVisible)
             assertEquals(0, viewBinding.searchResult.adapter!!.itemCount)
-            verify(exactly = 1) { viewModel.markErrorAsShown(SearchViewModel.ViewState.Error.SearchConfigUpdatingError) }
+            verify(exactly(1)) { viewModel.markErrorAsShown(SearchViewModel.ViewState.Error.SearchConfigUpdatingError) }
         }
     }
 

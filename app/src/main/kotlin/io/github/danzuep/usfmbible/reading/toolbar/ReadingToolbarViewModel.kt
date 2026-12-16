@@ -18,6 +18,7 @@
 package io.github.danzuep.usfmbible.reading.toolbar
 
 import android.app.Application
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -29,11 +30,12 @@ import io.github.danzuep.usfmbible.core.TranslationManager
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.infra.BaseViewModel
 import io.github.danzuep.usfmbible.ui.TranslationInfoComparator
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
 import io.github.danzuep.usfmbible.utils.filterIsValid
 import io.github.danzuep.usfmbible.utils.filterNotEmpty
-import co.touchlab.kermit.Logger
 import io.github.danzuep.usfmbible.utils.localized
 
+@OpenForMokkery
 class ReadingToolbarViewModel(
     private val bibleReadingManager: BibleReadingManager,
     translationManager: TranslationManager,

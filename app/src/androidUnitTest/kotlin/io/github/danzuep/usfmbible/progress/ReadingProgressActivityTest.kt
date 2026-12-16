@@ -17,35 +17,38 @@
 
 package io.github.danzuep.usfmbible.progress
 
+import android.app.Application
 import androidx.core.view.isVisible
-import io.mockk.clearMocks
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify
+import dev.mokkery.verify.VerifyMode.Companion.exactly
 import kotlinx.coroutines.flow.flowOf
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowDialog
 import io.github.danzuep.usfmbible.Navigator
 import io.github.danzuep.usfmbible.Screen
 import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.VerseIndex
 import io.github.danzuep.usfmbible.databinding.ActivityReadingProgressBinding
 import io.github.danzuep.usfmbible.tests.BaseActivityTest
-import io.github.danzuep.usfmbible.tests.getProperty
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowDialog
 import io.github.danzuep.usfmbible.tests.TestContainer
-import android.app.Application
+import io.github.danzuep.usfmbible.tests.getProperty
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class ReadingProgressActivityTest : BaseActivityTest() {
-    private val mockNavigator: Navigator = mockk()
+    private val mockNavigator: Navigator = mock()
 
-    val viewModel: ReadingProgressViewModel = mockk(relaxed = true)
+    val viewModel: ReadingProgressViewModel = mock(MockMode.autofill)
 
     override fun createContainer(application: Application) = TestContainer(application, mockNavigator, viewModel)
 
@@ -56,7 +59,7 @@ class ReadingProgressActivityTest : BaseActivityTest() {
             val onViewEvent: (ReadingProgressAdapter.ViewEvent) -> Unit = adapter.getProperty("onViewEvent")
             onViewEvent(ReadingProgressAdapter.ViewEvent.ExpandOrCollapseBook(bookIndex = 1))
 
-            verify(exactly = 1) { viewModel.expandOrCollapseBook(bookIndex = 1) }
+            verify(exactly(1)) { viewModel.expandOrCollapseBook(bookIndex = 1) }
         }
     }
 
@@ -67,7 +70,7 @@ class ReadingProgressActivityTest : BaseActivityTest() {
             val onViewEvent: (ReadingProgressAdapter.ViewEvent) -> Unit = adapter.getProperty("onViewEvent")
             onViewEvent(ReadingProgressAdapter.ViewEvent.OpenVerse(VerseIndex(1, 2, 3)))
 
-            verify(exactly = 1) { viewModel.openVerse(VerseIndex(1, 2, 3)) }
+            verify(exactly(1)) { viewModel.openVerse(VerseIndex(1, 2, 3)) }
         }
     }
 
@@ -77,7 +80,7 @@ class ReadingProgressActivityTest : BaseActivityTest() {
         every { mockNavigator.navigate(Screen.READING, any()) } returns Unit
 
         withActivity<ReadingProgressActivity> { activity ->
-            verify(exactly = 1) { mockNavigator.navigate(Screen.READING, any()) }
+            verify(exactly(1)) { mockNavigator.navigate(Screen.READING, any()) }
         }
     }
 

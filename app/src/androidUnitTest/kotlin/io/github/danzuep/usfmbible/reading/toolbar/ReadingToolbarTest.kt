@@ -24,19 +24,18 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
 import androidx.test.core.app.ApplicationProvider
-import io.mockk.mockk
-import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import io.github.danzuep.usfmbible.R
+import io.github.danzuep.usfmbible.tests.BaseUnitTest
+import io.github.danzuep.usfmbible.tests.MockContents
+import io.github.danzuep.usfmbible.tests.getProperty
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
-import io.github.danzuep.usfmbible.R
-import io.github.danzuep.usfmbible.tests.MockContents
-import io.github.danzuep.usfmbible.tests.getProperty
 
 @RunWith(RobolectricTestRunner::class)
 class ReadingToolbarTest : BaseUnitTest() {
@@ -225,13 +224,13 @@ class ReadingToolbarTest : BaseUnitTest() {
 
         val spinner = readingToolbar.menu.findItem(R.id.action_translations).actionView as Spinner
         val onItemSelectedListener: AdapterView.OnItemSelectedListener = (spinner as AdapterView<*>).getProperty("mOnItemSelectedListener")
-        onItemSelectedListener.onItemSelected(mockk(), null, 2, 0L)
+        onItemSelectedListener.onItemSelected(spinner, null, 2, 0L)
         assertEquals(0, openTranslationsCalled)
         assertEquals(0, removeParallelTranslationCalled)
         assertEquals(0, requestParallelTranslationCalled)
         assertEquals(1, selectCurrentTranslationCalled)
 
-        onItemSelectedListener.onItemSelected(mockk(), null, 3, 0L)
+        onItemSelectedListener.onItemSelected(spinner, null, 3, 0L)
         assertEquals(1, openTranslationsCalled)
         assertEquals(0, removeParallelTranslationCalled)
         assertEquals(0, requestParallelTranslationCalled)

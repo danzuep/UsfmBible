@@ -18,19 +18,19 @@
 package io.github.danzuep.usfmbible.reading.chapter
 
 import android.content.Context
+import android.view.View
 import androidx.test.core.app.ApplicationProvider
-import io.mockk.mockk
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import io.github.danzuep.usfmbible.R
+import io.github.danzuep.usfmbible.core.Bible
+import io.github.danzuep.usfmbible.tests.BaseUnitTest
+import io.github.danzuep.usfmbible.tests.MockContents
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.fail
-import io.github.danzuep.usfmbible.R
-import io.github.danzuep.usfmbible.core.Bible
-import io.github.danzuep.usfmbible.tests.BaseUnitTest
-import io.github.danzuep.usfmbible.tests.MockContents
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ChapterListViewTest : BaseUnitTest() {
@@ -61,12 +61,13 @@ class ChapterListViewTest : BaseUnitTest() {
             assertEquals(index == 0, chapterListView.isGroupExpanded(index))
         }
 
-        chapterListView.performItemClick(mockk<android.view.View>(relaxed = true), 0, 0L)
+        val itemView = View(ApplicationProvider.getApplicationContext<Context>())
+        chapterListView.performItemClick(itemView, 0, 0L)
         repeat(Bible.BOOK_COUNT) { index ->
             assertFalse(chapterListView.isGroupExpanded(index))
         }
 
-        chapterListView.performItemClick(mockk<android.view.View>(relaxed = true), 1, 0L)
+        chapterListView.performItemClick(itemView, 1, 0L)
         assertEquals(listOf(1), selectedBooks)
         repeat(Bible.BOOK_COUNT) { index ->
             assertEquals(index == 1, chapterListView.isGroupExpanded(index))

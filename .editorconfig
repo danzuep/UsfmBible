@@ -1,0 +1,14 @@
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_size = 4
+tab_width = 4
+max_line_length = off
+
+[*.{kt,kts}]
+# Import groups, in order: everything else, then this project's imports (^),
+# then kotlin.*. Used by the Kotlin language server's organize-imports.
+ij_kotlin_imports_layout = *, ^, kotlin.**

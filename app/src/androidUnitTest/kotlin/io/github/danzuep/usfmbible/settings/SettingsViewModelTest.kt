@@ -17,8 +17,6 @@
 
 package io.github.danzuep.usfmbible.settings
 
-import io.github.danzuep.usfmbible.infra.AndroidDocumentReader
-import io.github.danzuep.usfmbible.infra.AndroidPlatformUi
 import android.app.Application
 import android.content.ContentResolver
 import android.content.pm.PackageInfo
@@ -26,35 +24,38 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.net.Uri
 import androidx.appcompat.app.AppCompatDelegate
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.verify
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import io.github.danzuep.usfmbible.core.BackupManager
-import io.github.danzuep.usfmbible.core.SettingsManager
-import io.github.danzuep.usfmbible.tests.BaseUnitTest
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import java.io.InputStream
 import java.io.OutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import io.github.danzuep.usfmbible.R
+import io.github.danzuep.usfmbible.core.BackupManager
+import io.github.danzuep.usfmbible.core.Highlight
+import io.github.danzuep.usfmbible.core.Settings
+import io.github.danzuep.usfmbible.core.SettingsManager
+import io.github.danzuep.usfmbible.infra.AndroidDocumentReader
+import io.github.danzuep.usfmbible.infra.AndroidPlatformUi
+import io.github.danzuep.usfmbible.tests.BaseUnitTest
+import io.github.danzuep.usfmbible.ui.getPrimaryTextSize
+import io.github.danzuep.usfmbible.ui.getSecondaryTextSize
 import kotlin.math.roundToInt
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.flowOf
-import io.github.danzuep.usfmbible.R
-import io.github.danzuep.usfmbible.core.Highlight
-import io.github.danzuep.usfmbible.core.Settings
-import io.github.danzuep.usfmbible.ui.getPrimaryTextSize
-import io.github.danzuep.usfmbible.ui.getSecondaryTextSize
-import io.github.danzuep.usfmbible.utils.application
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsViewModelTest : BaseUnitTest() {
@@ -72,25 +73,25 @@ class SettingsViewModelTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        uri = mockk()
+        uri = Uri.EMPTY
         inputStream = java.io.ByteArrayInputStream("{}".toByteArray())
         outputStream = java.io.ByteArrayOutputStream()
-        resolver = mockk<ContentResolver>().apply {
+        resolver = mock<ContentResolver>().apply {
             every { openInputStream(uri) } returns inputStream
             every { openOutputStream(uri) } returns outputStream
         }
-        backupManager = mockk<BackupManager>().apply {
-            coEvery { prepareForBackup() } returns "{}"
-            coEvery { restore(any<String>()) } returns Unit
+        backupManager = mock<BackupManager>().apply {
+            everySuspend { prepareForBackup() } returns "{}"
+            everySuspend { restore(any<String>()) } returns Unit
         }
-        settingsManager = mockk()
+        settingsManager = mock()
         every { settingsManager.settings() } returns emptyFlow()
-        resources = mockk<Resources>().apply {
+        resources = mock<Resources>().apply {
             every { getDimension(R.dimen.text_primary) } returns 18.0F
             every { getDimension(R.dimen.text_secondary) } returns 16.0F
         }
-        app = mockk<Application>().apply {
-            every { application } returns this
+        app = mock<Application>().apply {
+            every { applicationContext } returns this
             every { contentResolver } returns resolver
             every { resources } returns this@SettingsViewModelTest.resources
         }
@@ -101,7 +102,7 @@ class SettingsViewModelTest : BaseUnitTest() {
     @Test
     fun `test viewState(), from constructor`() = runTest {
         val packageInfo = PackageInfo().apply { versionName = "version_name" }
-        val packageManager = mockk<PackageManager>().apply {
+        val packageManager = mock<PackageManager>().apply {
             every { getPackageInfo(any<String>(), any<Int>()) } returns packageInfo
             every { getPackageInfo(any<String>(), any<PackageManager.PackageInfoFlags>()) } returns packageInfo
         }
@@ -137,15 +138,15 @@ class SettingsViewModelTest : BaseUnitTest() {
     @Test
     fun `test saveFontSizeScale()`() = runTest {
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(fontSizeScale = 2.0F)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(fontSizeScale = 2.0F)) } returns Unit
 
         settingsViewModel.saveFontSizeScale(1.0F)
         settingsViewModel.saveFontSizeScale(2.0F)
 
-        coVerify(exactly = 1) { settingsManager.saveSettings(Settings.DEFAULT.copy(fontSizeScale = 2.0F)) }
+        verifySuspend(exactly(1)) { settingsManager.saveSettings(Settings.DEFAULT.copy(fontSizeScale = 2.0F)) }
         assertEquals(createDefaultViewState().copy(fontSizeScale = 2.0F), settingsViewModel.viewState().first())
 
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(fontSizeScale = 3.0F)) } throws RuntimeException("random exception")
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(fontSizeScale = 3.0F)) } throws RuntimeException("random exception")
 
         settingsViewModel.saveFontSizeScale(3.0F)
 
@@ -158,15 +159,15 @@ class SettingsViewModelTest : BaseUnitTest() {
     @Test
     fun `test saveKeepScreenOn()`() = runTest {
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(keepScreenOn = false)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(keepScreenOn = false)) } returns Unit
 
         settingsViewModel.saveKeepScreenOn(keepScreenOn = true)
         settingsViewModel.saveKeepScreenOn(keepScreenOn = false)
 
-        coVerify(exactly = 1) { settingsManager.saveSettings(Settings.DEFAULT.copy(keepScreenOn = false)) }
+        verifySuspend(exactly(1)) { settingsManager.saveSettings(Settings.DEFAULT.copy(keepScreenOn = false)) }
         assertEquals(createDefaultViewState(), settingsViewModel.viewState().first())
 
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(keepScreenOn = false)) } throws RuntimeException("random exception")
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(keepScreenOn = false)) } throws RuntimeException("random exception")
 
         settingsViewModel.saveKeepScreenOn(keepScreenOn = false)
 
@@ -178,26 +179,25 @@ class SettingsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test saveNightMode()`() = runTest {
-        mockkStatic(AppCompatDelegate::class)
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_OFF)) } returns Unit
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_ON)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_OFF)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_ON)) } returns Unit
 
         settingsViewModel.saveNightMode(nightMode = Settings.NIGHT_MODE_OFF)
         settingsViewModel.saveNightMode(nightMode = Settings.NIGHT_MODE_ON)
 
-        coVerify(exactly = 1) { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_ON)) }
-        verify(exactly = 1) { AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES) }
+        verifySuspend(exactly(1)) { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_ON)) }
+        assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.getDefaultNightMode())
         assertEquals(createDefaultViewState(), settingsViewModel.viewState().first())
 
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_FOLLOW_SYSTEM)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_FOLLOW_SYSTEM)) } returns Unit
         settingsViewModel.saveNightMode(nightMode = Settings.NIGHT_MODE_FOLLOW_SYSTEM)
 
-        coVerify(exactly = 0) { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_FOLLOW_SYSTEM)) }
-        verify(exactly = 1) { AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM) }
+        verifySuspend(exactly(0)) { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = Settings.NIGHT_MODE_FOLLOW_SYSTEM)) }
+        assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, AppCompatDelegate.getDefaultNightMode())
         assertEquals(createDefaultViewState(), settingsViewModel.viewState().first())
 
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = -1)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(nightMode = -1)) } returns Unit
         settingsViewModel.saveNightMode(nightMode = -1)
 
         assertEquals(
@@ -209,15 +209,15 @@ class SettingsViewModelTest : BaseUnitTest() {
     @Test
     fun `test saveSimpleReadingModeOn()`() = runTest {
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(simpleReadingModeOn = true)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(simpleReadingModeOn = true)) } returns Unit
 
         settingsViewModel.saveSimpleReadingModeOn(simpleReadingModeOn = false)
         settingsViewModel.saveSimpleReadingModeOn(simpleReadingModeOn = true)
 
-        coVerify(exactly = 1) { settingsManager.saveSettings(Settings.DEFAULT.copy(simpleReadingModeOn = true)) }
+        verifySuspend(exactly(1)) { settingsManager.saveSettings(Settings.DEFAULT.copy(simpleReadingModeOn = true)) }
         assertEquals(createDefaultViewState(), settingsViewModel.viewState().first())
 
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(simpleReadingModeOn = true)) } throws RuntimeException("random exception")
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(simpleReadingModeOn = true)) } throws RuntimeException("random exception")
 
         settingsViewModel.saveSimpleReadingModeOn(simpleReadingModeOn = true)
 
@@ -230,15 +230,15 @@ class SettingsViewModelTest : BaseUnitTest() {
     @Test
     fun `test saveShowSearchButton()`() = runTest {
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(showSearchButton = false)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(showSearchButton = false)) } returns Unit
 
         settingsViewModel.saveShowSearchButton(showSearchButton = true)
         settingsViewModel.saveShowSearchButton(showSearchButton = false)
 
-        coVerify(exactly = 1) { settingsManager.saveSettings(Settings.DEFAULT.copy(showSearchButton = false)) }
+        verifySuspend(exactly(1)) { settingsManager.saveSettings(Settings.DEFAULT.copy(showSearchButton = false)) }
         assertEquals(createDefaultViewState(), settingsViewModel.viewState().first())
 
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(showSearchButton = false)) } throws RuntimeException("random exception")
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(showSearchButton = false)) } throws RuntimeException("random exception")
 
         settingsViewModel.saveShowSearchButton(showSearchButton = false)
 
@@ -251,15 +251,15 @@ class SettingsViewModelTest : BaseUnitTest() {
     @Test
     fun `test saveDefaultHighlightColor()`() = runTest {
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(defaultHighlightColor = Highlight.COLOR_BLUE)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(defaultHighlightColor = Highlight.COLOR_BLUE)) } returns Unit
 
         settingsViewModel.saveDefaultHighlightColor(defaultHighlightColor = Highlight.COLOR_NONE)
         settingsViewModel.saveDefaultHighlightColor(defaultHighlightColor = Highlight.COLOR_BLUE)
 
-        coVerify(exactly = 1) { settingsManager.saveSettings(Settings.DEFAULT.copy(defaultHighlightColor = Highlight.COLOR_BLUE)) }
+        verifySuspend(exactly(1)) { settingsManager.saveSettings(Settings.DEFAULT.copy(defaultHighlightColor = Highlight.COLOR_BLUE)) }
         assertEquals(createDefaultViewState(), settingsViewModel.viewState().first())
 
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(defaultHighlightColor = Highlight.COLOR_BLUE)) } throws RuntimeException("random exception")
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(defaultHighlightColor = Highlight.COLOR_BLUE)) } throws RuntimeException("random exception")
 
         settingsViewModel.saveDefaultHighlightColor(defaultHighlightColor = Highlight.COLOR_BLUE)
 
@@ -418,7 +418,7 @@ class SettingsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test backup(), success`() = runTest {
-        coEvery { backupManager.prepareForBackup() } returns "{}"
+        everySuspend { backupManager.prepareForBackup() } returns "{}"
 
         settingsViewModel.backup(uri.toString())
         assertEquals(
@@ -505,7 +505,7 @@ class SettingsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test restore(), success`() = runTest {
-        coEvery { backupManager.restore("{}") } returns Unit
+        everySuspend { backupManager.restore("{}") } returns Unit
 
         settingsViewModel.restore(uri.toString())
         assertEquals(
@@ -520,12 +520,12 @@ class SettingsViewModelTest : BaseUnitTest() {
     @Test
     fun `test saveRubyOn()`() = runTest {
         every { settingsManager.settings() } returns flowOf(Settings.DEFAULT)
-        coEvery { settingsManager.saveSettings(Settings.DEFAULT.copy(rubyOn = false)) } returns Unit
+        everySuspend { settingsManager.saveSettings(Settings.DEFAULT.copy(rubyOn = false)) } returns Unit
 
         settingsViewModel.saveRubyOn(rubyOn = true)
         settingsViewModel.saveRubyOn(rubyOn = false)
 
-        coVerify(exactly = 1) { settingsManager.saveSettings(Settings.DEFAULT.copy(rubyOn = false)) }
+        verifySuspend(exactly(1)) { settingsManager.saveSettings(Settings.DEFAULT.copy(rubyOn = false)) }
     }
 
     @Test

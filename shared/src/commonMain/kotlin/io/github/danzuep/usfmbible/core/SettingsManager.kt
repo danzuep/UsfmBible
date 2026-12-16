@@ -19,11 +19,13 @@ package io.github.danzuep.usfmbible.core
 
 import kotlinx.coroutines.flow.Flow
 import io.github.danzuep.usfmbible.core.repository.SettingsRepository
+import io.github.danzuep.usfmbible.utils.OpenForMokkery
 
 interface SettingsOperations {
     fun settings(): Flow<Settings>
 }
 
+@OpenForMokkery
 class SettingsManager(private val settingsRepository: SettingsRepository) : SettingsOperations {
     override fun settings(): Flow<Settings> = settingsRepository.settings
 

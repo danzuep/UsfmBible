@@ -18,14 +18,17 @@
 package io.github.danzuep.usfmbible.translations
 
 import android.app.Application
-import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalog
-import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalogFormat
-import io.github.danzuep.usfmbible.core.repository.remote.TranslationSourceConfiguration
-import io.github.danzuep.usfmbible.core.repository.remote.TranslationTableRow
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -33,21 +36,22 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.runTest
 import io.github.danzuep.usfmbible.R
-import io.github.danzuep.usfmbible.infra.AndroidDocumentReader
-import io.github.danzuep.usfmbible.infra.AndroidStringResolver
 import io.github.danzuep.usfmbible.core.BibleReadingManager
+import io.github.danzuep.usfmbible.core.Settings
 import io.github.danzuep.usfmbible.core.SettingsManager
 import io.github.danzuep.usfmbible.core.TranslationManager
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalog
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationCatalogFormat
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationSourceConfiguration
+import io.github.danzuep.usfmbible.core.repository.remote.TranslationTableRow
+import io.github.danzuep.usfmbible.infra.AndroidDocumentReader
+import io.github.danzuep.usfmbible.infra.AndroidStringResolver
 import io.github.danzuep.usfmbible.tests.BaseUnitTest
 import io.github.danzuep.usfmbible.tests.MockContents
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
-import io.github.danzuep.usfmbible.core.Settings
 
 class TranslationsViewModelTest : BaseUnitTest() {
     private lateinit var bibleReadingManager: BibleReadingManager
@@ -62,21 +66,21 @@ class TranslationsViewModelTest : BaseUnitTest() {
     override fun setup() {
         super.setup()
 
-        bibleReadingManager = mockk<BibleReadingManager>().apply {
+        bibleReadingManager = mock<BibleReadingManager>().apply {
             every { currentTranslation() } returns flowOf(MockContents.cuvShortName)
         }
 
-        translationManager = mockk<TranslationManager>().apply {
+        translationManager = mock<TranslationManager>().apply {
             every { availableTranslations() } returns flowOf(listOf(MockContents.kjvTranslationInfo))
             every { downloadedTranslations() } returns flowOf(listOf(MockContents.cuvDownloadedTranslationInfo))
-            coEvery { reload(any()) } returns Unit
+            everySuspend { reload(any()) } returns Unit
         }
 
-        settingsManager = mockk<SettingsManager>().apply {
+        settingsManager = mock<SettingsManager>().apply {
             every { settings() } returns flowOf(Settings.DEFAULT)
         }
 
-        catalog = mockk<TranslationCatalog>().apply {
+        catalog = mock<TranslationCatalog>().apply {
             every { rows(any()) } returns listOf(
                 TranslationTableRow(
                     translationId = MockContents.kjvShortName,
@@ -108,7 +112,7 @@ class TranslationsViewModelTest : BaseUnitTest() {
             every { downloadLinks() } returns listOf("https://example.org/resource.zip")
         }
 
-        application = mockk()
+        application = mock()
         every { application.getString(R.string.header_available_translations) } returns "AVAILABLE TRANSLATIONS"
 
         translationsViewModel = TranslationsViewModel(bibleReadingManager, translationManager, settingsManager, catalog, AndroidStringResolver(application), AndroidDocumentReader(application), testCoroutineDispatcherProvider)
@@ -117,7 +121,7 @@ class TranslationsViewModelTest : BaseUnitTest() {
     @Test
     fun `test loadTranslations(), called in init`() = runTest {
         assertEquals(createDefaultViewState(), translationsViewModel.viewState().first())
-        coVerify(exactly = 1) { translationManager.reload(false) }
+        verifySuspend(exactly(1)) { translationManager.reload(false) }
     }
 
     private fun createDefaultViewState(): TranslationsViewModel.ViewState = TranslationsViewModel.ViewState(
@@ -150,7 +154,7 @@ class TranslationsViewModelTest : BaseUnitTest() {
             ),
             translationsViewModel.viewState().first()
         )
-        coVerify(exactly = 1) { translationManager.reload(true) }
+        verifySuspend(exactly(1)) { translationManager.reload(true) }
 
         translationsViewModel.markErrorAsShown(TranslationsViewModel.ViewState.Error.TranslationNotInstalledError)
         assertEquals(
@@ -201,7 +205,7 @@ class TranslationsViewModelTest : BaseUnitTest() {
             ),
             translationsViewModel.viewState().first()
         )
-        coVerify(exactly = 1) { translationManager.reload(true) }
+        verifySuspend(exactly(1)) { translationManager.reload(true) }
     }
 
     @Test
@@ -229,7 +233,7 @@ class TranslationsViewModelTest : BaseUnitTest() {
             ),
             translationsViewModel.viewState().first()
         )
-        coVerify(exactly = 1) { translationManager.reload(true) }
+        verifySuspend(exactly(1)) { translationManager.reload(true) }
     }
 
     @Test
@@ -246,7 +250,7 @@ class TranslationsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test selectTranslation(), with exception`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentTranslation("KJV") } throws RuntimeException("random exception")
+        everySuspend { bibleReadingManager.saveCurrentTranslation("KJV") } throws RuntimeException("random exception")
 
         translationsViewModel.selectTranslation(MockContents.kjvDownloadedTranslationInfo)
         assertEquals(
@@ -260,7 +264,7 @@ class TranslationsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test selectTranslation()`() = runTest {
-        coEvery { bibleReadingManager.saveCurrentTranslation("KJV") } returns Unit
+        everySuspend { bibleReadingManager.saveCurrentTranslation("KJV") } returns Unit
 
         val viewAction = async(Dispatchers.Unconfined) { translationsViewModel.viewAction().first() }
 
@@ -400,7 +404,7 @@ class TranslationsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test removeTranslation(), with exception`() = runTest {
-        coEvery { translationManager.removeTranslation(MockContents.kjvDownloadedTranslationInfo) } throws RuntimeException("random exception")
+        everySuspend { translationManager.removeTranslation(MockContents.kjvDownloadedTranslationInfo) } throws RuntimeException("random exception")
 
         translationsViewModel.removeTranslation(MockContents.kjvDownloadedTranslationInfo)
         assertEquals(
@@ -418,7 +422,7 @@ class TranslationsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `test removeTranslation()`() = runTest {
-        coEvery { translationManager.removeTranslation(MockContents.kjvDownloadedTranslationInfo) } returns Unit
+        everySuspend { translationManager.removeTranslation(MockContents.kjvDownloadedTranslationInfo) } returns Unit
 
         translationsViewModel.removeTranslation(MockContents.kjvDownloadedTranslationInfo)
         assertEquals(
