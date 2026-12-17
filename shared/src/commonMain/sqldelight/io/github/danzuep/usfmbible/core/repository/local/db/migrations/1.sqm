@@ -14,7 +14,4 @@ INSERT INTO verses_new(id, translationShortName, bookIndex, chapterIndex, verseI
 
 DROP TABLE verses;
 
-CREATE INDEX verses_translation_order ON verses_new(translationShortName, bookIndex, chapterIndex, verseIndex);
-CREATE INDEX verses_book_order ON verses_new(bookIndex, chapterIndex, verseIndex);
-
 ALTER TABLE verses_new RENAME TO verses;
