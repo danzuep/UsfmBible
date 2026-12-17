@@ -48,10 +48,12 @@ class BundledDatabaseGenerator {
         val androidDatabase = AndroidDatabase(context)
         try {
             val storage = AndroidTranslationStorage(androidDatabase)
+            val shortNames = mutableListOf<String>()
             testAssets.open("list.tsv").bufferedReader().useLines { lines ->
                 lines.map { it.split('\t') }
                     .filter { it.size >= 3 }
                     .forEach { (shortName, name, language) ->
+                        shortNames.add(shortName.trim())
                         val info = RemoteTranslationInfo(shortName.trim(), name.trim(), language.trim(), 0L)
                         val translation = testAssets.open("translations/${info.shortName}.zip")
                             .use { service.toRemoteTranslation(info, it) }
@@ -62,6 +64,10 @@ class BundledDatabaseGenerator {
                             translation.verses
                         )
                     }
+            }
+            // Build FTS indexes off-device so the bundled database ships search-ready.
+            shortNames.forEach { shortName ->
+                androidDatabase.storage.buildFtsIndex(shortName)
             }
         } finally {
             androidDatabase.close()
