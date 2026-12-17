@@ -28,9 +28,6 @@ CREATE TABLE verses (
     FOREIGN KEY (translationShortName) REFERENCES translation_info(shortName) ON DELETE CASCADE
 );
 
-CREATE INDEX verses_translation_order ON verses(translationShortName, bookIndex, chapterIndex, verseIndex);
-CREATE INDEX verses_book_order ON verses(bookIndex, chapterIndex, verseIndex);
-
 CREATE TABLE bookmark (
     bookIndex INTEGER NOT NULL,
     chapterIndex INTEGER NOT NULL,
