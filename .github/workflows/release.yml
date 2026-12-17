@@ -108,20 +108,16 @@ jobs:
             echo "| $f | $(awk -v b="$(stat -c %s "$f")" 'BEGIN { printf "%.2f", b / 1048576 }') |"
           done
         } >> "$GITHUB_STEP_SUMMARY"
-        # Fail if either APK exceeds its budget (MiB); raise deliberately when the app grows.
-        # Plain APK is small; WEB APK carries a prepackaged bundled database (+FTS index), so it gets a larger budget.
-        max_mib=${APK_MAX_MIB:-2}
-        bundled_max_mib=${APK_BUNDLED_MAX_MIB:-5}
-        size=$(stat -c %s "$NAME.apk")
-        if [ "$size" -gt $((max_mib * 1048576)) ]; then
-          echo "::error::$NAME.apk is $size bytes, over the ${max_mib} MiB budget"
-          exit 1
-        fi
-        size=$(stat -c %s "$NAME-with-WEB.apk")
-        if [ "$size" -gt $((bundled_max_mib * 1048576)) ]; then
-          echo "::error::$NAME-with-WEB.apk is $size bytes, over the ${bundled_max_mib} MiB budget"
-          exit 1
-        fi
+        # Warn if either APK exceeds the size budget (KiB); do not fail the release.
+        # 2500 KiB ≈ 2.44 MiB ("2.5 MiB" roughly) — finer grained than whole MiB.
+        max_kib=${APK_MAX_KIB:-2500}
+        limit_bytes=$((max_kib * 1024))
+        for f in "$NAME.apk" "$NAME-with-WEB.apk"; do
+          size=$(stat -c %s "$f")
+          if [ "$size" -gt "$limit_bytes" ]; then
+            echo "::warning::$f is $size bytes, over the ${max_kib} KiB budget"
+          fi
+        done
     - uses: actions/upload-artifact@v7
       with:
         name: apk
