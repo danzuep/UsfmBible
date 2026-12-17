@@ -6,7 +6,7 @@
 
 # USFM Bible
 
-A free and open source USFM Bible reader for Android with 1,500+ largely public domain and openly licensed translations from [eBible.org](https://ebible.org/download.php) (1,548 in the bundled catalog) and a tiny app download size. It has a minimalist design. Read offline, compare translations side by side, search every verse, and keep your notes, bookmarks and highlights, all in a tiny install of less than 4 MB.
+A free and open source USFM Bible reader for Android with 1,500+ largely open access translations from [eBible.org](https://ebible.org/download.php) (1,548 in the bundled catalog) and a tiny app download size. It has a minimalist design. Read offline, compare translations side by side, search every verse, and keep your notes, bookmarks and highlights, all in a tiny install of less than 4 MB.
 
 The default Bible is the **World English Bible (WEB)**, a modern-English public domain translation (with a trademark restriction on the name), so it is free to read, share and redistribute.
 
@@ -79,7 +79,7 @@ To study the original texts, see [Macula Scripta](https://danzuep.github.io/Macu
 
 Thank you to [Xizhi Zhu](https://github.com/xizzhu) for creating [the original Joshua](https://github.com/xizzhu/Joshua), which this is built on. After the original appeared to be abandoned, this fork updated it to build with JDK 25 and brought the unit tests back to green. See [docs/RELEASING.md](docs/RELEASING.md) for how releases are built.
 
-The WEB was produced by **Michael Johnson**, who also maintains many other public domain works at [eBible.org](https://ebible.org/engwebu/MRK01.htm). He wanted a Bible app for them, so this project was forked to build one: a FOSS app for his public domain translations.
+The WEB was produced by **Michael Johnson**, who also maintains many other open access works at [eBible.org](https://ebible.org/engwebu/MRK01.htm). He wanted a Bible app for them, so this project was forked to build one: a FOSS app for his open access translations.
 
 License
 -------
