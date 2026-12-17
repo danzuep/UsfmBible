@@ -292,7 +292,8 @@ internal class SqlDelightTranslationStorage(
                 }
             }
         }
-        ftsIndex?.ensureReady(translationInfo.shortName)
+        // FTS index is built lazily on first search (searchCandidates calls ensureReady),
+        // so translation install/download is not blocked by indexing.
     }
 
     override suspend fun removeTranslation(translationInfo: TranslationInfo) {

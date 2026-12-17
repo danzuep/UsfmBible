@@ -97,7 +97,8 @@ class SqlDelightStorageTest {
                     chapters,
                 )
             }
-            assertEquals(true, indexedDatabase.bibleQueries.selectSearchIndexStatus("KJV").executeAsOneOrNull())
+            // FTS index is built lazily on first search: status is false until then.
+            assertEquals(false, indexedDatabase.bibleQueries.selectSearchIndexStatus("KJV").executeAsOneOrNull())
             assertNull(fallbackDatabase.bibleQueries.selectSearchIndexStatus("KJV").executeAsOneOrNull())
 
             val queries = listOf(
@@ -109,6 +110,9 @@ class SqlDelightStorageTest {
                 VerseSearchQuery("KJV", "light begins", true, true),
                 VerseSearchQuery("KJV", "light", true, true, wholeWords = true, limit = 1),
             )
+            // First search builds the FTS index lazily.
+            indexed.reading.search(queries.first())
+            assertEquals(true, indexedDatabase.bibleQueries.selectSearchIndexStatus("KJV").executeAsOneOrNull())
             queries.forEach { query ->
                 assertEquals(fallback.reading.search(query), indexed.reading.search(query), "search parity for ${query.keyword}")
             }
