@@ -43,6 +43,11 @@ class SqlDelightStorage(
     val bookmarks: LocalVerseAnnotationStorage<Bookmark> = SqlDelightBookmarkStorage(database)
     val highlights: LocalVerseAnnotationStorage<Highlight> = SqlDelightHighlightStorage(database)
     val notes: LocalVerseAnnotationStorage<Note> = SqlDelightNoteStorage(database)
+
+    /** Builds (or rebuilds) the FTS5 index for a translation so it's ready for search. */
+    public fun buildFtsIndex(translationShortName: String) {
+        ftsIndex?.ensureReady(translationShortName)
+    }
 }
 
 /** Source-compatible name for callers that prefer to include "Local" in the composition-root name. */

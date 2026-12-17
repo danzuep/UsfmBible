@@ -24,13 +24,9 @@ CREATE TABLE verses (
     chapterIndex INTEGER NOT NULL,
     verseIndex INTEGER NOT NULL,
     rawText TEXT NOT NULL,
-    searchableText TEXT NOT NULL,
     UNIQUE (translationShortName, bookIndex, chapterIndex, verseIndex),
     FOREIGN KEY (translationShortName) REFERENCES translation_info(shortName) ON DELETE CASCADE
 );
-
-CREATE INDEX verses_translation_order ON verses(translationShortName, bookIndex, chapterIndex, verseIndex);
-CREATE INDEX verses_book_order ON verses(bookIndex, chapterIndex, verseIndex);
 
 CREATE TABLE bookmark (
     bookIndex INTEGER NOT NULL,
@@ -89,7 +85,7 @@ WHERE translationShortName = ?
 ORDER BY bookIndex;
 
 selectVerses:
-SELECT id, translationShortName, bookIndex, chapterIndex, verseIndex, rawText, searchableText
+SELECT id, translationShortName, bookIndex, chapterIndex, verseIndex, rawText
 FROM verses
 WHERE translationShortName = ? AND bookIndex = ? AND chapterIndex = ?
 ORDER BY verseIndex;
@@ -100,16 +96,16 @@ WHERE translationShortName = ?
 ORDER BY bookIndex;
 
 selectVerseSearchCandidates:
-SELECT id, translationShortName, bookIndex, chapterIndex, verseIndex, rawText, searchableText
+SELECT id, translationShortName, bookIndex, chapterIndex, verseIndex, rawText
 FROM verses
-WHERE translationShortName = ? AND searchableText LIKE ?
+WHERE translationShortName = ? AND rawText LIKE ?
 ORDER BY bookIndex, chapterIndex, verseIndex;
 
 selectVerseSearchCandidatesForTestaments:
-SELECT id, translationShortName, bookIndex, chapterIndex, verseIndex, rawText, searchableText
+SELECT id, translationShortName, bookIndex, chapterIndex, verseIndex, rawText
 FROM verses
 WHERE translationShortName = :translationShortName
-  AND searchableText LIKE :searchableText
+  AND rawText LIKE :rawText
   AND (
       (:includeOldTestament AND bookIndex < :oldTestamentCount)
       OR (:includeNewTestament AND bookIndex >= :oldTestamentCount AND bookIndex < :canonBookCount)
@@ -130,8 +126,8 @@ INSERT OR REPLACE INTO book_names(translationShortName, bookIndex, bookName, boo
 VALUES (?, ?, ?, ?);
 
 insertVerse:
-INSERT OR REPLACE INTO verses(translationShortName, bookIndex, chapterIndex, verseIndex, rawText, searchableText)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO verses(translationShortName, bookIndex, chapterIndex, verseIndex, rawText)
+VALUES (?, ?, ?, ?, ?);
 
 insertMetadata:
 INSERT OR REPLACE INTO metadata(key, value) VALUES (?, ?);

@@ -39,6 +39,10 @@ import io.github.danzuep.usfmbible.core.repository.local.LocalVerseAnnotationSto
 import io.github.danzuep.usfmbible.core.stripStructure
 import io.github.danzuep.usfmbible.core.toKeywords
 import kotlin.math.max
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 private const val KEY_CURRENT_BOOK_INDEX = "currentBookIndex"
 private const val KEY_CURRENT_CHAPTER_INDEX = "currentChapterIndex"
@@ -183,7 +187,7 @@ internal class SqlDelightReadingStorage(
         )
         val candidates = indexedCandidates ?: queries.selectVerseSearchCandidatesForTestaments(
                 translationShortName = query.translation,
-                searchableText = "%${keywords.first()}%",
+                rawText = "%${keywords.first()}%",
                 includeOldTestament = query.includeOldTestament,
                 oldTestamentCount = Bible.OLD_TESTAMENT_COUNT.toLong(),
                 includeNewTestament = query.includeNewTestament,
@@ -233,6 +237,10 @@ internal class SqlDelightTranslationStorage(
     private val ftsIndex: SqlDelightFts5Index?,
 ) : LocalTranslationStorage {
     private val queries get() = database.bibleQueries
+
+    // Builds FTS indexes in the background after a translation is saved, so it's
+    // usually ready by the time the user first searches without blocking install.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override suspend fun readTranslationListRefreshTimestamp(): Long =
         queries.selectMetadata(KEY_TRANSLATION_LIST_REFRESH_TIMESTAMP).executeAsOneOrNull()?.toLongOrNull() ?: 0L
@@ -288,12 +296,15 @@ internal class SqlDelightTranslationStorage(
                         chapter.second.toLong(),
                         verseIndex.toLong(),
                         text,
-                        text.stripStructure(),
                     )
                 }
             }
         }
-        ftsIndex?.ensureReady(translationInfo.shortName)
+        // FTS index is built in the background after install so it's usually ready
+        // by the time the user first searches, without blocking translation install.
+        scope.launch {
+            ftsIndex?.ensureReady(translationInfo.shortName)
+        }
     }
 
     override suspend fun removeTranslation(translationInfo: TranslationInfo) {
