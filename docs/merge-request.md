@@ -20,7 +20,7 @@ The English store listing, icon, and a changelog are provided upstream in `fastl
 
 ### Background and distinguishing features
 
-USFM Bible is maintained by `danzuep` (Daniel Collingwood) and is a fork of [Joshua by Xizhi Zhu](https://github.com/xizzhu/Joshua). The fork continued development after the original project appeared inactive, updated the build toolchain, and restored the unit tests. The project was developed to provide a FOSS reader for the public domain Bible translations maintained by Michael Johnson at eBible.org.
+USFM Bible is maintained by `danzuep` (Daniel Collingwood) and is a fork of [Joshua by Xizhi Zhu](https://github.com/xizzhu/Joshua). The fork continued development after the original project appeared inactive, updated the build toolchain, and restored the unit tests. The project was developed to provide a FOSS reader for the open access Bible translations maintained by Michael Johnson at eBible.org.
 
 Its focus is a small, offline-capable reader combining side-by-side translation comparison, full-text search, personal annotations, and access to eBible.org's multilingual USFM translations. Rather than claiming features that no other F-Droid Bible app offers, this submission highlights that combination in a lightweight, minimalist application.
 
