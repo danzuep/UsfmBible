@@ -24,6 +24,7 @@ data class Settings(
     val showSearchButton: Boolean,
     @Highlight.Companion.AvailableColor val defaultHighlightColor: Int,
     val rubyOn: Boolean = true,
+    val showParatextOn: Boolean = true,
     @DataPolicy val dataPolicy: Int = DATA_POLICY_MOBILE,
 ) {
     companion object {
@@ -53,6 +54,7 @@ data class Settings(
             showSearchButton = true,
             defaultHighlightColor = Highlight.COLOR_NONE,
             rubyOn = true,
+            showParatextOn = true,
             dataPolicy = DATA_POLICY_MOBILE,
         )
     }

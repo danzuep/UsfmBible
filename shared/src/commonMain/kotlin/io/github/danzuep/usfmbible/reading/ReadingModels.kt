@@ -25,7 +25,7 @@ class VerseDetailViewData(
 ) {
     val hasParallel: Boolean get() = downloadedTranslationCount > 1
     val hasParatext: Boolean get() = footnotes.isNotEmpty() || crossReferences.isNotEmpty()
-        || translationName.isNotNull() || translationShortName.isNotNull()
+        || translationName != null || translationShortName != null
 }
 
 class VerseUpdate(val verseIndex: VerseIndex, val operation: Int, val data: Any? = null) {
