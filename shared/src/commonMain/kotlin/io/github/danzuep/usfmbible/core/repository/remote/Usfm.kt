@@ -19,6 +19,8 @@ package io.github.danzuep.usfmbible.core.repository.remote
 import io.github.danzuep.usfmbible.core.HEADING
 import io.github.danzuep.usfmbible.core.NOTE_MARK
 import io.github.danzuep.usfmbible.core.PARAGRAPH
+import io.github.danzuep.usfmbible.core.RED_LETTER_END
+import io.github.danzuep.usfmbible.core.RED_LETTER_START
 import io.github.danzuep.usfmbible.core.RUBY_MARK
 import io.github.danzuep.usfmbible.core.RUBY_SEPARATOR
 import io.github.danzuep.usfmbible.core.TABLE_CELL
@@ -60,9 +62,17 @@ private val TABLE_HEADER_ROW_END_MARKER = Regex("""^\\thr\*""")
 private val TABLE_CELL_ROW_MARKER = Regex("""^\\tcr\b""")
 private val TABLE_CELL_ROW_END_MARKER = Regex("""^\\tcr\*""")
 
-/** Strips word attributes and markers, keeping the scripture text. Ruby (\rb base|reading\rb*) becomes [RUBY_MARK]ed text. Notes become [NOTE_MARK]ed footnotes or cross-references. */
+private val RED_LETTER_WORD = Regex("""\\w\s+([^\\]*?)\|[^\\]*?red\s*=\s*"true"[^\\]*?\\w\*""")
+private val RED_LETTER_RJ = Regex("""\\rj\s+([\s\S]*?)\\rj\*""")
+private val RED_LETTER_RJ_INLINE = Regex("""\\rj\s+([^\\]*?)\\rj\*""")
+
+/** Strips word attributes and markers, keeping the scripture text. Ruby (\rb base|reading\rb*) becomes [RUBY_MARK]ed text. Notes become [NOTE_MARK]ed footnotes or cross-references. Red letter words become [RED_LETTER_START]...[RED_LETTER_END]. */
 fun stripUsfmMarkup(text: String): String =
-        text.replace(NOTE) { noteMarkup(it) }.removeMarkers()
+        text.replace(NOTE) { noteMarkup(it) }
+            .replace(RED_LETTER_WORD) { "\"$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END\"" }
+            .replace(RED_LETTER_RJ) { "\"$RED_LETTER_START${it.groupValues[1].removeMarkers()}$RED_LETTER_END\"" }
+            .replace(RED_LETTER_RJ_INLINE) { "\"$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END\"" }
+            .removeMarkers()
 
 private fun String.removeMarkers(): String =
         replace(RUBY) { rubyMarkup(it) }.replace(WORD_ATTRIBUTES, "").replace(MARKER, "").replace(WHITESPACE, " ").trim()

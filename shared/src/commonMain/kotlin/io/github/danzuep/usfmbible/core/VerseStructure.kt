@@ -35,6 +35,8 @@ const val TABLE_END = '\u2022'
 const val TABLE_ROW = '\u2021'
 const val TABLE_CELL = '\u2020'
 const val TABLE_HEADER = '\u201F'
+const val RED_LETTER_START = '\u201E'
+const val RED_LETTER_END = '\u201D'
 
 private val HEADING_REGEX = Regex("$HEADING[^$HEADING]*$HEADING")
 private val NOTE_REGEX = Regex("$NOTE_MARK[fx][^$NOTE_MARK]*$NOTE_MARK")
@@ -44,6 +46,7 @@ private val HEADING_CONTENT_REGEX = Regex("$HEADING([^$HEADING]*)$HEADING")
 private val TABLE_REGEX = Regex("$TABLE_START[\\s\\S]*?$TABLE_END")
 private val TABLE_ROW_REGEX = Regex("$TABLE_ROW([^$TABLE_ROW]*)")
 private val TABLE_CELL_REGEX = Regex("[$TABLE_CELL$TABLE_HEADER]([^$TABLE_CELL$TABLE_HEADER]*)")
+private val RED_LETTER_REGEX = Regex("$RED_LETTER_START([^$RED_LETTER_START$RED_LETTER_END]*)$RED_LETTER_END")
 /** A footnote ([isCrossReference] = false) or a cross-reference of a verse. */
 class VerseNote(val isCrossReference: Boolean, val text: String)
 
@@ -92,6 +95,12 @@ fun String.removeTables(): String =
             }.joinToString("\n")
         }
 
+/** Checks if text contains red letter markup. */
+fun String.hasRedLetter(): Boolean = indexOf(RED_LETTER_START) >= 0
+
+/** Removes red letter markup, keeping the text. */
+fun String.removeRedLetter(): String = if (indexOf(RED_LETTER_START) < 0) this else replace(RED_LETTER_REGEX, "$1")
+
 /** Extracts all tables from the text as structured data. */
 fun String.extractTables(): List<Table> =
         TABLE_REGEX.findAll(this).map { match ->
@@ -120,8 +129,8 @@ data class Table(val rows: List<TableRow>) {
 
 /** The plain verse text, without headings, notes, paragraph marks or the line breaks of poetry. */
 fun String.stripStructure(): String =
-        if (indexOf(PARAGRAPH) < 0 && indexOf(HEADING) < 0 && indexOf(NOTE_MARK) < 0 && indexOf(RUBY_MARK) < 0 && indexOf('\n') < 0 && indexOf(TABLE_START) < 0) this
-        else removeNotes().removeRuby().removeTables().replace(HEADING_REGEX, "").replace(PARAGRAPH, ' ').replace(Regex("[\\s\u2003]+"), " ").trim()
+        if (indexOf(PARAGRAPH) < 0 && indexOf(HEADING) < 0 && indexOf(NOTE_MARK) < 0 && indexOf(RUBY_MARK) < 0 && indexOf('\n') < 0 && indexOf(TABLE_START) < 0 && indexOf(RED_LETTER_START) < 0) this
+        else removeNotes().removeRuby().removeTables().removeRedLetter().replace(HEADING_REGEX, "").replace(PARAGRAPH, ' ').replace(Regex("[\\s\u2003]+"), " ").trim()
 
 fun Verse.stripStructure(): Verse = copy(
         text = text.copy(text = text.text.stripStructure()),
@@ -131,7 +140,7 @@ fun Verse.stripStructure(): Verse = copy(
 /** The text as the reading screen shows it: headings and notes removed, paragraph and poetry line breaks kept as '\n'. */
 fun String.toDisplayedText(): String = toDisplayedText(rubyOn = false)
 
-/** The text to display; with [rubyOn] the ruby marks are kept for [toRubyParts], otherwise only the base text stays. */
+/** The text to display; with [rubyOn] the ruby marks are kept for [toRubyParts], otherwise only the base text stays. Red letter markup is always preserved for rendering. */
 fun String.toDisplayedText(rubyOn: Boolean): String =
         removeNotes().let { if (rubyOn) it else it.removeRuby() }.replace(HEADING_REGEX, "").replace(PARAGRAPH, '\n').trim { it == '\n' || it == ' ' }
 
