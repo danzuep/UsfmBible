@@ -89,21 +89,77 @@ private val USFM_STYLES = listOf(
 private fun styleRegex(style: StyleMarker): Regex =
         Regex(Regex.escape(style.open) + """\s*([\s\S]*?)""" + Regex.escape(style.close))
 
-/** Strips word attributes and markers, keeping the scripture text. Ruby (\rb base|reading\rb*) becomes [RUBY_MARK]ed text. Notes become [NOTE_MARK]ed footnotes or cross-references. Red letter words become [RED_LETTER_START]...[RED_LETTER_END]. Character styles become their markers. */
+/** Strips word attributes and markers, keeping the scripture text. Ruby (\rb base|reading\rb*) becomes [RUBY_MARK]ed text. Notes become [NOTE_MARK]ed footnotes or cross-references. Red letter words become [RED_LETTER_START]...[RED_LETTER_END]. Character styles become their markers. Peripheral (\periph...\periph*) and translation note (\trans...\trans*) blocks are wrapped in their structure markers. */
 fun stripUsfmMarkup(text: String): String {
     var result = text
-    // Convert styles, notes and red letter until stable so nested markup is handled.
-    while (true) {
-        val before = result
-        result = result.replace(NOTE) { noteMarkup(it) }
-        for (style in USFM_STYLES) result = result.replace(styleRegex(style)) { "${STYLE_OPEN}${style.type.code}${it.groupValues[1]}${STYLE_CLOSE}" }
-        result = result.replace(RED_LETTER_WORD) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
-            .replace(RED_LETTER_RJ) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
-            .replace(RED_LETTER_RJ_INLINE) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
-        if (result == before) break
-    }
+    // 1. Handle notes (footnotes, cross-references, translation notes)
+    result = result.replace(NOTE) { noteMarkup(it) }
+    // 2. Handle red letter (\w|red="true" and \rj)
+    result = result.replace(RED_LETTER_WORD) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
+        .replace(RED_LETTER_RJ) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
+        .replace(RED_LETTER_RJ_INLINE) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
+    // 3. Handle \w word markers (non-red) - keep just the word text
+    result = result.replace(WORD_WITH_ATTRIBUTES) { it.groupValues[1] }
+    // 4. Handle peripheral content markers before removeMarkers strips them
+    result = result.replace(Regex("""\\periph\*"""), PERIPH_END.toString())
+        .replace(Regex("""\\periph\b\s*"""), PERIPH_START.toString())
+    // 5. Handle character styles with proper nesting (scanner-based, handles interleaved open/close)
+    result = processStyles(result)
+    // 6. Strip remaining markers (ruby, etc.)
     return result.removeMarkers()
 }
+
+/** Processes character style markers with a scanner that correctly handles nesting, e.g. \bd a \it b\it* c\bd*. */
+private fun processStyles(text: String): String {
+    val result = StringBuilder()
+    val stack = ArrayList<Pair<StyleType, StringBuilder>>()
+    var i = 0
+    while (i < text.length) {
+        var matched = false
+        // Check close markers first (longer markers first)
+        for (sm in USFM_STYLES.sortedByDescending { it.close.length }) {
+            if (text.startsWith(sm.close, i) && isStyleBoundary(text, i + sm.close.length)) {
+                if (stack.isNotEmpty() && stack.lastOrNull()!!.first == sm.type) {
+                    val (st, contentBuilder) = stack.removeAt(stack.lastIndex)
+                    val closed = "$STYLE_OPEN${st.code}${contentBuilder}$STYLE_CLOSE"
+                    if (stack.isEmpty()) result.append(closed)
+                    else stack.lastOrNull()!!.second.append(closed)
+                }
+                i += sm.close.length
+                matched = true
+                break
+            }
+        }
+        if (matched) continue
+        // Check open markers (longer first)
+        for (sm in USFM_STYLES.sortedByDescending { it.open.length }) {
+            if (text.startsWith(sm.open, i) && isStyleBoundary(text, i + sm.open.length)) {
+                stack.add(sm.type to StringBuilder())
+                i += sm.open.length
+                // Skip whitespace after open marker (mirrors styleRegex's \s*)
+                while (i < text.length && text[i].isWhitespace()) i++
+                matched = true
+                break
+            }
+        }
+        if (matched) continue
+        val c = text[i]
+        if (stack.isEmpty()) result.append(c)
+        else stack.lastOrNull()!!.second.append(c)
+        i++
+    }
+    // Close any unclosed styles
+    while (stack.isNotEmpty()) {
+        val (st, contentBuilder) = stack.removeAt(stack.lastIndex)
+        val closed = "$STYLE_OPEN${st.code}${contentBuilder}$STYLE_CLOSE"
+        if (stack.isEmpty()) result.append(closed)
+        else stack.lastOrNull()!!.second.append(closed)
+    }
+    return result.toString()
+}
+
+private fun isStyleBoundary(text: String, index: Int): Boolean =
+    index >= text.length || !text[index].isLetterOrDigit()
 
 /** Extracts word-level attributes (\w word|key="value"...\w*) from text, in order of appearance. */
 fun String.extractWordAttributes(): List<WordAttribute> =
@@ -130,14 +186,15 @@ private fun rubyMarkup(match: MatchResult): String {
 private fun noteMarkup(match: MatchResult): String {
     val marker = match.groupValues[1]
     val body = match.value.removePrefix("\\$marker").removeSuffix("\\$marker*")
-            .replace(NOTE_CALLER, "").removeMarkers().removeRuby()
-    if (body.isEmpty()) return ""
+            .replace(NOTE_CALLER, "").removeMarkers()
+    val bodyWithoutRuby = if (marker == "trans") body else body.removeRuby()
+    if (bodyWithoutRuby.isEmpty()) return ""
     val kind = when {
         marker.contains('x') -> 'x'
         marker == "trans" -> 't'
         else -> 'f'
     }
-    return "$NOTE_MARK$kind$body$NOTE_MARK"
+    return "$NOTE_MARK$kind$bodyWithoutRuby$NOTE_MARK"
 }
 
 private val HEADING_LINE = Regex("""^\\(?:s\d?|ms\d?)\s+(.*)""")
@@ -232,14 +289,23 @@ fun parseUsfm(content: String): ScriptureBook {
                 chapters.getOrPut(chapter) { mutableMapOf() }
                 continue
             }
-            PERIPH_START_MARKER.matches(line) -> {
+            line.startsWith("\\periph ") -> {
+                inPeriph = true
+                pendingBreak += PERIPH_START
+                val content = line.removePrefix("\\periph ").trimStart()
+                if (content.isNotEmpty()) {
+                    pendingBreak += stripUsfmMarkup(content)
+                }
+                continue
+            }
+            line == "\\periph" -> {
                 inPeriph = true
                 pendingBreak += PERIPH_START
                 continue
             }
             PERIPH_END_MARKER.matches(line) -> {
                 inPeriph = false
-                pendingBreak += PERIPH_END
+                pendingBreak += PERIPH_END + PARAGRAPH.toString()
                 continue
             }
         }
@@ -256,7 +322,7 @@ fun parseUsfm(content: String): ScriptureBook {
         val paragraph = PARAGRAPH_LINE.find(line)
         val poetry = POETRY_LINE.find(line)
         if (paragraph != null) {
-            pendingBreak = PARAGRAPH.toString()
+            if (inPeriph) pendingBreak += PARAGRAPH.toString() else pendingBreak = PARAGRAPH.toString()
             line = paragraph.groupValues[1]
         } else if (poetry != null) {
             val qLevel = (poetry.groupValues[1].toIntOrNull() ?: 1).coerceIn(1, 9)
@@ -270,11 +336,17 @@ fun parseUsfm(content: String): ScriptureBook {
         val verseAttrs = wordAttributes.getOrPut(chapter) { mutableMapOf() }
         fun append(text: String) {
             val cleaned = stripUsfmMarkup(text)
-            if (verse < 0 || cleaned.isEmpty()) return
+            if (cleaned.isEmpty()) return
             val attrs = text.extractWordAttributes()
             if (attrs.isNotEmpty()) verseAttrs.getOrPut(verse) { mutableListOf() }.addAll(attrs)
 
             val heading = pendingHeading?.let { "$HEADING$it$HEADING" } ?: ""
+            if (verse < 0) {
+                // Accumulate content before the first verse into pendingBreak
+                pendingBreak += heading + cleaned
+                pendingHeading = null
+                return
+            }
             val existing = verses.getValue(verse)
             verses[verse] = when {
                 existing.isEmpty() -> heading + pendingBreak + cleaned
