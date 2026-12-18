@@ -17,6 +17,9 @@
 
 package io.github.danzuep.usfmbible.core.repository.remote
 
+import io.github.danzuep.usfmbible.core.STYLE_CLOSE
+import io.github.danzuep.usfmbible.core.STYLE_OPEN
+import io.github.danzuep.usfmbible.core.StyleType
 import io.github.danzuep.usfmbible.core.Table
 import io.github.danzuep.usfmbible.core.TableCell
 import io.github.danzuep.usfmbible.core.TableRow
@@ -116,6 +119,43 @@ private val TASK_ITEM = Regex("""^\[([ xX])\] +(.*)$""")
 private val TABLE_ROW = Regex("""^\|(.*)\|$""")
 private val TABLE_DELIMITER = Regex("""^\|(?:[ \t]*:?-+:?[ \t]*\|)+$""")
 private val QUOTE_MARKER = Regex("""^ {0,3}> ?""")
+
+// Inline markup: bold+italic (***), bold (**), italic (*), strikethrough (~~), inline code (`), links ([]( )), images (![]()).
+private val INLINE_CODE = Regex("""`([^`]+?)`""")
+private val INLINE_BOLD_ITALIC = Regex("""\*\*\*([^*]+?)\*\*\*""")
+private val INLINE_BOLD = Regex("""\*\*([^*]+?)\*\*""")
+private val INLINE_ITALIC = Regex("""\*([^*]+?)\*""")
+private val INLINE_STRIKETHROUGH = Regex("""~~([^~]+?)~~""")
+
+/** Converts CommonMark inline markup to the same STYLE_OPEN/type/content/STYLE_CLOSE format used by the USFM parser. */
+private fun parseInlineMarkup(text: String): String {
+    var result = text
+    // Protect inline code spans so their contents aren't processed as emphasis.
+    val codeSpans = mutableListOf<String>()
+    result = INLINE_CODE.replace(result) {
+        codeSpans.add(it.groupValues[1])
+        "\uFFFDC${codeSpans.size - 1}\uFFFDE"
+    }
+    // Bold + italic: ***text***
+    result = INLINE_BOLD_ITALIC.replace(result) {
+        "${STYLE_OPEN}${StyleType.BOLD.code}${STYLE_OPEN}${StyleType.ITALIC.code}${it.groupValues[1]}${STYLE_CLOSE}${STYLE_CLOSE}"
+    }
+    // Bold: **text**
+    result = INLINE_BOLD.replace(result) {
+        "${STYLE_OPEN}${StyleType.BOLD.code}${it.groupValues[1]}$STYLE_CLOSE"
+    }
+    // Italic: *text*
+    result = INLINE_ITALIC.replace(result) {
+        "${STYLE_OPEN}${StyleType.ITALIC.code}${it.groupValues[1]}$STYLE_CLOSE"
+    }
+    // Strikethrough: ~~text~~ -> drop the tildes (no USFM equivalent)
+    result = INLINE_STRIKETHROUGH.replace(result) { it.groupValues[1] }
+    // Restore inline code spans
+    for ((i, code) in codeSpans.withIndex()) {
+        result = result.replace("\uFFFDC$i\uFFFDE", "`$code`")
+    }
+    return result
+}
 
 private fun parseTableRow(line: String): List<String> =
         TABLE_ROW.find(line)?.groupValues[1]?.split('|')?.map { it.trim() } ?: emptyList()
@@ -290,14 +330,15 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
 private const val MAX_INDENT = 3
 
 private fun splitBlock(text: String, template: CopyrightBlock): List<CopyrightBlock> {
-    if (text.length <= MAX_BLOCK_LENGTH) return listOf(template.copy(text = text))
+    val marked = parseInlineMarkup(text)
+    if (marked.length <= MAX_BLOCK_LENGTH) return listOf(template.copy(text = marked))
     val parts = mutableListOf<CopyrightBlock>()
     var start = 0
-    while (start < text.length) {
-        var end = minOf(start + MAX_BLOCK_LENGTH, text.length)
+    while (start < marked.length) {
+        var end = minOf(start + MAX_BLOCK_LENGTH, marked.length)
         // Break after a space or line break if there is one, so words (and short links) stay whole.
-        if (end < text.length) text.lastIndexOfAny(charArrayOf(' ', '\n'), end).takeIf { it > start }?.let { end = it + 1 }
-        parts += template.copy(text = text.substring(start, end).trim())
+        if (end < marked.length) marked.lastIndexOfAny(charArrayOf(' ', '\n'), end).takeIf { it > start }?.let { end = it + 1 }
+        parts += template.copy(text = marked.substring(start, end).trim())
         start = end
     }
     return parts.filter { it.text.isNotEmpty() }

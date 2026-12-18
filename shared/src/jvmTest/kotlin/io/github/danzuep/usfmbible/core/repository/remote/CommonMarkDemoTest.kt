@@ -17,6 +17,9 @@
 
 package io.github.danzuep.usfmbible.core.repository.remote
 
+import io.github.danzuep.usfmbible.core.STYLE_CLOSE
+import io.github.danzuep.usfmbible.core.STYLE_OPEN
+import io.github.danzuep.usfmbible.core.StyleType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -25,6 +28,8 @@ class CommonMarkDemoTest {
         parseCopyrightMarkdown(it.lineSequence())
     }
 
+    private fun style(type: StyleType, content: String) = "$STYLE_OPEN${type.code}$content$STYLE_CLOSE"
+
     @Test
     fun `test CommonMarkDemo parses to the expected blocks`() {
         assertEquals(
@@ -32,7 +37,7 @@ class CommonMarkDemoTest {
                 CopyrightBlock("Heading 1", heading = true, level = 1),
                 CopyrightBlock("Heading 2", heading = true, level = 2),
                 CopyrightBlock("Heading 3", heading = true, level = 3),
-                CopyrightBlock("This is a standard paragraph with **bold text**, *italic text*, ***bold and italic***, and ~~strikethrough~~."),
+                CopyrightBlock("This is a standard paragraph with ${style(StyleType.BOLD, "bold text")}, ${style(StyleType.ITALIC, "italic text")}, ${style(StyleType.BOLD, style(StyleType.ITALIC, "bold and italic"))}, and strikethrough."),
                 CopyrightBlock("", rule = true),
                 CopyrightBlock("Lists", heading = true, level = 3),
                 CopyrightBlock("• Unordered item 1"),

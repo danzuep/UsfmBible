@@ -16,42 +16,21 @@
 
 package io.github.danzuep.usfmbible.core.repository.remote
 
-import io.github.danzuep.usfmbible.core.ADDED_END
-import io.github.danzuep.usfmbible.core.ADDED_START
-import io.github.danzuep.usfmbible.core.BOLD_END
-import io.github.danzuep.usfmbible.core.BOLD_START
-import io.github.danzuep.usfmbible.core.DROPPED_CAPSULE_END
-import io.github.danzuep.usfmbible.core.DROPPED_CAPSULE_START
 import io.github.danzuep.usfmbible.core.HEADING
-import io.github.danzuep.usfmbible.core.ITALIC_END
-import io.github.danzuep.usfmbible.core.ITALIC_START
 import io.github.danzuep.usfmbible.core.NOTE_MARK
 import io.github.danzuep.usfmbible.core.PARAGRAPH
-import io.github.danzuep.usfmbible.core.PERSON_NAME_END
-import io.github.danzuep.usfmbible.core.PERSON_NAME_START
-import io.github.danzuep.usfmbible.core.PRONOUNCIATION_END
-import io.github.danzuep.usfmbible.core.PRONOUNCIATION_START
-import io.github.danzuep.usfmbible.core.QUOTATION_END
-import io.github.danzuep.usfmbible.core.QUOTATION_START
 import io.github.danzuep.usfmbible.core.RED_LETTER_END
 import io.github.danzuep.usfmbible.core.RED_LETTER_START
 import io.github.danzuep.usfmbible.core.RUBY_MARK
 import io.github.danzuep.usfmbible.core.RUBY_SEPARATOR
-import io.github.danzuep.usfmbible.core.SMALL_CAPS_END
-import io.github.danzuep.usfmbible.core.SMALL_CAPS_START
-import io.github.danzuep.usfmbible.core.SUBSCRIPT_END
-import io.github.danzuep.usfmbible.core.SUBSCRIPT_START
-import io.github.danzuep.usfmbible.core.SUPERSCRIPT_END
-import io.github.danzuep.usfmbible.core.SUPERSCRIPT_START
+import io.github.danzuep.usfmbible.core.STYLE_CLOSE
+import io.github.danzuep.usfmbible.core.STYLE_OPEN
+import io.github.danzuep.usfmbible.core.StyleType
 import io.github.danzuep.usfmbible.core.TABLE_CELL
 import io.github.danzuep.usfmbible.core.TABLE_END
 import io.github.danzuep.usfmbible.core.TABLE_HEADER
 import io.github.danzuep.usfmbible.core.TABLE_ROW
 import io.github.danzuep.usfmbible.core.TABLE_START
-import io.github.danzuep.usfmbible.core.UNDERLINE_END
-import io.github.danzuep.usfmbible.core.UNDERLINE_START
-import io.github.danzuep.usfmbible.core.WORD_GREEK_END
-import io.github.danzuep.usfmbible.core.WORD_GREEK_START
 import io.github.danzuep.usfmbible.core.removeRuby
 
 /** The 66 book canon followed by the deuterocanon, in the app's order (0-based book index = position in this list). */
@@ -90,24 +69,24 @@ private val RED_LETTER_WORD = Regex("""\\w\s+([^\\]*?)\|[^\\]*?red\s*=\s*"true"[
 private val RED_LETTER_RJ = Regex("""\\rj\s+([\s\S]*?)\\rj\*""")
 private val RED_LETTER_RJ_INLINE = Regex("""\\rj\s+([^\\]*?)\\rj\*""")
 
-// USFM character styles: opening marker, closing marker, VerseStructure marker pair.
-private data class StyleMarker(val open: String, val close: String, val start: Char, val end: Char)
+// USFM character styles: opening marker, closing marker, and the StyleType encoded in stored text.
+private data class StyleMarker(val open: String, val close: String, val type: StyleType)
 private val USFM_STYLES = listOf(
-    StyleMarker("\\bd", "\\bd*", BOLD_START, BOLD_END),
-    StyleMarker("\\bi", "\\bi*", ITALIC_START, ITALIC_END),
-    StyleMarker("\\it", "\\it*", ITALIC_START, ITALIC_END),
-    StyleMarker("\\bu", "\\bu*", UNDERLINE_START, UNDERLINE_END),
-    StyleMarker("\\sc", "\\sc*", SMALL_CAPS_START, SMALL_CAPS_END),
-    StyleMarker("\\sup", "\\sup*", SUPERSCRIPT_START, SUPERSCRIPT_END),
-    StyleMarker("\\sub", "\\sub*", SUBSCRIPT_START, SUBSCRIPT_END),
-    StyleMarker("\\nd", "\\nd*", DROPPED_CAPSULE_START, DROPPED_CAPSULE_END),
-    StyleMarker("\\wj", "\\wj*", WORD_GREEK_START, WORD_GREEK_END),
-    StyleMarker("\\add", "\\add*", ADDED_START, ADDED_END),
-    StyleMarker("\\pro", "\\pro*", PRONOUNCIATION_START, PRONOUNCIATION_END),
-    StyleMarker("\\qt", "\\qt*", QUOTATION_START, QUOTATION_END),
-    StyleMarker("\\pn", "\\pn*", PERSON_NAME_START, PERSON_NAME_END),
-    StyleMarker("\\rq", "\\rq*", QUOTATION_START, QUOTATION_END),
-    StyleMarker("\\qs", "\\qs*", QUOTATION_START, QUOTATION_END),
+    StyleMarker("\\bd", "\\bd*", StyleType.BOLD),
+    StyleMarker("\\bi", "\\bi*", StyleType.ITALIC),
+    StyleMarker("\\it", "\\it*", StyleType.ITALIC),
+    StyleMarker("\\bu", "\\bu*", StyleType.UNDERLINE),
+    StyleMarker("\\sc", "\\sc*", StyleType.SMALL_CAPS),
+    StyleMarker("\\sup", "\\sup*", StyleType.SUPERSCRIPT),
+    StyleMarker("\\sub", "\\sub*", StyleType.SUBSCRIPT),
+    StyleMarker("\\nd", "\\nd*", StyleType.DROPPED_CAPSULE),
+    StyleMarker("\\wj", "\\wj*", StyleType.WORD_GREEK),
+    StyleMarker("\\add", "\\add*", StyleType.ADDED),
+    StyleMarker("\\pro", "\\pro*", StyleType.PRONOUNCIATION),
+    StyleMarker("\\qt", "\\qt*", StyleType.QUOTATION),
+    StyleMarker("\\pn", "\\pn*", StyleType.PERSON_NAME),
+    StyleMarker("\\rq", "\\rq*", StyleType.QUOTATION),
+    StyleMarker("\\qs", "\\qs*", StyleType.QUOTATION),
 )
 
 private fun styleRegex(style: StyleMarker): Regex = Regex("""${Regex.escape(style.open)}\s*([\s\S]*?)${Regex.escape(style.close)}""")
@@ -119,7 +98,7 @@ fun stripUsfmMarkup(text: String): String {
     while (true) {
         val before = result
         result = result.replace(NOTE) { noteMarkup(it) }
-        for (style in USFM_STYLES) result = result.replace(styleRegex(style)) { "${style.start}${it.groupValues[1]}${style.end}" }
+        for (style in USFM_STYLES) result = result.replace(styleRegex(style)) { "${STYLE_OPEN}${style.type.code}${it.groupValues[1]}${STYLE_CLOSE}" }
         result = result.replace(RED_LETTER_WORD) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
             .replace(RED_LETTER_RJ) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
             .replace(RED_LETTER_RJ_INLINE) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }

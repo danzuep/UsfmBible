@@ -90,24 +90,24 @@ This document tracks USFM (Unified Standard Format Markers) support in the USFM 
 
 | Marker | Description | Status | Notes |
 |--------|-------------|--------|-------|
-| `\add` | Added text (italics) | ✅ | Stored as `ADDED_START`/`ADDED_END` (U+E010/E011) |
+| `\add` | Added text (italics) | ✅ | Stored as `STYLE_OPEN` + type code + content + `STYLE_CLOSE` (U+E010/U+E011) |
 | `\bk` | Book name in text | ❌ | Stripped |
 | `\dc` | Deuterocanonical | ❌ | Stripped |
 | `\em` | Emphasis (italics) | ⚠️ | Stripped; text content kept |
-| `\bd` | Bold | ✅ | Stored as `BOLD_START`/`BOLD_END` (U+E000/E001) |
+| `\bd` | Bold | ✅ | Stored as `STYLE_OPEN` + `b` + content + `STYLE_CLOSE` |
 | `\bdit` | Bold + italic | ❌ | Stripped (use `\bd` around `\it`) |
-| `\it` | Italic | ✅ | Stored as `ITALIC_START`/`ITALIC_END` (U+E002/E003); also `\bi` |
-| `\sc` | Small caps | ✅ | Stored as `SMALL_CAPS_START`/`SMALL_CAPS_END` (U+E006/E007) |
-| `\sup` | Superscript | ✅ | Stored as `SUPERSCRIPT_START`/`SUPERSCRIPT_END` (U+E008/E009) |
-| `\sub` | Subscript | ✅ | Stored as `SUBSCRIPT_START`/`SUBSCRIPT_END` (U+E00A/E00B) |
-| `\bu` | Underline | ✅ | Stored as `UNDERLINE_START`/`UNDERLINE_END` (U+E004/E005) |
-| `\nd` | Dropped capsule | ✅ | Stored as `DROPPED_CAPSULE_START`/`DROPPED_CAPSULE_END` (U+E00C/E00D) |
-| `\wj` | Word in Greek | ✅ | Stored as `WORD_GREEK_START`/`WORD_GREEK_END` (U+E00E/E00F) |
-| `\pro` | Pronunciation | ✅ | Stored as `PRONOUNCIATION_START`/`PRONOUNCIATION_END` (U+E012/E013) |
-| `\qt` | Quotation | ✅ | Stored as `QUOTATION_START`/`QUOTATION_END` (U+E014/E015) |
-| `\pn` | Personal name | ✅ | Stored as `PERSON_NAME_START`/`PERSON_NAME_END` (U+E016/E017) |
-| `\rq` | Reading (quote) | ✅ | Stored as `QUOTATION_*` markers |
-| `\qs` | Small quotation | ✅ | Stored as `QUOTATION_*` markers |
+| `\it` | Italic | ✅ | Stored as `STYLE_OPEN` + `i` + content + `STYLE_CLOSE`; also `\bi` |
+| `\sc` | Small caps | ✅ | Stored as `STYLE_OPEN` + `s` + content + `STYLE_CLOSE` |
+| `\sup` | Superscript | ✅ | Stored as `STYLE_OPEN` + `p` + content + `STYLE_CLOSE` |
+| `\sub` | Subscript | ✅ | Stored as `STYLE_OPEN` + `t` + content + `STYLE_CLOSE` |
+| `\bu` | Underline | ✅ | Stored as `STYLE_OPEN` + `u` + content + `STYLE_CLOSE` |
+| `\nd` | Dropped capsule | ✅ | Stored as `STYLE_OPEN` + `d` + content + `STYLE_CLOSE` |
+| `\wj` | Word in Greek | ✅ | Stored as `STYLE_OPEN` + `g` + content + `STYLE_CLOSE` |
+| `\pro` | Pronunciation | ✅ | Stored as `STYLE_OPEN` + `r` + content + `STYLE_CLOSE` |
+| `\qt` | Quotation | ✅ | Stored as `STYLE_OPEN` + `q` + content + `STYLE_CLOSE` |
+| `\pn` | Personal name | ✅ | Stored as `STYLE_OPEN` + `n` + content + `STYLE_CLOSE` |
+| `\rq` | Reading (quote) | ✅ | Stored as `STYLE_OPEN` + `q` + content + `STYLE_CLOSE` |
+| `\qs` | Small quotation | ✅ | Stored as `STYLE_OPEN` + `q` + content + `STYLE_CLOSE` |
 | `\w` | Word-level attribute | ⚠️ | Attributes stripped; text content kept; `red="true"` becomes red letter |
 | `\wg` | Word-level gloss | ❌ | Stripped |
 | `\wh` | Word-level Hebrew | ❌ | Stripped |
@@ -116,9 +116,9 @@ This document tracks USFM (Unified Standard Format Markers) support in the USFM 
 | `\wn` | Word-level note | ❌ | Stripped |
 | `\wl` | Word-level lemma | ❌ | Stripped |
 
-**Red letter:** `\w ...|red="true"...\w*` and `\rj ...\rj*` wrap text in `RED_LETTER_START`/`RED_LETTER_END` (U+201E/U+201D); see the red letter tests.
+**Character styles:** all inline styles use a single `STYLE_OPEN`/`STYLE_CLOSE` pair (U+E010/U+E011); the style type is the char immediately after `STYLE_OPEN` (`b`=bold, `i`=italic, `u`=underline, `s`=small caps, `p`=superscript, `t`=subscript, `d`=dropped capsule, `g`=word-in-Greek, `a`=added, `r`=pronunciation, `q`=quotation, `n`=personal name). Styles nest; `hasTextStyle()`/`removeTextStyles()` detect and strip them.
 
-**Rendering:** styles are stored as private-use START/END pairs; `hasTextStyle()`/`removeTextStyles()` help detect and strip them. The reading view renders them (bold/italic/underline/small caps/superscript/subscript/dropped capsule/word-in-Greek/added/pronunciation/quotation/personal name).
+**Rendering:** styles are stored as private-use START/END pairs in verse text; the reading view renders them via `toDisplayedText()` (styles preserved), while `stripStructure()` (search/TTS) removes them.
 
 ---
 

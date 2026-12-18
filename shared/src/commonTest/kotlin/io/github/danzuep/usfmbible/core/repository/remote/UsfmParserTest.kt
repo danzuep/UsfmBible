@@ -16,41 +16,21 @@
 
 package io.github.danzuep.usfmbible.core.repository.remote
 
-import io.github.danzuep.usfmbible.core.ADDED_END
-import io.github.danzuep.usfmbible.core.ADDED_START
-import io.github.danzuep.usfmbible.core.BOLD_END
-import io.github.danzuep.usfmbible.core.BOLD_START
-import io.github.danzuep.usfmbible.core.DROPPED_CAPSULE_END
-import io.github.danzuep.usfmbible.core.DROPPED_CAPSULE_START
-import io.github.danzuep.usfmbible.core.ITALIC_END
-import io.github.danzuep.usfmbible.core.ITALIC_START
-import io.github.danzuep.usfmbible.core.PERSON_NAME_END
-import io.github.danzuep.usfmbible.core.PERSON_NAME_START
-import io.github.danzuep.usfmbible.core.PRONOUNCIATION_END
-import io.github.danzuep.usfmbible.core.PRONOUNCIATION_START
-import io.github.danzuep.usfmbible.core.QUOTATION_END
-import io.github.danzuep.usfmbible.core.QUOTATION_START
+import io.github.danzuep.usfmbible.core.STYLE_CLOSE
+import io.github.danzuep.usfmbible.core.STYLE_OPEN
+import io.github.danzuep.usfmbible.core.StyleType
 import io.github.danzuep.usfmbible.core.RED_LETTER_END
 import io.github.danzuep.usfmbible.core.RED_LETTER_START
 import io.github.danzuep.usfmbible.core.RUBY_MARK
 import io.github.danzuep.usfmbible.core.RUBY_SEPARATOR
-import io.github.danzuep.usfmbible.core.SMALL_CAPS_END
-import io.github.danzuep.usfmbible.core.SMALL_CAPS_START
-import io.github.danzuep.usfmbible.core.SUBSCRIPT_END
-import io.github.danzuep.usfmbible.core.SUBSCRIPT_START
-import io.github.danzuep.usfmbible.core.SUPERSCRIPT_END
-import io.github.danzuep.usfmbible.core.SUPERSCRIPT_START
-import io.github.danzuep.usfmbible.core.UNDERLINE_END
-import io.github.danzuep.usfmbible.core.UNDERLINE_START
-import io.github.danzuep.usfmbible.core.WORD_GREEK_END
-import io.github.danzuep.usfmbible.core.WORD_GREEK_START
 import io.github.danzuep.usfmbible.core.Bible
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-class UsfmTest {
+class UsfmParserTest {
     private fun ruby(base: String, reading: String) = "$RUBY_MARK$base$RUBY_SEPARATOR$reading$RUBY_MARK"
+    private fun style(type: StyleType, content: String) = "$STYLE_OPEN${type.code}$content$STYLE_CLOSE"
 
     @Test
     fun `test stripUsfmMarkup`() {
@@ -182,31 +162,31 @@ class UsfmTest {
 
     @Test
     fun `test stripUsfmMarkup keeps character styles`() {
-        assertEquals("${BOLD_START}bold${BOLD_END}", stripUsfmMarkup("\\bd bold\\bd*"))
-        assertEquals("${ITALIC_START}italic${ITALIC_END}", stripUsfmMarkup("\\bi italic\\bi*"))
-        assertEquals("${ITALIC_START}italic${ITALIC_END}", stripUsfmMarkup("\\it italic\\it*"))
-        assertEquals("${UNDERLINE_START}under${UNDERLINE_END}", stripUsfmMarkup("\\bu under\\bu*"))
-        assertEquals("${SMALL_CAPS_START}caps${SMALL_CAPS_END}", stripUsfmMarkup("\\sc caps\\sc*"))
-        assertEquals("${SUPERSCRIPT_START}top${SUPERSCRIPT_END}", stripUsfmMarkup("\\sup top\\sup*"))
-        assertEquals("${SUBSCRIPT_START}bottom${SUBSCRIPT_END}", stripUsfmMarkup("\\sub bottom\\sub*"))
-        assertEquals("${DROPPED_CAPSULE_START}capsule${DROPPED_CAPSULE_END}", stripUsfmMarkup("\\nd capsule\\nd*"))
-        assertEquals("${WORD_GREEK_START}word${WORD_GREEK_END}", stripUsfmMarkup("\\wj word\\wj*"))
-        assertEquals("${ADDED_START}added${ADDED_END}", stripUsfmMarkup("\\add added\\add*"))
-        assertEquals("${PRONOUNCIATION_START}pron${PRONOUNCIATION_END}", stripUsfmMarkup("\\pro pron\\pro*"))
-        assertEquals("${QUOTATION_START}quote${QUOTATION_END}", stripUsfmMarkup("\\qt quote\\qt*"))
-        assertEquals("${PERSON_NAME_START}name${PERSON_NAME_END}", stripUsfmMarkup("\\pn name\\pn*"))
+        assertEquals(style(StyleType.BOLD, "bold"), stripUsfmMarkup("\\bd bold\\bd*"))
+        assertEquals(style(StyleType.ITALIC, "italic"), stripUsfmMarkup("\\bi italic\\bi*"))
+        assertEquals(style(StyleType.ITALIC, "italic"), stripUsfmMarkup("\\it italic\\it*"))
+        assertEquals(style(StyleType.UNDERLINE, "under"), stripUsfmMarkup("\\bu under\\bu*"))
+        assertEquals(style(StyleType.SMALL_CAPS, "caps"), stripUsfmMarkup("\\sc caps\\sc*"))
+        assertEquals(style(StyleType.SUPERSCRIPT, "top"), stripUsfmMarkup("\\sup top\\sup*"))
+        assertEquals(style(StyleType.SUBSCRIPT, "bottom"), stripUsfmMarkup("\\sub bottom\\sub*"))
+        assertEquals(style(StyleType.DROPPED_CAPSULE, "capsule"), stripUsfmMarkup("\\nd capsule\\nd*"))
+        assertEquals(style(StyleType.WORD_GREEK, "word"), stripUsfmMarkup("\\wj word\\wj*"))
+        assertEquals(style(StyleType.ADDED, "added"), stripUsfmMarkup("\\add added\\add*"))
+        assertEquals(style(StyleType.PRONOUNCIATION, "pron"), stripUsfmMarkup("\\pro pron\\pro*"))
+        assertEquals(style(StyleType.QUOTATION, "quote"), stripUsfmMarkup("\\qt quote\\qt*"))
+        assertEquals(style(StyleType.PERSON_NAME, "name"), stripUsfmMarkup("\\pn name\\pn*"))
         // Nested styles
         assertEquals(
-            "${BOLD_START}a ${ITALIC_START}b${ITALIC_END} c${BOLD_END}",
+            "${style(StyleType.BOLD, "a ")}${style(StyleType.ITALIC, "b")} ${style(StyleType.BOLD, "c")}",
             stripUsfmMarkup("\\bd a \\it b\\it* c\\bd*")
         )
         // Styles inside a red letter
         assertEquals(
-            "\u201E${BOLD_START}love${BOLD_END}\u201D us",
+            "\u201E${style(StyleType.BOLD, "love")}\u201D us",
             stripUsfmMarkup("\\rj \\bd love\\bd*\\rj* us")
         )
         // Styles keep inner regular markers stripped
-        assertEquals("${BOLD_START}the word here${BOLD_END}", stripUsfmMarkup("\\bd the \\add word\\add* here\\bd*"))
+        assertEquals(style(StyleType.BOLD, "the word here"), stripUsfmMarkup("\\bd the \\add word\\add* here\\bd*"))
         // Plain text without styles is unchanged
         assertEquals("plain text", stripUsfmMarkup("plain text"))
     }
@@ -223,7 +203,7 @@ class UsfmTest {
         )
         assertEquals(
             mapOf(
-                1 to "\u201Elove\u201D and ${BOLD_START}bold${BOLD_END} ${ITALIC_START}italic${ITALIC_END}",
+                1 to "\u201Elove\u201D and ${style(StyleType.BOLD, "bold")} ${style(StyleType.ITALIC, "italic")}",
                 2 to "\u201EThe Lord\u201D says",
             ),
             book.chapters.getValue(1)
