@@ -182,7 +182,7 @@ private class VersesPage(inflater: LayoutInflater, container: ViewGroup, reorder
 private class ParatextPage(inflater: LayoutInflater, container: ViewGroup, private val openVerse: (VerseIndex, Int) -> Unit)
     : VerseDetailPage<PageVerseDetailNotesBinding>(PageVerseDetailNotesBinding.inflate(inflater, container, false)) {
     override fun bind(verseDetail: VerseDetailViewData, settings: Settings) {
-        if (!settings.showParatextOn) {
+        if (!settings.showExtraParatextOn) {
             viewBinding.footnotesTitle.visibility = View.GONE
             viewBinding.footnotesScroll.visibility = View.GONE
             viewBinding.crossReferencesTitle.visibility = View.GONE

@@ -160,7 +160,7 @@ private fun noteMarkup(match: MatchResult): String {
 
 private val HEADING_LINE = Regex("""^\\(?:s\d?|ms\d?)\s+(.*)""")
 private val PARAGRAPH_LINE = Regex("""^\\(?:p|m|pi\d?|mi|pm[a-z]?|po|pr|cls|li\d?|lim\d?|ph\d?)(?:\s+(.*))?$""")
-private val POETRY_LINE = Regex("""^\\q(\d?)(?:\s+(.*))?$""")
+private val POETRY_LINE = Regex("""^\\q([\dm]?)(?:\s+(.*))?$""")
 
 /** What a USFM file says about its translation; any part may be missing. */
 class UsfmMetadata(val name: String?, val shortName: String?, val language: String?)
