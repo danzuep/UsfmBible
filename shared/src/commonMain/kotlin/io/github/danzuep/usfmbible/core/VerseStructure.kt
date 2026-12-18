@@ -57,7 +57,7 @@ private val RUBY_REGEX = Regex("$RUBY_MARK([^$RUBY_MARK$RUBY_SEPARATOR]*)$RUBY_S
 private val HEADING_CONTENT_REGEX = Regex("$HEADING([^$HEADING]*)$HEADING")
 private val RED_LETTER_REGEX = Regex("$RED_LETTER_START([^$RED_LETTER_START$RED_LETTER_END]*)$RED_LETTER_END")
 private val STYLE_REGEX = Regex("$STYLE_OPEN(.)[\\s\\S]*?$STYLE_CLOSE")
-private val PERIPH_REGEX = Regex("$PERIPH_START[\\s\\S]*?$PERIPH_END")
+private val PERIPH_REGEX = Regex("$PERIPH_START([\\s\\S]*?)$PERIPH_END")
 private val TRANS_REGEX = Regex("$TRANS_START([^$TRANS_START$TRANS_END]*)$TRANS_END")
 
 /** A footnote ([isCrossReference] = false) or a cross-reference of a verse. */
