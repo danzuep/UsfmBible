@@ -56,11 +56,6 @@ class CommonMarkDemoTest {
                 CopyrightBlock("Code", heading = true, level = 3),
                 CopyrightBlock("Use `inline code` inside a sentence."),
                 CopyrightBlock("greet() {\n  echo \"Hello, \$1!\"\n}", code = true),
-                CopyrightBlock("Tables", heading = true, level = 3),
-                CopyrightBlock("Feature │ Syntax │ Support"),
-                CopyrightBlock("Left-aligned │ `:---` │ Yes"),
-                CopyrightBlock("Center-aligned │ `:---:` │ Yes"),
-                CopyrightBlock("Right-aligned │ `---:` │ Yes")
             ),
             blocks
         )

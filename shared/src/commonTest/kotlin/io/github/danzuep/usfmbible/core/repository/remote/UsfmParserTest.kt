@@ -253,7 +253,7 @@ class UsfmParserTest {
 
     @Test
     fun `test extractWordAttributes`() {
-        val text = "God \w  love|strong=\"H7225\"|lemma=\"agapao\"|gloss=\"love\"\w* us \w  serve|strong=\"G5342\"\w*"
+        val text = "God \\w  love|strong=\"H7225\"|lemma=\"agapao\"|gloss=\"love\"\\w* us \\w  serve|strong=\"G5342\"\\w*"
         val attrs = text.extractWordAttributes()
         assertEquals(2, attrs.size)
         assertEquals(WordAttribute("love", "H7225", "agapao", "love"), attrs[0])

@@ -64,19 +64,6 @@ private val WHITESPACE = Regex("""\s+""")
 private val VERSE = Regex("""\\v\s+(\d+)(?:-(\d+))?[a-z]?\s*""")
 private val NON_SCRIPTURE = Regex("""^\\(?:ms\d?|mr|s\d?|sr|r|d|sp|cl|cd|cp|qa|rem|h|toc\d|mt\d?|imt\d?|is\d?|ip|id|b)\b""")
 
-private val TABLE_START_MARKER = Regex("""^\\tbl\b""")
-private val TABLE_END_MARKER = Regex("""^\\tbl\*""")
-private val TABLE_ROW_MARKER = Regex("""^\\tr\b""")
-private val TABLE_ROW_END_MARKER = Regex("""^\\tr\*""")
-private val TABLE_CELL_MARKER = Regex("""^\\tc\b\s*(.*)""")
-private val TABLE_CELL_END_MARKER = Regex("""^\\tc\*""")
-private val TABLE_HEADER_MARKER = Regex("""^\\th\b\s*(.*)""")
-private val TABLE_HEADER_END_MARKER = Regex("""^\\th\*""")
-private val TABLE_HEADER_ROW_MARKER = Regex("""^\\thr\b""")
-private val TABLE_HEADER_ROW_END_MARKER = Regex("""^\\thr\*""")
-private val TABLE_CELL_ROW_MARKER = Regex("""^\\tcr\b""")
-private val TABLE_CELL_ROW_END_MARKER = Regex("""^\\tcr\*""")
-
 private val PERIPH_START_MARKER = Regex("""^\\periph\b""")
 private val PERIPH_END_MARKER = Regex("""^\\periph\*""")
 
@@ -235,14 +222,6 @@ fun parseUsfm(content: String): ScriptureBook {
     var inPeriph = false
     // Word-level attributes per (chapter, verse).
     val wordAttributes = mutableMapOf<Int, MutableMap<Int, MutableList<WordAttribute>>>()
-    // Table state
-    var inTable = false
-    var inRow = false
-    var inHeaderRow = false
-    var inCell = false
-    var inHeaderCell = false
-    var cellBuffer = StringBuilder()
-    var tableBuffer = StringBuilder()
 
     for (rawLine in content.removePrefix("\uFEFF").lines()) {
         var line = rawLine.trim()
@@ -280,79 +259,6 @@ fun parseUsfm(content: String): ScriptureBook {
         }
         if (chapter == 0) continue
         if (NON_SCRIPTURE.containsMatchIn(line) && !inPeriph) continue
-
-        // Table markers
-        if (TABLE_START_MARKER.matches(line)) {
-            inTable = true
-            tableBuffer.append(TABLE_START)
-            continue
-        }
-        if (TABLE_END_MARKER.matches(line)) {
-            if (inRow) {
-                if (inCell) { tableBuffer.append(cellBuffer).append(TABLE_CELL); inCell = false; cellBuffer.clear() }
-                if (inHeaderCell) { tableBuffer.append(cellBuffer).append(TABLE_HEADER); inHeaderCell = false; cellBuffer.clear() }
-                tableBuffer.append(TABLE_ROW)
-                inRow = false
-            }
-            inTable = false
-            tableBuffer.append(TABLE_END)
-            // Append completed table to current verse
-            val verses = chapters.getValue(chapter)
-            val tableText = tableBuffer.toString()
-            tableBuffer.clear()
-            if (verse >= 0 && tableText.isNotEmpty()) {
-                val existing = verses.getOrPut(verse) { "" }
-                verses[verse] = if (existing.isEmpty()) tableText else existing + tableText
-            }
-            continue
-        }
-        if (TABLE_ROW_MARKER.matches(line) || TABLE_HEADER_ROW_MARKER.matches(line)) {
-            if (inRow) {
-                if (inCell) { tableBuffer.append(cellBuffer).append(TABLE_CELL); inCell = false; cellBuffer.clear() }
-                if (inHeaderCell) { tableBuffer.append(cellBuffer).append(TABLE_HEADER); inHeaderCell = false; cellBuffer.clear() }
-                tableBuffer.append(TABLE_ROW)
-            }
-            inRow = true
-            inHeaderRow = TABLE_HEADER_ROW_MARKER.matches(line)
-            continue
-        }
-        if (TABLE_ROW_END_MARKER.matches(line) || TABLE_HEADER_ROW_END_MARKER.matches(line)) {
-            if (inCell) { tableBuffer.append(cellBuffer).append(TABLE_CELL); inCell = false; cellBuffer.clear() }
-            if (inHeaderCell) { tableBuffer.append(cellBuffer).append(TABLE_HEADER); inHeaderCell = false; cellBuffer.clear() }
-            tableBuffer.append(TABLE_ROW)
-            inRow = false
-            continue
-        }
-        if (TABLE_CELL_MARKER.matches(line) || TABLE_CELL_ROW_MARKER.matches(line)) {
-            if (inCell) { tableBuffer.append(cellBuffer).append(TABLE_CELL); cellBuffer.clear() }
-            if (inHeaderCell) { tableBuffer.append(cellBuffer).append(TABLE_HEADER); cellBuffer.clear() }
-            inCell = true
-            inHeaderCell = false
-            val cellContent = TABLE_CELL_MARKER.find(line)?.groupValues[1] ?: TABLE_CELL_ROW_MARKER.find(line)?.groupValues[1] ?: ""
-            cellBuffer.append(stripUsfmMarkup(cellContent))
-            continue
-        }
-        if (TABLE_HEADER_MARKER.matches(line)) {
-            if (inCell) { tableBuffer.append(cellBuffer).append(TABLE_CELL); cellBuffer.clear() }
-            if (inHeaderCell) { tableBuffer.append(cellBuffer).append(TABLE_HEADER); cellBuffer.clear() }
-            inHeaderCell = true
-            val cellContent = TABLE_HEADER_MARKER.find(line)?.groupValues[1] ?: ""
-            cellBuffer.append(stripUsfmMarkup(cellContent))
-            continue
-        }
-        if (TABLE_CELL_END_MARKER.matches(line)) {
-            if (inCell) { tableBuffer.append(cellBuffer).append(TABLE_CELL); inCell = false; cellBuffer.clear() }
-            continue
-        }
-        if (TABLE_HEADER_END_MARKER.matches(line)) {
-            if (inHeaderCell) { tableBuffer.append(cellBuffer).append(TABLE_HEADER); inHeaderCell = false; cellBuffer.clear() }
-            continue
-        }
-        if (inTable) {
-            // Content inside table but not a recognized marker - accumulate in current cell
-            if (inCell || inHeaderCell) cellBuffer.append(" ").append(stripUsfmMarkup(line))
-            continue
-        }
 
         val paragraph = PARAGRAPH_LINE.find(line)
         val poetry = POETRY_LINE.find(line)

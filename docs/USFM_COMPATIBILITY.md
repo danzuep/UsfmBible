@@ -250,7 +250,6 @@ This document tracks USFM (Unified Standard Format Markers) support in the USFM 
 - **Deuterocanon** — All 73 books (66 canon + 7 deuterocanon) supported via `BOOK_CODES`
 - **Character formatting** — Bold, italic, underline, small caps, superscript/subscript, dropped capsule, word-in-Greek, added, pronunciation, quotation, personal name stored as inline style markers
 - **Red letter text** — `\w|red="true"` and `\rj` wrapped in `RED_LETTER_START`/`RED_LETTER_END`
-- **Tables** — `\tbl`..`\tcr` parsed into structured `Table` data via `extractTables()`
 - **USFM 3.0+** — `\periph` peripheral content and `\trans` translation notes parsed; `\trans` appears in the Paratext tab alongside footnotes
 
 ### Gaps & Suggested Fixes
@@ -311,7 +310,7 @@ See `UsfmTest.kt` for parser behavior verification. Key test cases:
 | P1 | `\w\|strong=...` | Strong's numbers | ⚠️ Parsed, not displayed | Word study |
 | P1 | `\w\|lemma=...` | Lemma | ⚠️ Parsed, not displayed | Word study |
 | P1 | `\w\|gloss=...` | Gloss | ⚠️ Parsed, not displayed | Word study |
-| P1 | Tables (`\tbl`..`\tcr`) | Tables | ✅ Parsed, not rendered | Data presentation |
+| P1 | Tables (`\tbl`..`\tcr`) | Tables | ❌ Stripped; not rendered | Data presentation |
 
 ### P2 — Nice to Have (Enhanced Experience)
 

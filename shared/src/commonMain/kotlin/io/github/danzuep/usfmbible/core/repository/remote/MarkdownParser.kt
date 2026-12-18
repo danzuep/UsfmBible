@@ -20,12 +20,9 @@ package io.github.danzuep.usfmbible.core.repository.remote
 import io.github.danzuep.usfmbible.core.STYLE_CLOSE
 import io.github.danzuep.usfmbible.core.STYLE_OPEN
 import io.github.danzuep.usfmbible.core.StyleType
-import io.github.danzuep.usfmbible.core.Table
-import io.github.danzuep.usfmbible.core.TableCell
-import io.github.danzuep.usfmbible.core.TableRow
 
 /**
- * A block of a markdown document: a paragraph, a heading of [level] when [heading] is set, a list item, a [code] block, a [rule], or a [table].
+ * A block of a markdown document: a paragraph, a heading of [level] when [heading] is set, a list item, a [code] block, or a [rule].
  * [indent] is the list nesting depth and [quote] the block quote depth. Inline markup (emphasis, code, links) stays as markdown.
  */
 data class CopyrightBlock(
@@ -35,17 +32,13 @@ data class CopyrightBlock(
     val indent: Int = 0,
     val quote: Int = 0,
     val code: Boolean = false,
-    val rule: Boolean = false,
-    val table: Table? = null
+    val rule: Boolean = false
 )
-
-/** Table cell alignment parsed from Markdown delimiter row. */
-enum class TableAlignment { NONE, LEFT, CENTER, RIGHT }
 
 private val HIDDEN_HTML = Regex("""<(script|style|head|title)\b[\s\S]*?</\1\s*>|<!--[\s\S]*?-->""", RegexOption.IGNORE_CASE)
 private val ANCHOR = Regex("""<a\b[^>]*?href\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)</a\s*>""", RegexOption.IGNORE_CASE)
 private val HEADING_TAG = Regex("""<h[1-6]\b[^>]*>([\s\S]*?)</h[1-6]\s*>""", RegexOption.IGNORE_CASE)
-private val BLOCK_TAG = Regex("""<(?:p|div|li|tr|ul|ol|table|blockquote|hr)\b[^>]*>|</(?:p|div|li|tr|ul|ol|table|blockquote)\s*>""", RegexOption.IGNORE_CASE)
+private val BLOCK_TAG = Regex("""<(?:p|div|li|ul|ol|blockquote|hr)\b[^>]*>|</(?:p|div|li|ul|ol|blockquote)\s*>""", RegexOption.IGNORE_CASE)
 private val LIST_ITEM = Regex("""<li\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val LINE_BREAK = Regex("""<br\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val ANY_TAG = Regex("""<[^>]*>""")
@@ -116,8 +109,6 @@ private val THEMATIC_BREAK = Regex("""^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$""")
 private val SETEXT_UNDERLINE = Regex("""^ {0,3}(=+|-+)[ \t]*$""")
 private val LIST_ITEM_START = Regex("""^( *)([-*+]|\d{1,9}[.)])[ \t]+(\S.*)$""")
 private val TASK_ITEM = Regex("""^\[([ xX])\] +(.*)$""")
-private val TABLE_ROW = Regex("""^\|(.*)\|$""")
-private val TABLE_DELIMITER = Regex("""^\|(?:[ \t]*:?-+:?[ \t]*\|)+$""")
 private val QUOTE_MARKER = Regex("""^ {0,3}> ?""")
 
 // Inline markup: bold+italic (***), bold (**), italic (*), strikethrough (~~), inline code (`), links ([]( )), images (![]()).
@@ -157,25 +148,10 @@ private fun parseInlineMarkup(text: String): String {
     return result
 }
 
-private fun parseTableRow(line: String): List<String> =
-        TABLE_ROW.find(line)?.groupValues[1]?.split('|')?.map { it.trim() } ?: emptyList()
-
-private fun parseAlignments(delimiterLine: String): List<TableAlignment> =
-        parseTableRow(delimiterLine).map { cell ->
-            val trimmed = cell.trim()
-            when {
-                trimmed.startsWith(":") && trimmed.endsWith(":") -> TableAlignment.CENTER
-                trimmed.startsWith(":") -> TableAlignment.LEFT
-                trimmed.endsWith(":") -> TableAlignment.RIGHT
-                else -> TableAlignment.NONE
-            }
-        }
-
 /**
  * Reads [lines] one at a time, so large files never need to be held as a single string or laid out as a single view.
  * Covers the everyday CommonMark blocks: ATX and setext headings, paragraphs (lines are joined), bullet and numbered
- * lists (with task checkboxes), nested block quotes, fenced code and thematic breaks. Tables are parsed with header,
- * alignment, and data rows.
+ * lists (with task checkboxes), nested block quotes, fenced code and thematic breaks.
  */
 fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
     val blocks = mutableListOf<CopyrightBlock>()
@@ -185,12 +161,6 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
     var fence: String? = null
     var hardBreak = false
     val code = StringBuilder()
-    // Table state
-    var inTable = false
-    var tableHeader: List<String>? = null
-    var tableAlignments: List<TableAlignment>? = null
-    var tableRows: MutableList<List<String>> = mutableListOf()
-    var tableQuote = 0
 
     fun flush() {
         text?.let { blocks += splitBlock(it.toString(), template) }
@@ -200,23 +170,6 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
     fun flushCode() {
         if (code.isNotEmpty()) blocks += splitBlock(code.toString().trimEnd('\n'), CopyrightBlock("", code = true))
         code.clear()
-    }
-
-    fun flushTable() {
-        if (inTable) {
-            val header = tableHeader
-            if (header != null) {
-                val headerCells = header.map { cell -> TableCell(cell, isHeader = true) }
-                val rows = tableRows.map { row -> TableRow(row.map { cell -> TableCell(cell, isHeader = false) }) }
-                val allRows = listOf(TableRow(headerCells)) + rows
-                val table = Table(allRows)
-                blocks += CopyrightBlock("", quote = tableQuote, table = table)
-            }
-        }
-        inTable = false
-        tableHeader = null
-        tableAlignments = null
-        tableRows.clear()
     }
 
     for (line in lines) {
@@ -243,7 +196,6 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
         }
         if (content.isBlank()) {
             flush()
-            flushTable()
             continue
         }
         if (text != null && template.quote != quote) flush()
@@ -251,18 +203,13 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
         val underline = SETEXT_UNDERLINE.find(content)
         val atx = ATX_HEADING.find(content)
         val list = LIST_ITEM_START.find(content)
-        val tableRowMatch = TABLE_ROW.find(trimmed)
-        val isTableRow = tableRowMatch != null
-        val isDelimiter = isTableRow && TABLE_DELIMITER.matches(trimmed)
         when {
             CODE_FENCE.containsMatchIn(content) -> {
                 flush()
-                flushTable()
                 fence = CODE_FENCE.find(content)!!.groupValues[1]
             }
             atx != null -> {
                 flush()
-                flushTable()
                 if (atx.groupValues[2].isNotEmpty()) blocks += splitBlock(atx.groupValues[2], CopyrightBlock("", heading = true, level = atx.groupValues[1].length, quote = quote))
             }
             underline != null && plainParagraph && text != null -> {
@@ -272,26 +219,10 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
             }
             THEMATIC_BREAK.containsMatchIn(content) -> {
                 flush()
-                flushTable()
                 blocks += CopyrightBlock("", rule = true, quote = quote)
-            }
-            isTableRow -> {
-                if (!inTable) {
-                    // First row of a potential table
-                    inTable = true
-                    tableQuote = quote
-                    tableHeader = parseTableRow(trimmed)
-                } else if (isDelimiter) {
-                    // Delimiter row - defines alignments
-                    tableAlignments = parseAlignments(trimmed)
-                } else {
-                    // Data row
-                    tableRows += parseTableRow(trimmed)
-                }
             }
             list != null -> {
                 flush()
-                flushTable()
                 val marker = list.groupValues[2]
                 val indent = minOf(list.groupValues[1].length / 2, MAX_INDENT)
                 val task = TASK_ITEM.find(list.groupValues[3].trim())
@@ -306,7 +237,6 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
                 plainParagraph = false
             }
             else -> {
-                flushTable()
                 val current = text
                 if (current == null) {
                     text = StringBuilder(trimmed)
