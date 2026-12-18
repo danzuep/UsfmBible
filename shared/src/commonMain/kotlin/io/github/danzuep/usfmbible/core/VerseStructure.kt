@@ -14,26 +14,36 @@
  * limitations under the License.
  */
 
+
 package io.github.danzuep.usfmbible.core
 
 /**
  * USFM structure kept inside the stored verse text so that chapters can be read as flowing paragraphs:
  * [PARAGRAPH] starts a new paragraph, a heading is wrapped in [HEADING] (at the start of a verse), and poetry lines
  * are separated by '\n' (indented with em spaces). Footnotes and cross-references are wrapped in [NOTE_MARK]s, see
- * [extractNotes]. Ruby is stored as [RUBY_MARK]base[RUBY_SEPARATOR]reading[RUBY_MARK], see [toRubyParts]. Everything outside the reading screen sees [stripStructure]d text.
+ * [extractNotes]. Ruby is stored as [RUBY_MARK]base[RUBY_SEPARATOR]reading[RUBY_MARK], see [toRubyParts].
+ * Tables are stored as [TABLE_START]...[TABLE_END] with rows separated by [TABLE_ROW] and cells by [TABLE_CELL].
+ * Headers use [TABLE_HEADER] instead of [TABLE_CELL]. Everything outside the reading screen sees [stripStructure]d text.
  */
 const val PARAGRAPH = '\u2029'
 const val HEADING = '\u2028'
 const val NOTE_MARK = '\u2027'
 const val RUBY_MARK = '\u2025'
 const val RUBY_SEPARATOR = '\u2024'
+const val TABLE_START = '\u2023'
+const val TABLE_END = '\u2022'
+const val TABLE_ROW = '\u2021'
+const val TABLE_CELL = '\u2020'
+const val TABLE_HEADER = '\u201F'
 
 private val HEADING_REGEX = Regex("$HEADING[^$HEADING]*$HEADING")
 private val NOTE_REGEX = Regex("$NOTE_MARK[fx][^$NOTE_MARK]*$NOTE_MARK")
 private val NOTE_CONTENT_REGEX = Regex("$NOTE_MARK([fx])([^$NOTE_MARK]*)$NOTE_MARK")
 private val RUBY_REGEX = Regex("$RUBY_MARK([^$RUBY_MARK$RUBY_SEPARATOR]*)$RUBY_SEPARATOR([^$RUBY_MARK]*)$RUBY_MARK")
 private val HEADING_CONTENT_REGEX = Regex("$HEADING([^$HEADING]*)$HEADING")
-
+private val TABLE_REGEX = Regex("$TABLE_START[\\s\\S]*?$TABLE_END")
+private val TABLE_ROW_REGEX = Regex("$TABLE_ROW([^$TABLE_ROW]*)")
+private val TABLE_CELL_REGEX = Regex("[$TABLE_CELL$TABLE_HEADER]([^$TABLE_CELL$TABLE_HEADER]*)")
 /** A footnote ([isCrossReference] = false) or a cross-reference of a verse. */
 class VerseNote(val isCrossReference: Boolean, val text: String)
 
@@ -73,10 +83,45 @@ fun String.hasNotes(): Boolean = indexOf(NOTE_MARK) >= 0
 /** The text without its footnotes and cross-references. */
 fun String.removeNotes(): String = if (indexOf(NOTE_MARK) < 0) this else replace(NOTE_REGEX, "")
 
+/** Removes table markup, keeping only cell text separated by tabs. */
+fun String.removeTables(): String =
+        if (indexOf(TABLE_START) < 0) this
+        else replace(TABLE_REGEX) { match ->
+            TABLE_ROW_REGEX.findAll(match.value).map { row ->
+                TABLE_CELL_REGEX.findAll(row.groupValues[1]).map { it.groupValues[1] }.joinToString("\t")
+            }.joinToString("\n")
+        }
+
+/** Extracts all tables from the text as structured data. */
+fun String.extractTables(): List<Table> =
+        TABLE_REGEX.findAll(this).map { match ->
+            val rows = TABLE_ROW_REGEX.findAll(match.groupValues[0]).map { rowMatch ->
+                val cells = TABLE_CELL_REGEX.findAll(rowMatch.groupValues[1]).map { cellMatch ->
+                    val isHeader = cellMatch.value.startsWith(TABLE_HEADER.toString())
+                    TableCell(cellMatch.groupValues[1], isHeader)
+                }.toList()
+                TableRow(cells)
+            }.toList()
+            Table(rows)
+        }.toList()
+
+/** A table cell; [isHeader] true for header cells (\th in USFM, header row in Markdown). */
+data class TableCell(val text: String, val isHeader: Boolean = false)
+
+/** A table row. */
+data class TableRow(val cells: List<TableCell>)
+
+/** A complete table. */
+data class Table(val rows: List<TableRow>) {
+    val header: List<TableCell> = rows.firstOrNull { it.cells.any { it.isHeader } }?.let { it.cells.filter { it.isHeader } } ?: emptyList()
+    val body: List<TableRow> = rows.filter { it.cells.none { it.isHeader } }
+    val columnCount: Int = rows.maxOfOrNull { it.cells.size } ?: 0
+}
+
 /** The plain verse text, without headings, notes, paragraph marks or the line breaks of poetry. */
 fun String.stripStructure(): String =
-        if (indexOf(PARAGRAPH) < 0 && indexOf(HEADING) < 0 && indexOf(NOTE_MARK) < 0 && indexOf(RUBY_MARK) < 0 && indexOf('\n') < 0) this
-        else removeNotes().removeRuby().replace(HEADING_REGEX, "").replace(PARAGRAPH, ' ').replace(Regex("[\\s\u2003]+"), " ").trim()
+        if (indexOf(PARAGRAPH) < 0 && indexOf(HEADING) < 0 && indexOf(NOTE_MARK) < 0 && indexOf(RUBY_MARK) < 0 && indexOf('\n') < 0 && indexOf(TABLE_START) < 0) this
+        else removeNotes().removeRuby().removeTables().replace(HEADING_REGEX, "").replace(PARAGRAPH, ' ').replace(Regex("[\\s\u2003]+"), " ").trim()
 
 fun Verse.stripStructure(): Verse = copy(
         text = text.copy(text = text.text.stripStructure()),
