@@ -42,11 +42,21 @@ val BOOK_CODES: List<String> = ("GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI
         "TOB JDT ESG WIS SIR BAR LJE S3Y SUS BEL 1MA 2MA 3MA 4MA 1ES 2ES MAN PS2").split(" ")
 
 /** A book of scripture, independent of the markup (USFM, USX, ...) it was read from. Verse numbers are 1-based. */
-class ScriptureBook(val code: String, val name: String?, val chapters: Map<Int, Map<Int, String>>)
+class ScriptureBook(
+    val code: String,
+    val name: String?,
+    val chapters: Map<Int, Map<Int, String>>,
+    val wordAttributes: Map<Int, Map<Int, List<WordAttribute>>> = emptyMap()
+)
+
+/** Word-level attributes from a \w ...|strong="..."|lemma="..."|gloss="..."\w* marker. */
+data class WordAttribute(val word: String, val strong: String?, val lemma: String?, val gloss: String?)
 
 private val NOTE = Regex("""\\(f|fe|x|ef|ex|trans)\b[\s\S]*?\\\1\*""")
 private val NOTE_CALLER = Regex("""^\s*[^\s\\]*\s*""")
 private val WORD_ATTRIBUTES = Regex("""\|[^\\]*?(?=\\\+?w\*)""")
+private val WORD_WITH_ATTRIBUTES = Regex("""\\w\s+([^|]*?)(?:\|([^\\]*?))?\\w\*""")
+private val ATTRIBUTE_KV = Regex("""(\w+)="([^"]*)"""")
 private val RUBY = Regex("""\\rb\s+([\s\S]*?)(?:\|([^\\]*))?\\rb\*""")
 private val ATTRIBUTE = Regex("""\w+="[^"]*"(?:\s+\w+="[^"]*")*""")
 private val MARKER = Regex("""\\\+?[a-z0-9-]+\*|\\\+?[a-z0-9-]+\s?""")
@@ -112,6 +122,17 @@ fun stripUsfmMarkup(text: String): String {
     }
     return result.removeMarkers()
 }
+
+/** Extracts word-level attributes (\w word|key="value"...\w*) from text, in order of appearance. */
+fun String.extractWordAttributes(): List<WordAttribute> =
+        WORD_WITH_ATTRIBUTES.findAll(this).map { match ->
+            val word = match.groupValues[1].trim()
+            val attrString = match.groupValues[2] ?: ""
+            val strong = ATTRIBUTE_KV.findAll(attrString).firstOrNull { it.groupValues[1] == "strong" }?.groupValues[2]
+            val lemma = ATTRIBUTE_KV.findAll(attrString).firstOrNull { it.groupValues[1] == "lemma" }?.groupValues[2]
+            val gloss = ATTRIBUTE_KV.findAll(attrString).firstOrNull { it.groupValues[1] == "gloss" }?.groupValues[2]
+            WordAttribute(word, strong, lemma, gloss)
+        }.toList()
 
 private fun String.removeMarkers(): String =
         replace(RUBY) { rubyMarkup(it) }.replace(WORD_ATTRIBUTES, "").replace(MARKER, "").replace(WHITESPACE, " ").trim()
@@ -212,6 +233,8 @@ fun parseUsfm(content: String): ScriptureBook {
     var pendingHeading: String? = null
     // Peripheral content (\periph...\periph*) state.
     var inPeriph = false
+    // Word-level attributes per (chapter, verse).
+    val wordAttributes = mutableMapOf<Int, MutableMap<Int, MutableList<WordAttribute>>>()
     // Table state
     var inTable = false
     var inRow = false
@@ -337,16 +360,20 @@ fun parseUsfm(content: String): ScriptureBook {
             pendingBreak = PARAGRAPH.toString()
             line = paragraph.groupValues[1]
         } else if (poetry != null) {
-            if (pendingBreak != PARAGRAPH.toString()) {
-                pendingBreak = "\n" + "\u2003".repeat(((poetry.groupValues[1].toIntOrNull() ?: 1) - 1).coerceAtLeast(0))
-            }
+            val qLevel = (poetry.groupValues[1].toIntOrNull() ?: 1).coerceIn(1, 9)
+            // Each \q level adds one level of indentation (em-space). \q1 is the base (no indent), \q2 indents once, etc.
+            val indent = "\u2003".repeat((qLevel - 1).coerceAtLeast(0))
+            pendingBreak = "\n$indent"
             line = poetry.groupValues[2]
         }
 
         val verses = chapters.getValue(chapter)
+        val verseAttrs = wordAttributes.getOrPut(chapter) { mutableMapOf() }
         fun append(text: String) {
             val cleaned = stripUsfmMarkup(text)
             if (verse < 0 || cleaned.isEmpty()) return
+            val attrs = text.extractWordAttributes()
+            if (attrs.isNotEmpty()) verseAttrs.getOrPut(verse) { mutableListOf() }.addAll(attrs)
 
             val heading = pendingHeading?.let { "$HEADING$it$HEADING" } ?: ""
             val existing = verses.getValue(verse)
@@ -370,7 +397,12 @@ fun parseUsfm(content: String): ScriptureBook {
         }
         append(line.substring(cursor))
     }
-    return ScriptureBook(requireNotNull(code) { "Missing \\id marker" }, name, chapters)
+    return ScriptureBook(
+        requireNotNull(code) { "Missing \\id marker" },
+        name,
+        chapters.mapValues { it.value.toMap() }.toMap(),
+        wordAttributes.mapValues { it.value.mapValues { it.value.toList() }.toMap() }.toMap()
+    )
 }
 
 /** Parses a zip entry as a USFM book of the canon or deuterocanon in [BOOK_CODES], or returns null if it is none. */
@@ -399,11 +431,14 @@ fun toRemoteTranslation(translationInfo: RemoteTranslationInfo, books: Map<Strin
 
     val bookNames = BOOK_CODES.map { code -> books[code]?.name ?: code }
     val verses = hashMapOf<Pair<Int, Int>, List<String>>()
+    val wordAttrs = hashMapOf<Pair<Int, Int>, List<List<WordAttribute>>>()
     BOOK_CODES.forEachIndexed { bookIndex, code ->
         books[code]?.chapters?.forEach { (chapter, chapterVerses) ->
             val last = chapterVerses.keys.maxOrNull() ?: return@forEach
             verses[Pair(bookIndex, chapter - 1)] = (1..last).map { chapterVerses[it] ?: "" }
+            val chapterAttrs = books[code]?.wordAttributes?.get(chapter) ?: emptyMap()
+            wordAttrs[Pair(bookIndex, chapter - 1)] = (1..last).map { chapterAttrs.getOrElse(it) { emptyList() } }
         }
     }
-    return RemoteTranslation(translationInfo, bookNames, bookNames, verses)
+    return RemoteTranslation(translationInfo, bookNames, bookNames, verses, wordAttrs)
 }

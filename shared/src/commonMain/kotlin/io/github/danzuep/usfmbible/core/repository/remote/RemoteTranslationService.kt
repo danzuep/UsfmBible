@@ -34,7 +34,8 @@ data class RemoteTranslation(
         val translationInfo: RemoteTranslationInfo,
         val bookNames: List<String>,
         val bookShortNames: List<String>,
-        val verses: Map<Pair<Int, Int>, List<String>>
+        val verses: Map<Pair<Int, Int>, List<String>>,
+        val wordAttributes: Map<Pair<Int, Int>, List<List<WordAttribute>>> = emptyMap()
 )
 
 interface RemoteTranslationService {
