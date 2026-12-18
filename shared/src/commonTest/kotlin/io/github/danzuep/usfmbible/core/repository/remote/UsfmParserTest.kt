@@ -16,8 +16,34 @@
 
 package io.github.danzuep.usfmbible.core.repository.remote
 
+import io.github.danzuep.usfmbible.core.ADDED_END
+import io.github.danzuep.usfmbible.core.ADDED_START
+import io.github.danzuep.usfmbible.core.BOLD_END
+import io.github.danzuep.usfmbible.core.BOLD_START
+import io.github.danzuep.usfmbible.core.DROPPED_CAPSULE_END
+import io.github.danzuep.usfmbible.core.DROPPED_CAPSULE_START
+import io.github.danzuep.usfmbible.core.ITALIC_END
+import io.github.danzuep.usfmbible.core.ITALIC_START
+import io.github.danzuep.usfmbible.core.PERSON_NAME_END
+import io.github.danzuep.usfmbible.core.PERSON_NAME_START
+import io.github.danzuep.usfmbible.core.PRONOUNCIATION_END
+import io.github.danzuep.usfmbible.core.PRONOUNCIATION_START
+import io.github.danzuep.usfmbible.core.QUOTATION_END
+import io.github.danzuep.usfmbible.core.QUOTATION_START
+import io.github.danzuep.usfmbible.core.RED_LETTER_END
+import io.github.danzuep.usfmbible.core.RED_LETTER_START
 import io.github.danzuep.usfmbible.core.RUBY_MARK
 import io.github.danzuep.usfmbible.core.RUBY_SEPARATOR
+import io.github.danzuep.usfmbible.core.SMALL_CAPS_END
+import io.github.danzuep.usfmbible.core.SMALL_CAPS_START
+import io.github.danzuep.usfmbible.core.SUBSCRIPT_END
+import io.github.danzuep.usfmbible.core.SUBSCRIPT_START
+import io.github.danzuep.usfmbible.core.SUPERSCRIPT_END
+import io.github.danzuep.usfmbible.core.SUPERSCRIPT_START
+import io.github.danzuep.usfmbible.core.UNDERLINE_END
+import io.github.danzuep.usfmbible.core.UNDERLINE_START
+import io.github.danzuep.usfmbible.core.WORD_GREEK_END
+import io.github.danzuep.usfmbible.core.WORD_GREEK_START
 import io.github.danzuep.usfmbible.core.Bible
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -127,6 +153,78 @@ class UsfmTest {
                 2 to "At the end of a verse: ${ruby("光", "ひかり")}",
                 3 to ruby("λόγος", "word"),
                 4 to "Italic ${ruby("日", "に")}${ruby("本", "ほん")}${ruby("語", "ご")}.",
+            ),
+            book.chapters.getValue(1)
+        )
+    }
+
+    @Test
+    fun `test stripUsfmMarkup keeps red letter text`() {
+        assertEquals(
+            "He\u201Elove\u201D us and \u201Eserved\u201D us",
+            stripUsfmMarkup("\\w  love|red=\"true\"\\w* us and \\w  serve|red=\"true\"\\w* us")
+        )
+        // \rj ... \rj* (quoting Jesus' words)
+        assertEquals("He\u201Elove\u201D us", stripUsfmMarkup("\\rj love\\rj* us"))
+        assertEquals("He\u201Elove\u201D us", stripUsfmMarkup("\\rj  love\\rj* us"))
+        // Red letter around ruby and notes
+        assertEquals(
+            "\u201E${ruby("love", "agapē")}\u201D us",
+            stripUsfmMarkup("\\rj \\rb love|agapē\\rb*\\rj* us")
+        )
+        // Red letter with a footnote inside
+        assertEquals("\u201Elove\u2027fnote\u2027\u201D us", stripUsfmMarkup("\\rj love\\f + \\ft note\\f*\\rj* us"))
+        // Non-red \w is not red letter
+        assertEquals("love us", stripUsfmMarkup("\\w  love\\w* us"))
+        // \w with red=false is not red letter
+        assertEquals("love us", stripUsfmMarkup("\\w  love|red=\"false\"\\w* us"))
+    }
+
+    @Test
+    fun `test stripUsfmMarkup keeps character styles`() {
+        assertEquals("${BOLD_START}bold${BOLD_END}", stripUsfmMarkup("\\bd bold\\bd*"))
+        assertEquals("${ITALIC_START}italic${ITALIC_END}", stripUsfmMarkup("\\bi italic\\bi*"))
+        assertEquals("${ITALIC_START}italic${ITALIC_END}", stripUsfmMarkup("\\it italic\\it*"))
+        assertEquals("${UNDERLINE_START}under${UNDERLINE_END}", stripUsfmMarkup("\\bu under\\bu*"))
+        assertEquals("${SMALL_CAPS_START}caps${SMALL_CAPS_END}", stripUsfmMarkup("\\sc caps\\sc*"))
+        assertEquals("${SUPERSCRIPT_START}top${SUPERSCRIPT_END}", stripUsfmMarkup("\\sup top\\sup*"))
+        assertEquals("${SUBSCRIPT_START}bottom${SUBSCRIPT_END}", stripUsfmMarkup("\\sub bottom\\sub*"))
+        assertEquals("${DROPPED_CAPSULE_START}capsule${DROPPED_CAPSULE_END}", stripUsfmMarkup("\\nd capsule\\nd*"))
+        assertEquals("${WORD_GREEK_START}word${WORD_GREEK_END}", stripUsfmMarkup("\\wj word\\wj*"))
+        assertEquals("${ADDED_START}added${ADDED_END}", stripUsfmMarkup("\\add added\\add*"))
+        assertEquals("${PRONOUNCIATION_START}pron${PRONOUNCIATION_END}", stripUsfmMarkup("\\pro pron\\pro*"))
+        assertEquals("${QUOTATION_START}quote${QUOTATION_END}", stripUsfmMarkup("\\qt quote\\qt*"))
+        assertEquals("${PERSON_NAME_START}name${PERSON_NAME_END}", stripUsfmMarkup("\\pn name\\pn*"))
+        // Nested styles
+        assertEquals(
+            "${BOLD_START}a ${ITALIC_START}b${ITALIC_END} c${BOLD_END}",
+            stripUsfmMarkup("\\bd a \\it b\\it* c\\bd*")
+        )
+        // Styles inside a red letter
+        assertEquals(
+            "\u201E${BOLD_START}love${BOLD_END}\u201D us",
+            stripUsfmMarkup("\\rj \\bd love\\bd*\\rj* us")
+        )
+        // Styles keep inner regular markers stripped
+        assertEquals("${BOLD_START}the word here${BOLD_END}", stripUsfmMarkup("\\bd the \\add word\\add* here\\bd*"))
+        // Plain text without styles is unchanged
+        assertEquals("plain text", stripUsfmMarkup("plain text"))
+    }
+
+    @Test
+    fun `test parseUsfm keeps red letter and styles in verses`() {
+        val book = parseUsfm(
+            """
+            \id GEN
+            \c 1
+            \v 1 \w  love|red="true"\w* and \bd bold\bd* \bi italic\bi*
+            \v 2 \rj The Lord\rj* says
+            """.trimIndent()
+        )
+        assertEquals(
+            mapOf(
+                1 to "\u201Elove\u201D and ${BOLD_START}bold${BOLD_END} ${ITALIC_START}italic${ITALIC_END}",
+                2 to "\u201EThe Lord\u201D says",
             ),
             book.chapters.getValue(1)
         )

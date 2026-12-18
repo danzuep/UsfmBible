@@ -37,6 +37,31 @@ const val TABLE_CELL = '\u2020'
 const val TABLE_HEADER = '\u201F'
 const val RED_LETTER_START = '\u201E'
 const val RED_LETTER_END = '\u201D'
+// Character styles stored as START/END pairs; private use area so they can't collide with text.
+const val BOLD_START = '\uE000'
+const val BOLD_END = '\uE001'
+const val ITALIC_START = '\uE002'
+const val ITALIC_END = '\uE003'
+const val UNDERLINE_START = '\uE004'
+const val UNDERLINE_END = '\uE005'
+const val SMALL_CAPS_START = '\uE006'
+const val SMALL_CAPS_END = '\uE007'
+const val SUPERSCRIPT_START = '\uE008'
+const val SUPERSCRIPT_END = '\uE009'
+const val SUBSCRIPT_START = '\uE00A'
+const val SUBSCRIPT_END = '\uE00B'
+const val DROPPED_CAPSULE_START = '\uE00C'
+const val DROPPED_CAPSULE_END = '\uE00D'
+const val WORD_GREEK_START = '\uE00E'
+const val WORD_GREEK_END = '\uE00F'
+const val ADDED_START = '\uE010'
+const val ADDED_END = '\uE011'
+const val PRONOUNCIATION_START = '\uE012'
+const val PRONOUNCIATION_END = '\uE013'
+const val QUOTATION_START = '\uE014'
+const val QUOTATION_END = '\uE015'
+const val PERSON_NAME_START = '\uE016'
+const val PERSON_NAME_END = '\uE017'
 
 private val HEADING_REGEX = Regex("$HEADING[^$HEADING]*$HEADING")
 private val NOTE_REGEX = Regex("$NOTE_MARK[fx][^$NOTE_MARK]*$NOTE_MARK")
@@ -100,6 +125,34 @@ fun String.hasRedLetter(): Boolean = indexOf(RED_LETTER_START) >= 0
 
 /** Removes red letter markup, keeping the text. */
 fun String.removeRedLetter(): String = if (indexOf(RED_LETTER_START) < 0) this else replace(RED_LETTER_REGEX, "$1")
+
+/** Text style markers, stored as [start]...[end] pairs; see [BOLD_START] and the other styles. */
+class TextStyle(val start: Char, val end: Char)
+
+/** Bold (\bd), italic (\bi), underline (\bu), small caps (\sc), superscript (\sup), subscript (\sub), dropped capsule (\nd), word in Greek (\wj), added (\add), pronunciation (\pro), quotation (\qt), personal name (\pn), reading (\rq) and small quotation (\qs). */
+val TEXT_STYLES = listOf(
+    TextStyle(BOLD_START, BOLD_END),
+    TextStyle(ITALIC_START, ITALIC_END),
+    TextStyle(UNDERLINE_START, UNDERLINE_END),
+    TextStyle(SMALL_CAPS_START, SMALL_CAPS_END),
+    TextStyle(SUPERSCRIPT_START, SUPERSCRIPT_END),
+    TextStyle(SUBSCRIPT_START, SUBSCRIPT_END),
+    TextStyle(DROPPED_CAPSULE_START, DROPPED_CAPSULE_END),
+    TextStyle(WORD_GREEK_START, WORD_GREEK_END),
+    TextStyle(ADDED_START, ADDED_END),
+    TextStyle(PRONOUNCIATION_START, PRONOUNCIATION_END),
+    TextStyle(QUOTATION_START, QUOTATION_END),
+    TextStyle(PERSON_NAME_START, PERSON_NAME_END),
+)
+
+private val STYLE_REGEX = TEXT_STYLES.joinToString("|") { Regex.escape(it.start.toString()) + "([^" + it.start + it.end + "]*)" + Regex.escape(it.end.toString()) }
+    .let(::Regex)
+
+/** Checks if text has any character style markup. */
+fun String.hasTextStyle(): Boolean = TEXT_STYLES.any { indexOf(it.start) >= 0 }
+
+/** Removes all character style markup, keeping the text. */
+fun String.removeTextStyles(): String = if (!hasTextStyle()) this else STYLE_REGEX.replace(this, "$1")
 
 /** Extracts all tables from the text as structured data. */
 fun String.extractTables(): List<Table> =

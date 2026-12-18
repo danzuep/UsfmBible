@@ -90,23 +90,35 @@ This document tracks USFM (Unified Standard Format Markers) support in the USFM 
 
 | Marker | Description | Status | Notes |
 |--------|-------------|--------|-------|
-| `\add` | Added text (italics) | ⚠️ | Stripped; text content kept, formatting lost |
+| `\add` | Added text (italics) | ✅ | Stored as `ADDED_START`/`ADDED_END` (U+E010/E011) |
 | `\bk` | Book name in text | ❌ | Stripped |
 | `\dc` | Deuterocanonical | ❌ | Stripped |
 | `\em` | Emphasis (italics) | ⚠️ | Stripped; text content kept |
-| `\bd` | Bold | ❌ | Stripped |
-| `\bdit` | Bold + italic | ❌ | Stripped |
-| `\it` | Italic | ⚠️ | Stripped; text content kept |
-| `\sc` | Small caps | ❌ | Stripped |
-| `\sup` | Superscript | ❌ | Stripped |
-| `\pro` | Pronunciation | ❌ | Stripped |
-| `\w` | Word-level attribute | ⚠️ | Attributes stripped; text content kept |
+| `\bd` | Bold | ✅ | Stored as `BOLD_START`/`BOLD_END` (U+E000/E001) |
+| `\bdit` | Bold + italic | ❌ | Stripped (use `\bd` around `\it`) |
+| `\it` | Italic | ✅ | Stored as `ITALIC_START`/`ITALIC_END` (U+E002/E003); also `\bi` |
+| `\sc` | Small caps | ✅ | Stored as `SMALL_CAPS_START`/`SMALL_CAPS_END` (U+E006/E007) |
+| `\sup` | Superscript | ✅ | Stored as `SUPERSCRIPT_START`/`SUPERSCRIPT_END` (U+E008/E009) |
+| `\sub` | Subscript | ✅ | Stored as `SUBSCRIPT_START`/`SUBSCRIPT_END` (U+E00A/E00B) |
+| `\bu` | Underline | ✅ | Stored as `UNDERLINE_START`/`UNDERLINE_END` (U+E004/E005) |
+| `\nd` | Dropped capsule | ✅ | Stored as `DROPPED_CAPSULE_START`/`DROPPED_CAPSULE_END` (U+E00C/E00D) |
+| `\wj` | Word in Greek | ✅ | Stored as `WORD_GREEK_START`/`WORD_GREEK_END` (U+E00E/E00F) |
+| `\pro` | Pronunciation | ✅ | Stored as `PRONOUNCIATION_START`/`PRONOUNCIATION_END` (U+E012/E013) |
+| `\qt` | Quotation | ✅ | Stored as `QUOTATION_START`/`QUOTATION_END` (U+E014/E015) |
+| `\pn` | Personal name | ✅ | Stored as `PERSON_NAME_START`/`PERSON_NAME_END` (U+E016/E017) |
+| `\rq` | Reading (quote) | ✅ | Stored as `QUOTATION_*` markers |
+| `\qs` | Small quotation | ✅ | Stored as `QUOTATION_*` markers |
+| `\w` | Word-level attribute | ⚠️ | Attributes stripped; text content kept; `red="true"` becomes red letter |
 | `\wg` | Word-level gloss | ❌ | Stripped |
 | `\wh` | Word-level Hebrew | ❌ | Stripped |
 | `\wa` | Word-level Aramaic | ❌ | Stripped |
 | `\wgr` | Word-level Greek | ❌ | Stripped |
 | `\wn` | Word-level note | ❌ | Stripped |
 | `\wl` | Word-level lemma | ❌ | Stripped |
+
+**Red letter:** `\w ...|red="true"...\w*` and `\rj ...\rj*` wrap text in `RED_LETTER_START`/`RED_LETTER_END` (U+201E/U+201D); see the red letter tests.
+
+**Rendering:** styles are stored as private-use START/END pairs; `hasTextStyle()`/`removeTextStyles()` help detect and strip them. The reading view renders them (bold/italic/underline/small caps/superscript/subscript/dropped capsule/word-in-Greek/added/pronunciation/quotation/personal name).
 
 ---
 
@@ -163,12 +175,14 @@ This document tracks USFM (Unified Standard Format Markers) support in the USFM 
 
 | Marker | Description | Status | Notes |
 |--------|-------------|--------|-------|
-| `\tbl` | Table start | ❌ | Ignored |
-| `\tr` | Table row | ❌ | Ignored |
-| `\tc` | Table cell | ❌ | Ignored |
-| `\th` | Table header | ❌ | Ignored |
-| `\thr` | Table header row | ❌ | Ignored |
-| `\tcr` | Table cell row | ❌ | Ignored |
+| `\tbl` | Table start | ✅ | Stored as `TABLE_START` (U+2023) |
+| `\tr` | Table row | ✅ | Stored as `TABLE_ROW` (U+2021) |
+| `\tc` | Table cell | ✅ | Stored as `TABLE_CELL` (U+2020) |
+| `\th` | Table header | ✅ | Stored as `TABLE_HEADER` (U+201F) |
+| `\thr` | Table header row | ✅ | Stored as `TABLE_ROW` with header cells |
+| `\tcr` | Table cell row | ✅ | Stored as `TABLE_ROW` with cell markers |
+
+**Rendering:** tables are stored as structured `TableCell`/`TableRow`/`Table` via `extractTables()`; `removeTables()` flattens to tab-separated cell text.
 
 ---
 
@@ -234,22 +248,23 @@ This document tracks USFM (Unified Standard Format Markers) support in the USFM 
 - **Footnotes & Cross-References** — Fully parsed, stored, and extractable per verse
 - **Ruby / Phonetic** — Full inline ruby with base+reading; toggleable in settings
 - **Deuterocanon** — All 73 books (66 canon + 7 deuterocanon) supported via `BOOK_CODES`
+- **Character formatting** — Bold, italic, underline, small caps, superscript/subscript, dropped capsule, word-in-Greek, added, pronunciation, quotation, personal name stored as inline style markers
+- **Red letter text** — `\w|red="true"` and `\rj` wrapped in `RED_LETTER_START`/`RED_LETTER_END`
+- **Tables** — `\tbl`..`\tcr` parsed into structured `Table` data via `extractTables()`
 
 ### Gaps & Suggested Fixes
 
 | Gap | Suggested Implementation |
 |-----|--------------------------|
-| **Character formatting** (bold, italic, small caps) | Add `CHAR_START`/`CHAR_END` markers to stored text (like `PARAGRAPH`/`HEADING`); render via `SpannableString` in Android `TextView` |
-| **Tables** | Parse `\tbl`..`\tcr` into structured data; render as `TableLayout` or HTML in `WebView` |
-| **Lists** | Track list level (`\li1`..`\li9`); render with bullet/number indentation |
 | **Peripherals** (introductions, titles) | Add `bookFrontMatter` / `bookBackMatter` fields to `ScriptureBook`; show in book intro screen |
-| **Word-level attributes** (`\w` with `strong`, `lemma`, `gloss`) | Store attributes alongside text; enable Strong's lookup in verse detail |
+| **Lists** | Track list level (`\li1`..`\li9`); render with bullet/number indentation |
+| **Word-level attributes** (`\w` with `strong`, `lemma`, `gloss` beyond `red`) | Store attributes alongside text; enable Strong's lookup in verse detail |
 | **Acrostic poetry** (`\qa`) | Detect and render with letter markers |
 | **Custom markers** (`\z*`) | Allow passthrough for extensibility |
 
 ### Architecture Notes
 
-- **Parsing**: `Usfm.kt::parseUsfm()` → `ScriptureBook` (chapters → verses → structured text)
+- **Parsing**: `UsfmParser.kt::parseUsfm()` → `ScriptureBook` (chapters → verses → structured text)
 - **Storage**: Structured text stored in SQLDelight `verses` table with embedded markers (`PARAGRAPH`, `HEADING`, `NOTE_MARK`, `RUBY_MARK`)
 - **Display**: `VerseStructure.kt` provides `toDisplayedText()` (reading view) and `stripStructure()` (search, TTS)
 - **Paragraphs**: `ParagraphTransformer.kt::toParagraphs()` converts verses → `Paragraph` objects with segments
