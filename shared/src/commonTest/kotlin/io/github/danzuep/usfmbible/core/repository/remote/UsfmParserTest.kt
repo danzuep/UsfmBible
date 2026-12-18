@@ -161,6 +161,91 @@ class UsfmParserTest {
     }
 
     @Test
+    fun `test stripUsfmMarkup keeps translation notes`() {
+        // \trans ... \trans* inline translation note
+        assertEquals("God\u2027tnote\u2027 loved us", stripUsfmMarkup("God\\trans + \\ft note\\trans* loved us"))
+        // \trans with ruby inside
+        assertEquals("\u2027t${ruby("λόγος", "word")}\u2027", stripUsfmMarkup("\\trans + \\ft \\rb λόγος|word\\rb*\\trans*"))
+    }
+
+    @Test
+    fun `test stripUsfmMarkup keeps peripheral content`() {
+        assertEquals(
+            "\uE012This is a book introduction\uE013",
+            stripUsfmMarkup("\\periph This is a book introduction\\periph*")
+        )
+        // Peripheral content with heading and paragraph
+        assertEquals(
+            "\uE012\u2028Book Title\u2028\u2029Introduction text\uE013",
+            stripUsfmMarkup("\\periph\\h Book Title\\p Introduction text\\periph*")
+        )
+    }
+
+    @Test
+    fun `test parseUsfm keeps translation notes in verses`() {
+        val book = parseUsfm(
+            """
+            \id GEN
+            \c 1
+            \v 1 In the beginning \trans + \\ft God created\trans* the heavens.
+            \v 2 The earth was \trans + \\ft formless\trans* and empty.
+            """.trimIndent()
+        )
+        assertEquals(
+            mapOf(
+                1 to "In the beginning \u2027tGod created\u2027 the heavens.",
+                2 to "The earth was \u2027tformless\u2027 and empty.",
+            ),
+            book.chapters.getValue(1)
+        )
+    }
+
+    @Test
+    fun `test parseUsfm keeps peripheral content`() {
+        val book = parseUsfm(
+            """
+            \id GEN
+            \c 1
+            \periph Book Introduction
+            \p This book tells the story of beginnings.
+            \periph*
+            \v 1 In the beginning God created.
+            """.trimIndent()
+        )
+        assertEquals(
+            mapOf(
+                1 to "\uE012Book Introduction\u2029This book tells the story of beginnings.\uE013\u2029In the beginning God created.",
+            ),
+            book.chapters.getValue(1)
+        )
+    }
+
+    @Test
+    fun `test extractNotes includes translation notes`() {
+        val text = "God\u2027ttranslation note\u2027 loved us\u2027fx1:1 Gen 1:1\u2027"
+        val notes = text.extractNotes()
+        assertEquals(2, notes.size)
+        assertEquals(false, notes[0].isCrossReference)
+        assertEquals("translation note", notes[0].text)
+        assertEquals(true, notes[1].isCrossReference)
+        assertEquals("1:1 Gen 1:1", notes[1].text)
+    }
+
+    @Test
+    fun `test extractPeripherals and removePeriph`() {
+        val text = "\uE012Introduction\uE013 and \uE012More info\uE013 here"
+        assertEquals(listOf("Introduction", "More info"), text.extractPeripherals())
+        assertEquals("Introduction and More info here", text.removePeriph())
+    }
+
+    @Test
+    fun `test extractTranslations and removeTrans`() {
+        val text = "\uE014note 1\uE015 and \uE014note 2\uE015 here"
+        assertEquals(listOf("note 1", "note 2"), text.extractTranslations())
+        assertEquals("note 1 and note 2 here", text.removeTrans())
+    }
+
+    @Test
     fun `test stripUsfmMarkup keeps character styles`() {
         assertEquals(style(StyleType.BOLD, "bold"), stripUsfmMarkup("\\bd bold\\bd*"))
         assertEquals(style(StyleType.ITALIC, "italic"), stripUsfmMarkup("\\bi italic\\bi*"))

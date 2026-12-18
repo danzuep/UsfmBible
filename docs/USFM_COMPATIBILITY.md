@@ -234,8 +234,8 @@ This document tracks USFM (Unified Standard Format Markers) support in the USFM 
 | `\zc` | Custom marker content | ❌ | Ignored |
 | `\zs` | Custom marker start | ❌ | Ignored |
 | `\ze` | Custom marker end | ❌ | Ignored |
-| `\periph` | Peripheral content | ❌ | Ignored |
-| `\trans` | Translation note | ❌ | Ignored |
+| `\periph` | Peripheral content | ✅ | Stored as `PERIPH_START`/`PERIPH_END` (U+E012/U+E013); extracted via `extractPeripherals()` |
+| `\trans` | Translation note | ✅ | Stored as `NOTE_MARK` type 't' (U+2027); extracted via `extractNotes()` as a footnote; shows in Paratext tab |
 
 ---
 
@@ -251,6 +251,7 @@ This document tracks USFM (Unified Standard Format Markers) support in the USFM 
 - **Character formatting** — Bold, italic, underline, small caps, superscript/subscript, dropped capsule, word-in-Greek, added, pronunciation, quotation, personal name stored as inline style markers
 - **Red letter text** — `\w|red="true"` and `\rj` wrapped in `RED_LETTER_START`/`RED_LETTER_END`
 - **Tables** — `\tbl`..`\tcr` parsed into structured `Table` data via `extractTables()`
+- **USFM 3.0+** — `\periph` peripheral content and `\trans` translation notes parsed; `\trans` appears in the Paratext tab alongside footnotes
 
 ### Gaps & Suggested Fixes
 

@@ -19,6 +19,8 @@ package io.github.danzuep.usfmbible.core.repository.remote
 import io.github.danzuep.usfmbible.core.HEADING
 import io.github.danzuep.usfmbible.core.NOTE_MARK
 import io.github.danzuep.usfmbible.core.PARAGRAPH
+import io.github.danzuep.usfmbible.core.PERIPH_END
+import io.github.danzuep.usfmbible.core.PERIPH_START
 import io.github.danzuep.usfmbible.core.RED_LETTER_END
 import io.github.danzuep.usfmbible.core.RED_LETTER_START
 import io.github.danzuep.usfmbible.core.RUBY_MARK
@@ -42,7 +44,7 @@ val BOOK_CODES: List<String> = ("GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI
 /** A book of scripture, independent of the markup (USFM, USX, ...) it was read from. Verse numbers are 1-based. */
 class ScriptureBook(val code: String, val name: String?, val chapters: Map<Int, Map<Int, String>>)
 
-private val NOTE = Regex("""\\(f|fe|x|ef|ex)\b[\s\S]*?\\\1\*""")
+private val NOTE = Regex("""\\(f|fe|x|ef|ex|trans)\b[\s\S]*?\\\1\*""")
 private val NOTE_CALLER = Regex("""^\s*[^\s\\]*\s*""")
 private val WORD_ATTRIBUTES = Regex("""\|[^\\]*?(?=\\\+?w\*)""")
 private val RUBY = Regex("""\\rb\s+([\s\S]*?)(?:\|([^\\]*))?\\rb\*""")
@@ -64,6 +66,9 @@ private val TABLE_HEADER_ROW_MARKER = Regex("""^\\thr\b""")
 private val TABLE_HEADER_ROW_END_MARKER = Regex("""^\\thr\*""")
 private val TABLE_CELL_ROW_MARKER = Regex("""^\\tcr\b""")
 private val TABLE_CELL_ROW_END_MARKER = Regex("""^\\tcr\*""")
+
+private val PERIPH_START_MARKER = Regex("""^\\periph\b""")
+private val PERIPH_END_MARKER = Regex("""^\\periph\*""")
 
 private val RED_LETTER_WORD = Regex("""\\w\s+([^\\]*?)\|[^\\]*?red\s*=\s*"true"[^\\]*?\\w\*""")
 private val RED_LETTER_RJ = Regex("""\\rj\s+([\s\S]*?)\\rj\*""")
@@ -118,13 +123,17 @@ private fun rubyMarkup(match: MatchResult): String {
     return if (base.isBlank() || reading.isEmpty() || ATTRIBUTE.matches(reading)) base else "$RUBY_MARK$base$RUBY_SEPARATOR$reading$RUBY_MARK"
 }
 
-/** A footnote (\f) or cross-reference (\x) without its caller, e.g. "1:1 Some text." */
+/** A footnote (\f), cross-reference (\x), or translation note (\trans) without its caller, e.g. "1:1 Some text." */
 private fun noteMarkup(match: MatchResult): String {
     val marker = match.groupValues[1]
     val body = match.value.removePrefix("\\$marker").removeSuffix("\\$marker*")
             .replace(NOTE_CALLER, "").removeMarkers().removeRuby()
     if (body.isEmpty()) return ""
-    val kind = if (marker.contains('x')) 'x' else 'f'
+    val kind = when {
+        marker.contains('x') -> 'x'
+        marker == "trans" -> 't'
+        else -> 'f'
+    }
     return "$NOTE_MARK$kind$body$NOTE_MARK"
 }
 
@@ -201,6 +210,8 @@ fun parseUsfm(content: String): ScriptureBook {
     // The break and heading that go in front of the next text.
     var pendingBreak = ""
     var pendingHeading: String? = null
+    // Peripheral content (\periph...\periph*) state.
+    var inPeriph = false
     // Table state
     var inTable = false
     var inRow = false
@@ -226,6 +237,16 @@ fun parseUsfm(content: String): ScriptureBook {
                 chapters.getOrPut(chapter) { mutableMapOf() }
                 continue
             }
+            PERIPH_START_MARKER.matches(line) -> {
+                inPeriph = true
+                pendingBreak += PERIPH_START
+                continue
+            }
+            PERIPH_END_MARKER.matches(line) -> {
+                inPeriph = false
+                pendingBreak += PERIPH_END
+                continue
+            }
         }
 
         val headingLine = HEADING_LINE.find(line)
@@ -234,7 +255,8 @@ fun parseUsfm(content: String): ScriptureBook {
             pendingBreak = PARAGRAPH.toString()
             continue
         }
-        if (NON_SCRIPTURE.containsMatchIn(line) || chapter == 0) continue
+        if (chapter == 0) continue
+        if (NON_SCRIPTURE.containsMatchIn(line) && !inPeriph) continue
 
         // Table markers
         if (TABLE_START_MARKER.matches(line)) {

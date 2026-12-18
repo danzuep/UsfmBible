@@ -41,6 +41,11 @@ const val RED_LETTER_END = '\u201D'
 // Inline character styles use a single START/CLOSE pair; the char immediately after START is the style type code.
 const val STYLE_OPEN = '\uE010'
 const val STYLE_CLOSE = '\uE011'
+// Peripheral content (\periph...\periph*) and translation notes (\trans...\trans*) wrap content.
+const val PERIPH_START = '\uE012'
+const val PERIPH_END = '\uE013'
+const val TRANS_START = '\uE014'
+const val TRANS_END = '\uE015'
 
 /** Character style types stored inline in verse text. The [code] char follows [STYLE_OPEN]. */
 enum class StyleType(val code: Char) {
@@ -51,8 +56,8 @@ enum class StyleType(val code: Char) {
 }
 
 private val HEADING_REGEX = Regex("$HEADING[^$HEADING]*$HEADING")
-private val NOTE_REGEX = Regex("$NOTE_MARK[fx][^$NOTE_MARK]*$NOTE_MARK")
-private val NOTE_CONTENT_REGEX = Regex("$NOTE_MARK([fx])([^$NOTE_MARK]*)$NOTE_MARK")
+private val NOTE_REGEX = Regex("$NOTE_MARK[fxt][^$NOTE_MARK]*$NOTE_MARK")
+private val NOTE_CONTENT_REGEX = Regex("$NOTE_MARK([fx t])([^$NOTE_MARK]*)$NOTE_MARK")
 private val RUBY_REGEX = Regex("$RUBY_MARK([^$RUBY_MARK$RUBY_SEPARATOR]*)$RUBY_SEPARATOR([^$RUBY_MARK]*)$RUBY_MARK")
 private val HEADING_CONTENT_REGEX = Regex("$HEADING([^$HEADING]*)$HEADING")
 private val TABLE_REGEX = Regex("$TABLE_START[\\s\\S]*?$TABLE_END")
@@ -60,6 +65,8 @@ private val TABLE_ROW_REGEX = Regex("$TABLE_ROW([^$TABLE_ROW]*)")
 private val TABLE_CELL_REGEX = Regex("[$TABLE_CELL$TABLE_HEADER]([^$TABLE_CELL$TABLE_HEADER]*)")
 private val RED_LETTER_REGEX = Regex("$RED_LETTER_START([^$RED_LETTER_START$RED_LETTER_END]*)$RED_LETTER_END")
 private val STYLE_REGEX = Regex("$STYLE_OPEN(.)[\\s\\S]*?$STYLE_CLOSE")
+private val PERIPH_REGEX = Regex("$PERIPH_START[\\s\\S]*?$PERIPH_END")
+private val TRANS_REGEX = Regex("$TRANS_START([^$TRANS_START$TRANS_END]*)$TRANS_END")
 
 /** A footnote ([isCrossReference] = false) or a cross-reference of a verse. */
 class VerseNote(val isCrossReference: Boolean, val text: String)
@@ -128,6 +135,26 @@ fun String.removeTextStyles(): String {
     return result
 }
 
+/** Checks if text contains peripheral content markup (\periph). */
+fun String.hasPeriph(): Boolean = indexOf(PERIPH_START) >= 0
+
+/** Extracts all peripheral content sections from the text. */
+fun String.extractPeripherals(): List<String> =
+        PERIPH_REGEX.findAll(this).map { it.groupValues[1] }.toList()
+
+/** Removes peripheral content markup, keeping the inner text. */
+fun String.removePeriph(): String = if (indexOf(PERIPH_START) < 0) this else replace(PERIPH_REGEX, "$1")
+
+/** Checks if text contains translation note markup (\trans). */
+fun String.hasTrans(): Boolean = indexOf(TRANS_START) >= 0
+
+/** Extracts all translation notes from the text. */
+fun String.extractTranslations(): List<String> =
+        TRANS_REGEX.findAll(this).map { it.groupValues[1] }.toList()
+
+/** Removes translation note markup, keeping the text. */
+fun String.removeTrans(): String = if (indexOf(TRANS_START) < 0) this else replace(TRANS_REGEX, "$1")
+
 /** Extracts all tables from the text as structured data. */
 fun String.extractTables(): List<Table> =
         TABLE_REGEX.findAll(this).map { match ->
@@ -156,8 +183,8 @@ data class Table(val rows: List<TableRow>) {
 
 /** The plain verse text, without headings, notes, paragraph marks or the line breaks of poetry. */
 fun String.stripStructure(): String =
-        if (indexOf(PARAGRAPH) < 0 && indexOf(HEADING) < 0 && indexOf(NOTE_MARK) < 0 && indexOf(RUBY_MARK) < 0 && indexOf('\n') < 0 && indexOf(TABLE_START) < 0 && indexOf(RED_LETTER_START) < 0 && indexOf(STYLE_OPEN) < 0) this
-        else removeNotes().removeRuby().removeTables().removeRedLetter().removeTextStyles().replace(HEADING_REGEX, "").replace(PARAGRAPH, ' ').replace(Regex("[\\s\u2003]+"), " ").trim()
+        if (indexOf(PARAGRAPH) < 0 && indexOf(HEADING) < 0 && indexOf(NOTE_MARK) < 0 && indexOf(RUBY_MARK) < 0 && indexOf('\n') < 0 && indexOf(TABLE_START) < 0 && indexOf(RED_LETTER_START) < 0 && indexOf(STYLE_OPEN) < 0 && indexOf(PERIPH_START) < 0 && indexOf(TRANS_START) < 0) this
+        else removeNotes().removeRuby().removeTables().removeRedLetter().removeTextStyles().removePeriph().removeTrans().replace(HEADING_REGEX, "").replace(PARAGRAPH, ' ').replace(Regex("[\\s\u2003]+"), " ").trim()
 
 fun Verse.stripStructure(): Verse = copy(
         text = text.copy(text = text.text.stripStructure()),
@@ -169,7 +196,7 @@ fun String.toDisplayedText(): String = toDisplayedText(rubyOn = false)
 
 /** The text to display; with [rubyOn] the ruby marks are kept for [toRubyParts], otherwise only the base text stays. Red letter markup is always preserved for rendering. */
 fun String.toDisplayedText(rubyOn: Boolean): String =
-        removeNotes().let { if (rubyOn) it else it.removeRuby() }.replace(HEADING_REGEX, "").replace(PARAGRAPH, '\n').trim { it == '\n' || it == ' ' }
+        removeNotes().removePeriph().let { if (rubyOn) it else it.removeRuby() }.replace(HEADING_REGEX, "").replace(PARAGRAPH, '\n').trim { it == '\n' || it == ' ' }
 
 fun Verse.toDisplayedVerse(): Verse = copy(
         text = text.copy(text = text.text.toDisplayedText()),
