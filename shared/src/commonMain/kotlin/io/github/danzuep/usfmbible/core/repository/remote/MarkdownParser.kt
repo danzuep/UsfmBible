@@ -330,7 +330,7 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
 private const val MAX_INDENT = 3
 
 private fun splitBlock(text: String, template: CopyrightBlock): List<CopyrightBlock> {
-    val marked = parseInlineMarkup(text)
+    val marked = if (template.code) text else parseInlineMarkup(text)
     if (marked.length <= MAX_BLOCK_LENGTH) return listOf(template.copy(text = marked))
     val parts = mutableListOf<CopyrightBlock>()
     var start = 0

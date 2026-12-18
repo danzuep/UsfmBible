@@ -35,7 +35,7 @@ class UsfmParserTest {
     @Test
     fun `test stripUsfmMarkup`() {
         assertEquals(
-            "In the beginning God\u2027f1:1 note\u2027 created",
+            "In the beginning ${style(StyleType.ADDED, "beginning")} God\u2027f1:1 note\u2027 created",
             stripUsfmMarkup("\\w In|strong=\"H7225\"\\w* the \\add beginning\\add* God\\f + \\fr 1:1 \\ft note\\f* created")
         )
     }
@@ -92,7 +92,7 @@ class UsfmParserTest {
         assertEquals("${ruby("起初", "qǐ chū")},${ruby("神", "shén")}创造", stripUsfmMarkup("\\rb 起初|qǐ chū\\rb*,\\rb 神|shén\\rb*创造"))
         assertEquals("${ruby("שָׁלוֹם", "shalom")} לָכֶם", stripUsfmMarkup("\\rb שָׁלוֹם|shalom\\rb* לָכֶם"))
         assertEquals("${ruby("🕊️", "dove")} and ${ruby("👨‍👩‍👧‍👦", "family")}", stripUsfmMarkup("\\rb 🕊️|dove\\rb* and \\rb 👨‍👩‍👧‍👦|family\\rb*"))
-        assertEquals(ruby("A long base phrase", "a phrase reading"), stripUsfmMarkup("\\rb A long \\add base\\add* phrase|a phrase reading\\rb*"))
+        assertEquals(ruby("A long ${style(StyleType.ADDED, "base")} phrase", "a phrase reading"), stripUsfmMarkup("\\rb A long \\add base\\add* phrase|a phrase reading\\rb*"))
     }
 
     @Test
@@ -132,7 +132,7 @@ class UsfmParserTest {
                 1 to "\u2029${ruby("光", "ひかり")} at the beginning of a verse.",
                 2 to "At the end of a verse: ${ruby("光", "ひかり")}",
                 3 to ruby("λόγος", "word"),
-                4 to "Italic ${ruby("日", "に")}${ruby("本", "ほん")}${ruby("語", "ご")}.",
+                4 to "${style(StyleType.ADDED, "Italic")} ${ruby("日", "に")}${ruby("本", "ほん")}${ruby("語", "ご")}.",
             ),
             book.chapters.getValue(1)
         )

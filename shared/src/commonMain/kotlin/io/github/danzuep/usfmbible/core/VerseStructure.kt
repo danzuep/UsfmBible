@@ -59,7 +59,7 @@ private val TABLE_REGEX = Regex("$TABLE_START[\\s\\S]*?$TABLE_END")
 private val TABLE_ROW_REGEX = Regex("$TABLE_ROW([^$TABLE_ROW]*)")
 private val TABLE_CELL_REGEX = Regex("[$TABLE_CELL$TABLE_HEADER]([^$TABLE_CELL$TABLE_HEADER]*)")
 private val RED_LETTER_REGEX = Regex("$RED_LETTER_START([^$RED_LETTER_START$RED_LETTER_END]*)$RED_LETTER_END")
-private val STYLE_REGEX = Regex("""$STYLE_OPEN(.)[\s\S]*?$STYLE_CLOSE""")
+private val STYLE_REGEX = Regex("$STYLE_OPEN(.)[\\s\\S]*?$STYLE_CLOSE")
 
 /** A footnote ([isCrossReference] = false) or a cross-reference of a verse. */
 class VerseNote(val isCrossReference: Boolean, val text: String)

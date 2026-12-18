@@ -89,7 +89,8 @@ private val USFM_STYLES = listOf(
     StyleMarker("\\qs", "\\qs*", StyleType.QUOTATION),
 )
 
-private fun styleRegex(style: StyleMarker): Regex = Regex("""${Regex.escape(style.open)}\s*([\s\S]*?)${Regex.escape(style.close)}""")
+private fun styleRegex(style: StyleMarker): Regex =
+        Regex(Regex.escape(style.open) + """\s*([\s\S]*?)""" + Regex.escape(style.close))
 
 /** Strips word attributes and markers, keeping the scripture text. Ruby (\rb base|reading\rb*) becomes [RUBY_MARK]ed text. Notes become [NOTE_MARK]ed footnotes or cross-references. Red letter words become [RED_LETTER_START]...[RED_LETTER_END]. Character styles become their markers. */
 fun stripUsfmMarkup(text: String): String {
