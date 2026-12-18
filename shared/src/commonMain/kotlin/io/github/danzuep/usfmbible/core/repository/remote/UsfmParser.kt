@@ -28,11 +28,6 @@ import io.github.danzuep.usfmbible.core.RUBY_SEPARATOR
 import io.github.danzuep.usfmbible.core.STYLE_CLOSE
 import io.github.danzuep.usfmbible.core.STYLE_OPEN
 import io.github.danzuep.usfmbible.core.StyleType
-import io.github.danzuep.usfmbible.core.TABLE_CELL
-import io.github.danzuep.usfmbible.core.TABLE_END
-import io.github.danzuep.usfmbible.core.TABLE_HEADER
-import io.github.danzuep.usfmbible.core.TABLE_ROW
-import io.github.danzuep.usfmbible.core.TABLE_START
 import io.github.danzuep.usfmbible.core.removeRuby
 
 /** The 66 book canon followed by the deuterocanon, in the app's order (0-based book index = position in this list). */
@@ -206,8 +201,6 @@ fun parseFileNameMetadata(fileName: String): UsfmMetadata? {
 /**
  * Parses USFM into verses that keep their structure, see [PARAGRAPH] and [HEADING]: paragraph markers, section
  * headings and poetry lines are stored in the verse text, which readers that don't care remove with `stripStructure()`.
- * Tables (\tbl...\tbl*) are stored with [TABLE_START]...[TABLE_END] markers, rows with [TABLE_ROW], cells with [TABLE_CELL],
- * and header cells with [TABLE_HEADER].
  */
 fun parseUsfm(content: String): ScriptureBook {
     var code: String? = null

@@ -184,7 +184,6 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
         }
         if (line.isBlank()) {
             flush()
-            flushTable()
             continue
         }
         var content = line
@@ -253,7 +252,6 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
     }
     flush()
     flushCode()
-    flushTable()
     return blocks
 }
 
