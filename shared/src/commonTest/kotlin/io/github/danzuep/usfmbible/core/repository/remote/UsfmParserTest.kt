@@ -23,6 +23,12 @@ import io.github.danzuep.usfmbible.core.RED_LETTER_END
 import io.github.danzuep.usfmbible.core.RED_LETTER_START
 import io.github.danzuep.usfmbible.core.RUBY_MARK
 import io.github.danzuep.usfmbible.core.RUBY_SEPARATOR
+import io.github.danzuep.usfmbible.core.extractNotes
+import io.github.danzuep.usfmbible.core.extractPeripherals
+import io.github.danzuep.usfmbible.core.removePeriph
+import io.github.danzuep.usfmbible.core.extractTranslations
+import io.github.danzuep.usfmbible.core.removeTrans
+import io.github.danzuep.usfmbible.core.VerseNote
 import io.github.danzuep.usfmbible.core.Bible
 import kotlin.test.Test
 import kotlin.test.assertEquals
