@@ -17,11 +17,15 @@ class VerseDetailViewData(
     var note: String,
     val footnotes: List<String> = emptyList(),
     val crossReferences: List<String> = emptyList(),
+    val translationName: String? = null,
+    val translationShortName: String? = null,
+    val translationLanguage: String? = null,
     val downloadedTranslationCount: Int = 1,
     val bookNames: List<String> = emptyList(),
 ) {
     val hasParallel: Boolean get() = downloadedTranslationCount > 1
     val hasParatext: Boolean get() = footnotes.isNotEmpty() || crossReferences.isNotEmpty()
+        || translationName != null || translationShortName != null
 }
 
 class VerseUpdate(val verseIndex: VerseIndex, val operation: Int, val data: Any? = null) {

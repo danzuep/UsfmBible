@@ -182,10 +182,20 @@ private class VersesPage(inflater: LayoutInflater, container: ViewGroup, reorder
 private class ParatextPage(inflater: LayoutInflater, container: ViewGroup, private val openVerse: (VerseIndex, Int) -> Unit)
     : VerseDetailPage<PageVerseDetailNotesBinding>(PageVerseDetailNotesBinding.inflate(inflater, container, false)) {
     override fun bind(verseDetail: VerseDetailViewData, settings: Settings) {
+        if (!settings.showExtraParatextOn) {
+            viewBinding.footnotesTitle.visibility = View.GONE
+            viewBinding.footnotesScroll.visibility = View.GONE
+            viewBinding.crossReferencesTitle.visibility = View.GONE
+            viewBinding.crossReferencesScroll.visibility = View.GONE
+            viewBinding.identificationTitle.visibility = View.GONE
+            viewBinding.identificationScroll.visibility = View.GONE
+            return
+        }
         bindSection(viewBinding.footnotesTitle, viewBinding.footnotesScroll, viewBinding.footnotes,
                 verseDetail.footnotes, verseDetail, settings)
         bindSection(viewBinding.crossReferencesTitle, viewBinding.crossReferencesScroll, viewBinding.crossReferences,
                 verseDetail.crossReferences, verseDetail, settings)
+        bindIdentification(viewBinding, verseDetail)
     }
 
     private fun bindSection(title: TextView, scroll: View, content: TextView, items: List<String>,
@@ -197,7 +207,20 @@ private class ParatextPage(inflater: LayoutInflater, container: ViewGroup, priva
         content.text = linkReferences(items.joinToString("\n\n"), verseDetail)
         content.movementMethod = LinkMovementMethod.getInstance()
         content.setPrimaryTextSize(settings)
+        content.isTextSelectable = true
         title.setPrimaryTextSize(settings)
+    }
+
+    private fun bindIdentification(binding: PageVerseDetailNotesBinding, verseDetail: VerseDetailViewData) {
+        val lines = mutableListOf<String>()
+        verseDetail.translationShortName?.let { lines.add("ID: $it") }
+        verseDetail.translationName?.let { lines.add("Name: $it") }
+        verseDetail.translationLanguage?.let { lines.add("Language: $it") }
+        val visible = lines.isNotEmpty()
+        binding.identificationTitle.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.identificationScroll.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.identification.text = lines.joinToString("\n")
+        binding.identification.isTextSelectable = true
     }
 
     private fun linkReferences(text: String, verseDetail: VerseDetailViewData): CharSequence {

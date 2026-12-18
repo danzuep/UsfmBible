@@ -157,6 +157,7 @@
     <string name="text_paratext">📖</string>
     <string name="text_footnotes"></string>
     <string name="text_cross_references"></string>
+    <string name="text_identification"></string>
 
     <string name="text_no_bookmarks">∅</string>
     <string name="text_no_highlights">∅</string>

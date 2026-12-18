@@ -62,6 +62,7 @@ private const val KEY_SIMPLE_READING_MODE_ON = "simpleReadingModeOn"
 private const val KEY_SHOW_SEARCH_BUTTON = "showSearchButton"
 private const val KEY_DEFAULT_HIGHLIGHT_COLOR = "defaultHighlightColor"
 private const val KEY_RUBY_ON = "rubyOn"
+private const val KEY_SHOW_EXTRA_PARATEXT_ON = "showExtraParatextOn"
 private const val KEY_DATA_POLICY = "dataPolicy"
 private const val DAY_MILLIS = 86_400_000L
 
@@ -346,6 +347,7 @@ internal class SqlDelightSettingsStorage(private val queries: BibleQueries) : Lo
             value(KEY_SHOW_SEARCH_BUTTON, defaults.showSearchButton.toString()).toBoolean(),
             value(KEY_DEFAULT_HIGHLIGHT_COLOR, defaults.defaultHighlightColor.toString()).toInt(),
             value(KEY_RUBY_ON, defaults.rubyOn.toString()).toBoolean(),
+            value(KEY_SHOW_EXTRA_PARATEXT_ON, defaults.showExtraParatextOn.toString()).toBoolean(),
             value(KEY_DATA_POLICY, defaults.dataPolicy.toString()).toInt(),
         )
     }
@@ -360,6 +362,7 @@ internal class SqlDelightSettingsStorage(private val queries: BibleQueries) : Lo
             KEY_SHOW_SEARCH_BUTTON to settings.showSearchButton.toString(),
             KEY_DEFAULT_HIGHLIGHT_COLOR to settings.defaultHighlightColor.toString(),
             KEY_RUBY_ON to settings.rubyOn.toString(),
+            KEY_SHOW_EXTRA_PARATEXT_ON to settings.showExtraParatextOn.toString(),
             KEY_DATA_POLICY to settings.dataPolicy.toString(),
         )
     }

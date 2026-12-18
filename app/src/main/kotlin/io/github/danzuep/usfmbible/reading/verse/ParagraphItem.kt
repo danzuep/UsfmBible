@@ -306,5 +306,6 @@ private class ParagraphViewHolder(inflater: LayoutInflater, parent: ViewGroup)
         payloads.forEach { payload -> item.update(payload as VerseUpdate) }
         viewBinding.text.text = item.textForDisplay(settings.rubyOn, itemView.context)
         viewBinding.text.setPrimaryTextSize(settings)
+        viewBinding.text.isTextSelectable = true
     }
 }

@@ -51,6 +51,7 @@ class SettingsViewModel(
         simpleReadingModeOn = Settings.DEFAULT.simpleReadingModeOn,
         showSearchButton = Settings.DEFAULT.showSearchButton,
         rubyOn = Settings.DEFAULT.rubyOn,
+        showExtraParatextOn = Settings.DEFAULT.showExtraParatextOn,
         defaultHighlightColor = Settings.DEFAULT.defaultHighlightColor,
         backupState = ViewState.BackupRestoreState.Idle,
         restoreState = ViewState.BackupRestoreState.Idle,
@@ -77,6 +78,7 @@ class SettingsViewModel(
         val simpleReadingModeOn: Boolean,
         val showSearchButton: Boolean,
         val rubyOn: Boolean,
+        val showExtraParatextOn: Boolean,
         @Highlight.Companion.AvailableColor val defaultHighlightColor: Int,
         val backupState: BackupRestoreState,
         val restoreState: BackupRestoreState,
@@ -129,6 +131,7 @@ class SettingsViewModel(
                     simpleReadingModeOn = settings.simpleReadingModeOn,
                     showSearchButton = settings.showSearchButton,
                     rubyOn = settings.rubyOn,
+                    showExtraParatextOn = settings.showExtraParatextOn,
                     defaultHighlightColor = settings.defaultHighlightColor,
                 )
             }
@@ -194,6 +197,10 @@ class SettingsViewModel(
 
     fun saveRubyOn(rubyOn: Boolean) {
         updateSettings { it.copy(rubyOn = rubyOn) }
+    }
+
+    fun saveShowParatextOn(showExtraParatextOn: Boolean) {
+        updateSettings { it.copy(showExtraParatextOn = showExtraParatextOn) }
     }
 
     fun saveDefaultHighlightColor(@Highlight.Companion.AvailableColor defaultHighlightColor: Int) {

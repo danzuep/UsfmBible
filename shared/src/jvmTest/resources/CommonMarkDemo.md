@@ -34,11 +34,3 @@ greet() {
   echo "Hello, $1!"
 }
 ```
-
-### Tables
-
-| Feature | Syntax | Support |
-| :--- | :---: | ---: |
-| Left-aligned | `:---` | Yes |
-| Center-aligned | `:---:` | Yes |
-| Right-aligned | `---:` | Yes |

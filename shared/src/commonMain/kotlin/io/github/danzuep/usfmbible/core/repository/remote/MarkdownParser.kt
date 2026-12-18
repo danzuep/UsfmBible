@@ -17,8 +17,12 @@
 
 package io.github.danzuep.usfmbible.core.repository.remote
 
+import io.github.danzuep.usfmbible.core.STYLE_CLOSE
+import io.github.danzuep.usfmbible.core.STYLE_OPEN
+import io.github.danzuep.usfmbible.core.StyleType
+
 /**
- * A block of a markdown document: a paragraph, a heading of [level] when [heading] is set, a list item, a [code] block or a [rule].
+ * A block of a markdown document: a paragraph, a heading of [level] when [heading] is set, a list item, a [code] block, or a [rule].
  * [indent] is the list nesting depth and [quote] the block quote depth. Inline markup (emphasis, code, links) stays as markdown.
  */
 data class CopyrightBlock(
@@ -34,7 +38,7 @@ data class CopyrightBlock(
 private val HIDDEN_HTML = Regex("""<(script|style|head|title)\b[\s\S]*?</\1\s*>|<!--[\s\S]*?-->""", RegexOption.IGNORE_CASE)
 private val ANCHOR = Regex("""<a\b[^>]*?href\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)</a\s*>""", RegexOption.IGNORE_CASE)
 private val HEADING_TAG = Regex("""<h[1-6]\b[^>]*>([\s\S]*?)</h[1-6]\s*>""", RegexOption.IGNORE_CASE)
-private val BLOCK_TAG = Regex("""<(?:p|div|li|tr|ul|ol|table|blockquote|hr)\b[^>]*>|</(?:p|div|li|tr|ul|ol|table|blockquote)\s*>""", RegexOption.IGNORE_CASE)
+private val BLOCK_TAG = Regex("""<(?:p|div|li|ul|ol|blockquote|hr)\b[^>]*>|</(?:p|div|li|ul|ol|blockquote)\s*>""", RegexOption.IGNORE_CASE)
 private val LIST_ITEM = Regex("""<li\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val LINE_BREAK = Regex("""<br\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val ANY_TAG = Regex("""<[^>]*>""")
@@ -105,14 +109,49 @@ private val THEMATIC_BREAK = Regex("""^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$""")
 private val SETEXT_UNDERLINE = Regex("""^ {0,3}(=+|-+)[ \t]*$""")
 private val LIST_ITEM_START = Regex("""^( *)([-*+]|\d{1,9}[.)])[ \t]+(\S.*)$""")
 private val TASK_ITEM = Regex("""^\[([ xX])\] +(.*)$""")
-private val TABLE_DELIMITER = Regex("""^\|(?:[ \t]*:?-+:?[ \t]*\|)+$""")
 private val QUOTE_MARKER = Regex("""^ {0,3}> ?""")
+
+// Inline markup: bold+italic (***), bold (**), italic (*), strikethrough (~~), inline code (`), links ([]( )), images (![]()).
+private val INLINE_CODE = Regex("""`([^`]+?)`""")
+private val INLINE_BOLD_ITALIC = Regex("""\*\*\*([^*]+?)\*\*\*""")
+private val INLINE_BOLD = Regex("""\*\*([^*]+?)\*\*""")
+private val INLINE_ITALIC = Regex("""\*([^*]+?)\*""")
+private val INLINE_STRIKETHROUGH = Regex("""~~([^~]+?)~~""")
+
+/** Converts CommonMark inline markup to the same STYLE_OPEN/type/content/STYLE_CLOSE format used by the USFM parser. */
+private fun parseInlineMarkup(text: String): String {
+    var result = text
+    // Protect inline code spans so their contents aren't processed as emphasis.
+    val codeSpans = mutableListOf<String>()
+    result = INLINE_CODE.replace(result) {
+        codeSpans.add(it.groupValues[1])
+        "\uFFFDC${codeSpans.size - 1}\uFFFDE"
+    }
+    // Bold + italic: ***text***
+    result = INLINE_BOLD_ITALIC.replace(result) {
+        "${STYLE_OPEN}${StyleType.BOLD.code}${STYLE_OPEN}${StyleType.ITALIC.code}${it.groupValues[1]}${STYLE_CLOSE}${STYLE_CLOSE}"
+    }
+    // Bold: **text**
+    result = INLINE_BOLD.replace(result) {
+        "${STYLE_OPEN}${StyleType.BOLD.code}${it.groupValues[1]}$STYLE_CLOSE"
+    }
+    // Italic: *text*
+    result = INLINE_ITALIC.replace(result) {
+        "${STYLE_OPEN}${StyleType.ITALIC.code}${it.groupValues[1]}$STYLE_CLOSE"
+    }
+    // Strikethrough: ~~text~~ -> drop the tildes (no USFM equivalent)
+    result = INLINE_STRIKETHROUGH.replace(result) { it.groupValues[1] }
+    // Restore inline code spans
+    for ((i, code) in codeSpans.withIndex()) {
+        result = result.replace("\uFFFDC$i\uFFFDE", "`$code`")
+    }
+    return result
+}
 
 /**
  * Reads [lines] one at a time, so large files never need to be held as a single string or laid out as a single view.
  * Covers the everyday CommonMark blocks: ATX and setext headings, paragraphs (lines are joined), bullet and numbered
- * lists (with task checkboxes), nested block quotes, fenced code and thematic breaks. Table rows become one line each
- * with cells separated by "│". Indented code, HTML and reference definitions are left as text.
+ * lists (with task checkboxes), nested block quotes, fenced code and thematic breaks.
  */
 fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
     val blocks = mutableListOf<CopyrightBlock>()
@@ -181,13 +220,6 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
                 flush()
                 blocks += CopyrightBlock("", rule = true, quote = quote)
             }
-            trimmed.length > 1 && trimmed.startsWith("|") && trimmed.endsWith("|") -> {
-                flush()
-                if (!TABLE_DELIMITER.matches(trimmed)) {
-                    val cells = trimmed.trim('|').split('|').joinToString(" │ ") { it.trim() }
-                    blocks += splitBlock(cells, CopyrightBlock("", quote = quote))
-                }
-            }
             list != null -> {
                 flush()
                 val marker = list.groupValues[2]
@@ -226,14 +258,15 @@ fun parseCopyrightMarkdown(lines: Sequence<String>): List<CopyrightBlock> {
 private const val MAX_INDENT = 3
 
 private fun splitBlock(text: String, template: CopyrightBlock): List<CopyrightBlock> {
-    if (text.length <= MAX_BLOCK_LENGTH) return listOf(template.copy(text = text))
+    val marked = if (template.code) text else parseInlineMarkup(text)
+    if (marked.length <= MAX_BLOCK_LENGTH) return listOf(template.copy(text = marked))
     val parts = mutableListOf<CopyrightBlock>()
     var start = 0
-    while (start < text.length) {
-        var end = minOf(start + MAX_BLOCK_LENGTH, text.length)
+    while (start < marked.length) {
+        var end = minOf(start + MAX_BLOCK_LENGTH, marked.length)
         // Break after a space or line break if there is one, so words (and short links) stay whole.
-        if (end < text.length) text.lastIndexOfAny(charArrayOf(' ', '\n'), end).takeIf { it > start }?.let { end = it + 1 }
-        parts += template.copy(text = text.substring(start, end).trim())
+        if (end < marked.length) marked.lastIndexOfAny(charArrayOf(' ', '\n'), end).takeIf { it > start }?.let { end = it + 1 }
+        parts += template.copy(text = marked.substring(start, end).trim())
         start = end
     }
     return parts.filter { it.text.isNotEmpty() }

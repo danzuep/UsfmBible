@@ -19,8 +19,15 @@ package io.github.danzuep.usfmbible.core.repository.remote
 import io.github.danzuep.usfmbible.core.HEADING
 import io.github.danzuep.usfmbible.core.NOTE_MARK
 import io.github.danzuep.usfmbible.core.PARAGRAPH
+import io.github.danzuep.usfmbible.core.PERIPH_END
+import io.github.danzuep.usfmbible.core.PERIPH_START
+import io.github.danzuep.usfmbible.core.RED_LETTER_END
+import io.github.danzuep.usfmbible.core.RED_LETTER_START
 import io.github.danzuep.usfmbible.core.RUBY_MARK
 import io.github.danzuep.usfmbible.core.RUBY_SEPARATOR
+import io.github.danzuep.usfmbible.core.STYLE_CLOSE
+import io.github.danzuep.usfmbible.core.STYLE_OPEN
+import io.github.danzuep.usfmbible.core.StyleType
 import io.github.danzuep.usfmbible.core.removeRuby
 
 /** The 66 book canon followed by the deuterocanon, in the app's order (0-based book index = position in this list). */
@@ -30,11 +37,21 @@ val BOOK_CODES: List<String> = ("GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI
         "TOB JDT ESG WIS SIR BAR LJE S3Y SUS BEL 1MA 2MA 3MA 4MA 1ES 2ES MAN PS2").split(" ")
 
 /** A book of scripture, independent of the markup (USFM, USX, ...) it was read from. Verse numbers are 1-based. */
-class ScriptureBook(val code: String, val name: String?, val chapters: Map<Int, Map<Int, String>>)
+class ScriptureBook(
+    val code: String,
+    val name: String?,
+    val chapters: Map<Int, Map<Int, String>>,
+    val wordAttributes: Map<Int, Map<Int, List<WordAttribute>>> = emptyMap()
+)
 
-private val NOTE = Regex("""\\(f|fe|x|ef|ex)\b[\s\S]*?\\\1\*""")
+/** Word-level attributes from a \w ...|strong="..."|lemma="..."|gloss="..."\w* marker. */
+data class WordAttribute(val word: String, val strong: String?, val lemma: String?, val gloss: String?)
+
+private val NOTE = Regex("""\\(f|fe|x|ef|ex|trans)\b[\s\S]*?\\\1\*""")
 private val NOTE_CALLER = Regex("""^\s*[^\s\\]*\s*""")
 private val WORD_ATTRIBUTES = Regex("""\|[^\\]*?(?=\\\+?w\*)""")
+private val WORD_WITH_ATTRIBUTES = Regex("""\\w\s+([^|]*?)(?:\|([^\\]*?))?\\w\*""")
+private val ATTRIBUTE_KV = Regex("""(\w+)="([^"]*)"""")
 private val RUBY = Regex("""\\rb\s+([\s\S]*?)(?:\|([^\\]*))?\\rb\*""")
 private val ATTRIBUTE = Regex("""\w+="[^"]*"(?:\s+\w+="[^"]*")*""")
 private val MARKER = Regex("""\\\+?[a-z0-9-]+\*|\\\+?[a-z0-9-]+\s?""")
@@ -42,9 +59,118 @@ private val WHITESPACE = Regex("""\s+""")
 private val VERSE = Regex("""\\v\s+(\d+)(?:-(\d+))?[a-z]?\s*""")
 private val NON_SCRIPTURE = Regex("""^\\(?:ms\d?|mr|s\d?|sr|r|d|sp|cl|cd|cp|qa|rem|h|toc\d|mt\d?|imt\d?|is\d?|ip|id|b)\b""")
 
-/** Strips word attributes and markers, keeping the scripture text. Ruby (\rb base|reading\rb*) becomes [RUBY_MARK]ed text. Notes become [NOTE_MARK]ed footnotes or cross-references. */
-fun stripUsfmMarkup(text: String): String =
-        text.replace(NOTE) { noteMarkup(it) }.removeMarkers()
+private val PERIPH_START_MARKER = Regex("""^\\periph\b""")
+private val PERIPH_END_MARKER = Regex("""^\\periph\*""")
+
+private val RED_LETTER_WORD = Regex("""\\w\s+([^\\]*?)\|[^\\]*?red\s*=\s*"true"[^\\]*?\\w\*""")
+private val RED_LETTER_RJ = Regex("""\\rj\s+([\s\S]*?)\\rj\*""")
+private val RED_LETTER_RJ_INLINE = Regex("""\\rj\s+([^\\]*?)\\rj\*""")
+
+// USFM character styles: opening marker, closing marker, and the StyleType encoded in stored text.
+private data class StyleMarker(val open: String, val close: String, val type: StyleType)
+private val USFM_STYLES = listOf(
+    StyleMarker("\\bd", "\\bd*", StyleType.BOLD),
+    StyleMarker("\\bi", "\\bi*", StyleType.ITALIC),
+    StyleMarker("\\it", "\\it*", StyleType.ITALIC),
+    StyleMarker("\\bu", "\\bu*", StyleType.UNDERLINE),
+    StyleMarker("\\sc", "\\sc*", StyleType.SMALL_CAPS),
+    StyleMarker("\\sup", "\\sup*", StyleType.SUPERSCRIPT),
+    StyleMarker("\\sub", "\\sub*", StyleType.SUBSCRIPT),
+    StyleMarker("\\nd", "\\nd*", StyleType.DROPPED_CAPSULE),
+    StyleMarker("\\wj", "\\wj*", StyleType.WORD_GREEK),
+    StyleMarker("\\add", "\\add*", StyleType.ADDED),
+    StyleMarker("\\pro", "\\pro*", StyleType.PRONOUNCIATION),
+    StyleMarker("\\qt", "\\qt*", StyleType.QUOTATION),
+    StyleMarker("\\pn", "\\pn*", StyleType.PERSON_NAME),
+    StyleMarker("\\rq", "\\rq*", StyleType.QUOTATION),
+    StyleMarker("\\qs", "\\qs*", StyleType.QUOTATION),
+)
+
+private fun styleRegex(style: StyleMarker): Regex =
+        Regex(Regex.escape(style.open) + """\s*([\s\S]*?)""" + Regex.escape(style.close))
+
+/** Strips word attributes and markers, keeping the scripture text. Ruby (\rb base|reading\rb*) becomes [RUBY_MARK]ed text. Notes become [NOTE_MARK]ed footnotes or cross-references. Red letter words become [RED_LETTER_START]...[RED_LETTER_END]. Character styles become their markers. Peripheral (\periph...\periph*) and translation note (\trans...\trans*) blocks are wrapped in their structure markers. */
+fun stripUsfmMarkup(text: String): String {
+    var result = text
+    // 1. Handle notes (footnotes, cross-references, translation notes)
+    result = result.replace(NOTE) { noteMarkup(it) }
+    // 2. Handle red letter (\w|red="true" and \rj)
+    result = result.replace(RED_LETTER_WORD) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
+        .replace(RED_LETTER_RJ) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
+        .replace(RED_LETTER_RJ_INLINE) { "$RED_LETTER_START${it.groupValues[1]}$RED_LETTER_END" }
+    // 3. Handle \w word markers (non-red) - keep just the word text
+    result = result.replace(WORD_WITH_ATTRIBUTES) { it.groupValues[1] }
+    // 4. Handle peripheral content markers before removeMarkers strips them
+    result = result.replace(Regex("""\\periph\*"""), PERIPH_END.toString())
+        .replace(Regex("""\\periph\b\s*"""), PERIPH_START.toString())
+    // 5. Handle character styles with proper nesting (scanner-based, handles interleaved open/close)
+    result = processStyles(result)
+    // 6. Strip remaining markers (ruby, etc.)
+    return result.removeMarkers()
+}
+
+/** Processes character style markers with a scanner that correctly handles nesting, e.g. \bd a \it b\it* c\bd*. */
+private fun processStyles(text: String): String {
+    val result = StringBuilder()
+    val stack = ArrayList<Pair<StyleType, StringBuilder>>()
+    var i = 0
+    while (i < text.length) {
+        var matched = false
+        // Check close markers first (longer markers first)
+        for (sm in USFM_STYLES.sortedByDescending { it.close.length }) {
+            if (text.startsWith(sm.close, i) && isStyleBoundary(text, i + sm.close.length)) {
+                if (stack.isNotEmpty() && stack.lastOrNull()!!.first == sm.type) {
+                    val (st, contentBuilder) = stack.removeAt(stack.lastIndex)
+                    val closed = "$STYLE_OPEN${st.code}${contentBuilder}$STYLE_CLOSE"
+                    if (stack.isEmpty()) result.append(closed)
+                    else stack.lastOrNull()!!.second.append(closed)
+                }
+                i += sm.close.length
+                matched = true
+                break
+            }
+        }
+        if (matched) continue
+        // Check open markers (longer first)
+        for (sm in USFM_STYLES.sortedByDescending { it.open.length }) {
+            if (text.startsWith(sm.open, i) && isStyleBoundary(text, i + sm.open.length)) {
+                stack.add(sm.type to StringBuilder())
+                i += sm.open.length
+                // Skip whitespace after open marker (mirrors styleRegex's \s*)
+                while (i < text.length && text[i].isWhitespace()) i++
+                matched = true
+                break
+            }
+        }
+        if (matched) continue
+        val c = text[i]
+        if (stack.isEmpty()) result.append(c)
+        else stack.lastOrNull()!!.second.append(c)
+        i++
+    }
+    // Close any unclosed styles
+    while (stack.isNotEmpty()) {
+        val (st, contentBuilder) = stack.removeAt(stack.lastIndex)
+        val closed = "$STYLE_OPEN${st.code}${contentBuilder}$STYLE_CLOSE"
+        if (stack.isEmpty()) result.append(closed)
+        else stack.lastOrNull()!!.second.append(closed)
+    }
+    return result.toString()
+}
+
+private fun isStyleBoundary(text: String, index: Int): Boolean =
+    index >= text.length || !text[index].isLetterOrDigit()
+
+/** Extracts word-level attributes (\w word|key="value"...\w*) from text, in order of appearance. */
+fun String.extractWordAttributes(): List<WordAttribute> =
+        WORD_WITH_ATTRIBUTES.findAll(this).map { match ->
+            val word = match.groupValues[1].trim()
+            val attrString = match.groupValues[2] ?: ""
+            val strong = ATTRIBUTE_KV.findAll(attrString).firstOrNull { it.groupValues[1] == "strong" }?.groupValues[2]
+            val lemma = ATTRIBUTE_KV.findAll(attrString).firstOrNull { it.groupValues[1] == "lemma" }?.groupValues[2]
+            val gloss = ATTRIBUTE_KV.findAll(attrString).firstOrNull { it.groupValues[1] == "gloss" }?.groupValues[2]
+            WordAttribute(word, strong, lemma, gloss)
+        }.toList()
 
 private fun String.removeMarkers(): String =
         replace(RUBY) { rubyMarkup(it) }.replace(WORD_ATTRIBUTES, "").replace(MARKER, "").replace(WHITESPACE, " ").trim()
@@ -56,19 +182,24 @@ private fun rubyMarkup(match: MatchResult): String {
     return if (base.isBlank() || reading.isEmpty() || ATTRIBUTE.matches(reading)) base else "$RUBY_MARK$base$RUBY_SEPARATOR$reading$RUBY_MARK"
 }
 
-/** A footnote (\f) or cross-reference (\x) without its caller, e.g. "1:1 Some text." */
+/** A footnote (\f), cross-reference (\x), or translation note (\trans) without its caller, e.g. "1:1 Some text." */
 private fun noteMarkup(match: MatchResult): String {
     val marker = match.groupValues[1]
     val body = match.value.removePrefix("\\$marker").removeSuffix("\\$marker*")
-            .replace(NOTE_CALLER, "").removeMarkers().removeRuby()
-    if (body.isEmpty()) return ""
-    val kind = if (marker.contains('x')) 'x' else 'f'
-    return "$NOTE_MARK$kind$body$NOTE_MARK"
+            .replace(NOTE_CALLER, "").removeMarkers()
+    val bodyWithoutRuby = if (marker == "trans") body else body.removeRuby()
+    if (bodyWithoutRuby.isEmpty()) return ""
+    val kind = when {
+        marker.contains('x') -> 'x'
+        marker == "trans" -> 't'
+        else -> 'f'
+    }
+    return "$NOTE_MARK$kind$bodyWithoutRuby$NOTE_MARK"
 }
 
 private val HEADING_LINE = Regex("""^\\(?:s\d?|ms\d?)\s+(.*)""")
 private val PARAGRAPH_LINE = Regex("""^\\(?:p|m|pi\d?|mi|pm[a-z]?|po|pr|cls|li\d?|lim\d?|ph\d?)(?:\s+(.*))?$""")
-private val POETRY_LINE = Regex("""^\\q(\d?)(?:\s+(.*))?$""")
+private val POETRY_LINE = Regex("""^\\q([\dm]?)(?:\s+(.*))?$""")
 
 /** What a USFM file says about its translation; any part may be missing. */
 class UsfmMetadata(val name: String?, val shortName: String?, val language: String?)
@@ -137,6 +268,10 @@ fun parseUsfm(content: String): ScriptureBook {
     // The break and heading that go in front of the next text.
     var pendingBreak = ""
     var pendingHeading: String? = null
+    // Peripheral content (\periph...\periph*) state.
+    var inPeriph = false
+    // Word-level attributes per (chapter, verse).
+    val wordAttributes = mutableMapOf<Int, MutableMap<Int, MutableList<WordAttribute>>>()
 
     for (rawLine in content.removePrefix("\uFEFF").lines()) {
         var line = rawLine.trim()
@@ -154,6 +289,25 @@ fun parseUsfm(content: String): ScriptureBook {
                 chapters.getOrPut(chapter) { mutableMapOf() }
                 continue
             }
+            line.startsWith("\\periph ") -> {
+                inPeriph = true
+                pendingBreak += PERIPH_START
+                val content = line.removePrefix("\\periph ").trimStart()
+                if (content.isNotEmpty()) {
+                    pendingBreak += stripUsfmMarkup(content)
+                }
+                continue
+            }
+            line == "\\periph" -> {
+                inPeriph = true
+                pendingBreak += PERIPH_START
+                continue
+            }
+            PERIPH_END_MARKER.matches(line) -> {
+                inPeriph = false
+                pendingBreak += PERIPH_END + PARAGRAPH.toString()
+                continue
+            }
         }
 
         val headingLine = HEADING_LINE.find(line)
@@ -162,26 +316,37 @@ fun parseUsfm(content: String): ScriptureBook {
             pendingBreak = PARAGRAPH.toString()
             continue
         }
-        if (NON_SCRIPTURE.containsMatchIn(line) || chapter == 0) continue
+        if (chapter == 0) continue
+        if (NON_SCRIPTURE.containsMatchIn(line) && !inPeriph) continue
 
         val paragraph = PARAGRAPH_LINE.find(line)
         val poetry = POETRY_LINE.find(line)
         if (paragraph != null) {
-            pendingBreak = PARAGRAPH.toString()
+            if (inPeriph) pendingBreak += PARAGRAPH.toString() else pendingBreak = PARAGRAPH.toString()
             line = paragraph.groupValues[1]
         } else if (poetry != null) {
-            if (pendingBreak != PARAGRAPH.toString()) {
-                pendingBreak = "\n" + "\u2003".repeat(((poetry.groupValues[1].toIntOrNull() ?: 1) - 1).coerceAtLeast(0))
-            }
+            val qLevel = (poetry.groupValues[1].toIntOrNull() ?: 1).coerceIn(1, 9)
+            // Each \q level adds one level of indentation (em-space). \q1 is the base (no indent), \q2 indents once, etc.
+            val indent = "\u2003".repeat((qLevel - 1).coerceAtLeast(0))
+            pendingBreak = "\n$indent"
             line = poetry.groupValues[2]
         }
 
         val verses = chapters.getValue(chapter)
+        val verseAttrs = wordAttributes.getOrPut(chapter) { mutableMapOf() }
         fun append(text: String) {
             val cleaned = stripUsfmMarkup(text)
-            if (verse < 0 || cleaned.isEmpty()) return
+            if (cleaned.isEmpty()) return
+            val attrs = text.extractWordAttributes()
+            if (attrs.isNotEmpty()) verseAttrs.getOrPut(verse) { mutableListOf() }.addAll(attrs)
 
             val heading = pendingHeading?.let { "$HEADING$it$HEADING" } ?: ""
+            if (verse < 0) {
+                // Accumulate content before the first verse into pendingBreak
+                pendingBreak += heading + cleaned
+                pendingHeading = null
+                return
+            }
             val existing = verses.getValue(verse)
             verses[verse] = when {
                 existing.isEmpty() -> heading + pendingBreak + cleaned
@@ -203,7 +368,12 @@ fun parseUsfm(content: String): ScriptureBook {
         }
         append(line.substring(cursor))
     }
-    return ScriptureBook(requireNotNull(code) { "Missing \\id marker" }, name, chapters)
+    return ScriptureBook(
+        requireNotNull(code) { "Missing \\id marker" },
+        name,
+        chapters.mapValues { it.value.toMap() }.toMap(),
+        wordAttributes.mapValues { it.value.mapValues { it.value.toList() }.toMap() }.toMap()
+    )
 }
 
 /** Parses a zip entry as a USFM book of the canon or deuterocanon in [BOOK_CODES], or returns null if it is none. */
@@ -232,11 +402,14 @@ fun toRemoteTranslation(translationInfo: RemoteTranslationInfo, books: Map<Strin
 
     val bookNames = BOOK_CODES.map { code -> books[code]?.name ?: code }
     val verses = hashMapOf<Pair<Int, Int>, List<String>>()
+    val wordAttrs = hashMapOf<Pair<Int, Int>, List<List<WordAttribute>>>()
     BOOK_CODES.forEachIndexed { bookIndex, code ->
         books[code]?.chapters?.forEach { (chapter, chapterVerses) ->
             val last = chapterVerses.keys.maxOrNull() ?: return@forEach
             verses[Pair(bookIndex, chapter - 1)] = (1..last).map { chapterVerses[it] ?: "" }
+            val chapterAttrs = books[code]?.wordAttributes?.get(chapter) ?: emptyMap()
+            wordAttrs[Pair(bookIndex, chapter - 1)] = (1..last).map { chapterAttrs.getOrElse(it) { emptyList() } }
         }
     }
-    return RemoteTranslation(translationInfo, bookNames, bookNames, verses)
+    return RemoteTranslation(translationInfo, bookNames, bookNames, verses, wordAttrs)
 }
