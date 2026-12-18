@@ -279,3 +279,75 @@ See `UsfmTest.kt` for parser behavior verification. Key test cases:
 - Paragraph/heading structure
 - Bridged verses (`\v 2-3`)
 - Empty verse handling
+
+---
+
+## USFM Support Prioritization
+
+### P0 — Must Have (Core Reading)
+
+| Priority | Marker(s) | Description | Status | Why |
+|----------|-----------|-------------|--------|-----|
+| P0 | `\id` | Translation identification | ✅ | Needed to load the translation at all |
+| P0 | `\c` / `\v` | Chapter / verse markers | ✅ | Core navigation |
+| P0 | `\p` / `\m` / `\pi` | Paragraph markers | ✅ | Flowing text layout |
+| P0 | `\q1`..`\q9` | Poetry indentation | ✅ | Poetry layout |
+| P0 | `\s\d?` / `\ms\d?` | Section headings | ✅ | Document structure |
+| P0 | `\f` / `\x` | Footnotes / cross-references | ✅ | Paratext tab |
+| P0 | `\rj` / `\w\|red="true"` | Red letter text | ✅ | Words of Christ |
+| P0 | `\rb` | Ruby / phonetic | ✅ | Pronunciation aid |
+| P0 | `\bd` / `\bi` / `\it` | Bold / italic | ✅ | Text emphasis |
+| P0 | `\periph` | Peripheral content | ✅ | Book introductions |
+
+### P1 — Should Have (Important for Study)
+
+| Priority | Marker(s) | Description | Status | Why |
+|----------|-----------|-------------|--------|-----|
+| P1 | `\bu` | Underline | ✅ | Text emphasis |
+| P1 | `\sc` | Small caps | ✅ | Text emphasis |
+| P1 | `\sup` / `\sub` | Superscript / subscript | ✅ | Text emphasis |
+| P1 | `\add` | Added text | ✅ | Transparency |
+| P1 | `\trans` | Translation notes | ✅ | Translator notes |
+| P1 | `\w\|strong=...` | Strong's numbers | ⚠️ Parsed, not displayed | Word study |
+| P1 | `\w\|lemma=...` | Lemma | ⚠️ Parsed, not displayed | Word study |
+| P1 | `\w\|gloss=...` | Gloss | ⚠️ Parsed, not displayed | Word study |
+| P1 | Tables (`\tbl`..`\tcr`) | Tables | ✅ Parsed, not rendered | Data presentation |
+
+### P2 — Nice to Have (Enhanced Experience)
+
+| Priority | Marker(s) | Description | Status | Why |
+|----------|-----------|-------------|--------|-----|
+| P2 | `\nd` | Dropped capsule | ✅ | Drop caps |
+| P2 | `\wj` | Word in Greek | ✅ | Word study |
+| P2 | `\pro` | Pronunciation | ✅ | Pronunciation aid |
+| P2 | `\qt` / `\pn` / `\rq` / `\qs` | Quotation / personal name | ✅ | Text semantics |
+| P2 | `\d` | Drama | ❌ | Dramatic reading |
+| P2 | `\qa` | Question & answer | ❌ | Q&A formatting |
+| P2 | `\li1`..`\li9` | Lists | ❌ | Lists |
+| P2 | `\z*` | Custom markers | ❌ | Extensibility |
+
+### P3 — Future Consideration
+
+| Priority | Marker(s) | Description | Status | Why |
+|----------|-----------|-------------|--------|-----|
+| P3 | `\h` / `\toc` (periphery) | Peripheral headings / TOC | ❌ | Book intro screen |
+| P3 | `\bk` | Book name in periphery | ❌ | Book intro screen |
+| P3 | Introduction markers (`\imt`, `\is`, `\ip`, `\ie`) | Introduction sections | ❌ | Book intro screen |
+| P3 | `\cl` / `\cd` / `\cp` | Chapter labels / descriptions | ❌ | Chapter headers |
+| P3 | `\sp` | Space | ❌ | Layout control |
+| P3 | `\rem` | Remark | ❌ | Comments |
+
+### Legend
+
+- **✅** — Fully implemented (parsed, stored, rendered)
+- **⚠️** — Partially implemented (parsed and stored, but not yet displayed in UI)
+- **❌** — Not implemented
+
+### Implementation Order
+
+1. Render word-level attributes (`strong`, `lemma`, `gloss`) in the Paratext tab (P1)
+2. Render tables in the reading view (P1)
+3. Add book introduction screen for peripheral content (`\periph`, `\h`, `\bk`, intro markers) (P2/P3)
+4. Add list rendering (`\li1`..`\li9`) (P2)
+5. Add drama marker support (`\d`) (P2)
+6. Add custom marker passthrough (`\z*`) (P2)
