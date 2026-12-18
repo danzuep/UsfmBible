@@ -316,6 +316,7 @@ class ReadingViewModel(
 
         val currentTranslation = bibleReadingManager.currentTranslation().firstNotEmpty()
         val downloadedTranslations = translationManager.downloadedTranslations().first()
+        val currentTranslationInfo = downloadedTranslations.firstOrNull { it.shortName == currentTranslation }
         val downloadedShortNames = downloadedTranslations.map { it.shortName }.toSet()
         val selectedParallelTranslations = bibleReadingManager.parallelTranslations().first()
             .filter { it != currentTranslation && it in downloadedShortNames }
@@ -393,6 +394,9 @@ class ReadingViewModel(
             note = note.await(),
             footnotes = verseNotes.filter { !it.isCrossReference }.map { it.text },
             crossReferences = verseNotes.filter { it.isCrossReference }.map { it.text },
+            translationName = currentTranslationInfo?.name,
+            translationShortName = currentTranslationInfo?.shortName,
+            translationLanguage = currentTranslationInfo?.language,
             downloadedTranslationCount = downloadedTranslations.size,
             bookNames = bibleReadingManager.readBookNames(verse.text.translationShortName),
         )

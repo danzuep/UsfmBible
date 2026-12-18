@@ -186,6 +186,7 @@ private class ParatextPage(inflater: LayoutInflater, container: ViewGroup, priva
                 verseDetail.footnotes, verseDetail, settings)
         bindSection(viewBinding.crossReferencesTitle, viewBinding.crossReferencesScroll, viewBinding.crossReferences,
                 verseDetail.crossReferences, verseDetail, settings)
+        bindIdentification(viewBinding, verseDetail)
     }
 
     private fun bindSection(title: TextView, scroll: View, content: TextView, items: List<String>,
@@ -197,7 +198,20 @@ private class ParatextPage(inflater: LayoutInflater, container: ViewGroup, priva
         content.text = linkReferences(items.joinToString("\n\n"), verseDetail)
         content.movementMethod = LinkMovementMethod.getInstance()
         content.setPrimaryTextSize(settings)
+        content.isTextSelectable = true
         title.setPrimaryTextSize(settings)
+    }
+
+    private fun bindIdentification(binding: PageVerseDetailNotesBinding, verseDetail: VerseDetailViewData) {
+        val lines = mutableListOf<String>()
+        verseDetail.translationShortName?.let { lines.add("ID: $it") }
+        verseDetail.translationName?.let { lines.add("Name: $it") }
+        verseDetail.translationLanguage?.let { lines.add("Language: $it") }
+        val visible = lines.isNotEmpty()
+        binding.identificationTitle.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.identificationScroll.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.identification.text = lines.joinToString("\n")
+        binding.identification.isTextSelectable = true
     }
 
     private fun linkReferences(text: String, verseDetail: VerseDetailViewData): CharSequence {

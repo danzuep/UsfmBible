@@ -252,6 +252,30 @@ class UsfmParserTest {
     }
 
     @Test
+    fun `test extractWordAttributes`() {
+        val text = "God \w  love|strong=\"H7225\"|lemma=\"agapao\"|gloss=\"love\"\w* us \w  serve|strong=\"G5342\"\w*"
+        val attrs = text.extractWordAttributes()
+        assertEquals(2, attrs.size)
+        assertEquals(WordAttribute("love", "H7225", "agapao", "love"), attrs[0])
+        assertEquals(WordAttribute("serve", "G5342", null, null), attrs[1])
+    }
+
+    @Test
+    fun `test parseUsfm keeps word attributes in verses`() {
+        val book = parseUsfm(
+            """
+            \id GEN
+            \c 1
+            \v 1 \w  love|strong="H7225"\w* and \w  serve|lemma="douleuo"\w*
+            """.trimIndent()
+        )
+        val attrs = book.wordAttributes.getOrElse(1) { emptyMap() }.getOrElse(1) { emptyList() }
+        assertEquals(2, attrs.size)
+        assertEquals(WordAttribute("love", "H7225", null, null), attrs[0])
+        assertEquals(WordAttribute("serve", null, "douleuo", null), attrs[1])
+    }
+
+    @Test
     fun `test stripUsfmMarkup keeps character styles`() {
         assertEquals(style(StyleType.BOLD, "bold"), stripUsfmMarkup("\\bd bold\\bd*"))
         assertEquals(style(StyleType.ITALIC, "italic"), stripUsfmMarkup("\\bi italic\\bi*"))
